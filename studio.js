@@ -7,7 +7,7 @@ import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWa
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=0.5.4';
 import {createDecor} from './decor.js?v=0.5.4';
-import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=0.19.0';
+import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=0.20.0-authored';
 import {applyRugStyle} from './rug-textures.js?v=0.5.4';
 import {MeasureTool} from './measure-tool.js?v=0.18.20';
 import {bindXRExit} from './xr-lifecycle.js?v=0.14.0';
@@ -270,7 +270,7 @@ void main(){
    this.updateArtFloorHandle();this.floorFrame.updateMatrixWorld(true);if(!this.lastLiveMapUpdate||performance.now()-this.lastLiveMapUpdate>65){this.lastLiveMapUpdate=performance.now();this.onLiveChange?.();}
  }
  add(index=this.serial%4,position,options={}){
-  const cloud=getCloudProduct(index),authoredCloud=!!cloud?.authoredScale,sheenChair=index===1000;
+  const cloud=getCloudProduct(index),authoredCloud=isImportedModel(index),sheenChair=index===1000;
   if(index>=32&&!cloud&&!sheenChair&&!isImportedModel(index))throw Error('مدل این محصول در دسترس نیست؛ کتابخانه شرکت را دوباره دریافت کن.');
   if(!cloud&&!sheenChair)index=((index%CATALOG.length)+CATALOG.length)%CATALOG.length;
   const baseProduct=cloud?{name:cloud.name,size:cloud.size_m,price:0}:sheenChair?SHEEN_CHAIR_SAMPLE:{...CATALOG[index],name:getCloudProductInfo(index)?.name||CATALOG[index].name};
@@ -302,7 +302,7 @@ void main(){
   const defaults=[[0,h/2,-2.1],[2,h/2,-2.1],[.6,h/2,-.9],[2,h/2,-.6],[.3,h/2,-.75],[.3,h/2,-2.1],[2,h/2,-.65],[.9,h/2,-1.5],[.5,h/2,-1.8],[.5,h/2,-1.8],[.5,h/2,-1.7],[.5,h/2,-1.2]];
   mesh.position.fromArray(defaults[index]||[0,h/2,-1.65]);if(position)mesh.position.copy(position);
   mesh.position.y=isWallArt(index)?(position?.y>1?position.y:1.55):h/2;
-  if(isSofa(index))installSofaCushions(mesh,options.cushionPreset||'none');
+  if(!mesh.userData.imported&&isSofa(index))installSofaCushions(mesh,options.cushionPreset||'none');
   this.root.add(mesh);this.items.push(mesh);this.enableFurnitureSun(mesh);
   if(!position&&index===4){
    const table=this.items.find(m=>m!==mesh&&isTable(m.userData.index));
@@ -326,7 +326,20 @@ void main(){
      mesh.userData.loadFill=null;mesh.userData.loadIndeterminate=false;mesh.material.opacity=0;
      mesh.userData.edges.material.color.set(mesh===this.selected?'#d3a66e':'#8d7e6d');mesh.userData.edges.material.opacity=mesh===this.selected?.48:.13;
     };
-    mesh.userData.onModelReady=()=>{finishLoading();if(mesh.userData.tint)this.tintItem(mesh,mesh.userData.tint);this.enableShadowCasting(mesh);if([22,23,24].includes(index))this.setSofaFabric(mesh.userData.fabric,mesh,{preserveRoles:true});if(isLamp(index))this.initializeLamp(mesh,mesh.userData.lampOn);this.restoreMaterialStyles(mesh);this.restoreMaterialSlots(mesh);this.changed();};
+    mesh.userData.onModelReady=()=>{
+     finishLoading();
+     const actual=mesh.userData.authoredVisualSize;
+     if(actual?.length===3&&actual.every(v=>Number.isFinite(v)&&v>0)){
+      mesh.userData.product.size=actual.slice();mesh.userData.height=actual[1];
+      mesh.geometry.dispose();mesh.geometry=new THREE.BoxGeometry(...actual);
+      mesh.userData.edges.geometry.dispose();mesh.userData.edges.geometry=new THREE.EdgesGeometry(mesh.geometry);
+      if(!mesh.userData.attachment&&!isWallArt(index))mesh.position.y=actual[1]/2;
+     }
+     this.enableFurnitureSun(mesh);
+     // Explicit saved user choices may be restored; do not create asset defaults.
+     if(mesh.userData.tint)this.tintItem(mesh,mesh.userData.tint);
+     this.restoreMaterialStyles(mesh);this.restoreMaterialSlots(mesh);this.changed();
+    };
     mesh.userData.onModelError=error=>{const fill=mesh.getObjectByName('chido-model-load-fill');if(fill){fill.material.color.set('#cf654b');fill.material.opacity=.24;}mesh.material.color.set('#cf654b');mesh.material.opacity=.035;mesh.userData.edges.material.color.set('#cf654b');mesh.userData.edges.material.opacity=.78;this.onHint?.('بارگذاری '+product.name+' ناموفق بود: '+(error?.message||'خطای دریافت فایل'));};
     if(mesh.userData.modelLoaded)mesh.userData.onModelReady();
    }
@@ -340,7 +353,7 @@ void main(){
     &&!/^CHIDO_SHADOW_PLANE(?:\\.\\d+)?$/i.test(node.name))node.layers.enable(3);
   });
  }
- enableShadowCasting(mesh){mesh.traverse(node=>{if(node.isMesh&&node.visible&&node.material?.opacity!==0&&node.name!=='chido-contact-shadow'&&node.name!=='contact-shadow-receiver'&&!node.userData.chidoBakedShadow)node.castShadow=true;});this.enableFurnitureSun(mesh);}
+ enableShadowCasting(mesh){if(mesh.userData.imported){this.enableFurnitureSun(mesh);return;}mesh.traverse(node=>{if(node.isMesh&&node.visible&&node.material?.opacity!==0&&node.name!=='chido-contact-shadow'&&node.name!=='contact-shadow-receiver'&&!node.userData.chidoBakedShadow)node.castShadow=true;});this.enableFurnitureSun(mesh);}
  refreshAttachments(){for(const item of this.items){const link=item.userData.attachment;if(!link)continue;const base=this.items.find(m=>m.userData.id===link.id);if(!base){item.userData.attachment=null;this.keepOnFloor(item);continue;}const offset=new THREE.Vector3(...link.offset).applyAxisAngle(new THREE.Vector3(0,1,0),base.rotation.y);item.position.copy(base.position).add(offset);}}
  seed(kind='conversation',room='پذیرایی',people=5){
   this.clear();
@@ -391,8 +404,8 @@ void main(){
  duplicateSelected(){
   if(!this.selected||this.items.length>=24)return null;
   const source=this.selected,p=source.position.clone().add(new THREE.Vector3(Math.max(.43,source.userData.product.size[0]*.28),0,.18));
-  if(isFloorSolid(source.userData.index)){
-   const spot=nearestFreeFootprint(footprint(source.userData.product.size,p.x,p.z,source.rotation.y),this.collisionObstacles(),2.4);
+  if(this.hasPhysicalCollider(source)){
+   const spot=nearestFreeFootprint(this.collisionShape(source,p.x,p.z,source.rotation.y),this.collisionObstacles(),2.4);
    if(!spot){this.onHint?.('فضای کافی برای کپی کنار مبلمان نیست.');return null;}
    p.x=spot.x;p.z=spot.z;
   }
@@ -409,7 +422,7 @@ void main(){
   const old=this.selected;if(!old)return null;
   const p=old.position.clone(),id=old.userData.id,angle=old.rotation.y,color=old.material.color.clone();
   const nextSize=sizeForAsset(options.size||getCloudProduct(index)?.size_m||(index===1000?SHEEN_CHAIR_SAMPLE.size:CATALOG[index].size),{cloud:!!getCloudProduct(index)?.authoredScale});
-  if(isFloorSolid(index)){
+  if(!isImportedModel(index)&&isFloorSolid(index)){
    const ignored=this.items.filter(m=>old.userData.index===10&&m.userData.tableId===id);
    const blocked=this.collisionObstacles(old,ignored).some(other=>footprintsOverlap(footprint(nextSize,p.x,p.z,angle),other));
    if(blocked){this.onHint?.('برای تغییر ابعاد یا مدل، ابتدا فضای بیشتری باز کن.');return null;}
@@ -732,12 +745,24 @@ void main(){
  floorLocal(point){return this.floorFrame.worldToLocal(point.clone());}
  rootLocal(point){return this.root.worldToLocal(point.clone());}
  keepOnFloor(mesh){if(mesh&&!mesh.userData.attachment&&!isWallArt(mesh.userData.index))mesh.position.y=mesh.userData.height/2;}
+  hasPhysicalCollider(mesh){
+   if(!mesh)return false;
+   if(mesh.userData.imported){
+    const d=mesh.userData.authoredCollisionSize;
+    return !!(mesh.userData.modelLoaded&&d?.length===3&&d.every(Number.isFinite)&&d[0]>0&&d[2]>0);
+   }
+   return isFloorSolid(mesh.userData.index);
+  }
   collisionShape(mesh,x=mesh.position.x,z=mesh.position.z,angle=mesh.rotation.y,size=mesh.userData.product.size){
-   return footprint(mesh.userData.authoredCollisionSize?.map(v=>v*mesh.scale.x)||size,x,z,angle);
+   if(mesh.userData.imported){
+    if(!this.hasPhysicalCollider(mesh))return null;
+    return footprint(mesh.userData.authoredCollisionSize.map((v,i)=>v*[mesh.scale.x,mesh.scale.y,mesh.scale.z][i]),x,z,angle);
+   }
+   return footprint(size,x,z,angle);
   }
   collisionObstacles(excluded=null,ignored=[]){
-   const furniture=this.items.filter(m=>m!==excluded&&!ignored.includes(m)&&m.visible&&isFloorSolid(m.userData.index))
-    .map(m=>this.collisionShape(m));
+   const furniture=this.items.filter(m=>m!==excluded&&!ignored.includes(m)&&m.visible&&this.hasPhysicalCollider(m))
+    .map(m=>this.collisionShape(m)).filter(Boolean);
    return this.roomPlan?furniture.concat(roomWallCollisionFootprints(this.roomPlan)):furniture;
   }
   linkedChairs(mesh){
@@ -749,7 +774,7 @@ void main(){
     this.originalAo??=new WeakMap();
     for(const item of this.items)item.traverse(obj=>{
      if(obj.name==='chido-contact-shadow'){this.dragShadowMemory??=new WeakMap();if(disabled){if(!this.dragShadowMemory.has(obj))this.dragShadowMemory.set(obj,obj.visible);obj.visible=false;}else if(this.dragShadowMemory.has(obj)){obj.visible=this.dragShadowMemory.get(obj);this.dragShadowMemory.delete(obj);}return;}
-     if(!obj.isMesh||item.userData.index!==22)return;
+     if(!obj.isMesh||item.userData.imported||item.userData.index!==22)return;
      for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){
       if(!mat?.aoMap)continue;
       if(disabled){if(!this.originalAo.has(mat))this.originalAo.set(mat,mat.aoMapIntensity);mat.aoMapIntensity=0;}
@@ -758,7 +783,7 @@ void main(){
     });
    }
    settleObjectsAfterDrag(){
-    const solids=this.items.filter(item=>item.visible&&isFloorSolid(item.userData.index));
+    const solids=this.items.filter(item=>item.visible&&this.hasPhysicalCollider(item));
     if(solids.length<2)return;
     const ids=new Set(solids.map(item=>item.userData.id));
     const positions=settleFootprintsBySize(solids.map(item=>({...this.collisionShape(item),id:item.userData.id,groupId:ids.has(item.userData.tableId)?item.userData.tableId:item.userData.id})));
@@ -767,8 +792,8 @@ void main(){
     this.refreshAttachments();
    }
 safeObjectMotion(mesh,desired){
-    if(!isFloorSolid(mesh.userData.index))return desired;
-    const linked=this.linkedChairs(mesh),parts=[this.collisionShape(mesh),...linked.map(m=>this.collisionShape(m))];
+    if(!this.hasPhysicalCollider(mesh))return desired;
+    const linked=this.linkedChairs(mesh).filter(m=>this.hasPhysicalCollider(m)),parts=[this.collisionShape(mesh),...linked.map(m=>this.collisionShape(m))];
     const fixed=this.collisionObstacles(mesh,linked);
     const inside=this.roomPlan?constrainFurnitureToRoom(this.roomPlan,parts,desired):desired;
     if(!inside)return {x:mesh.position.x,z:mesh.position.z};
@@ -780,8 +805,8 @@ safeObjectMotion(mesh,desired){
     return safe;
    }
    safeObjectRotation(mesh,desired){
-    if(!isFloorSolid(mesh.userData.index))return desired;
-    const linked=this.linkedChairs(mesh),fixed=this.collisionObstacles(mesh,linked);
+    if(!this.hasPhysicalCollider(mesh))return desired;
+    const linked=this.linkedChairs(mesh).filter(m=>this.hasPhysicalCollider(m)),fixed=this.collisionObstacles(mesh,linked);
     const safe=linked.length?
      rotateGroupWithoutOverlap([this.collisionShape(mesh),...linked.map(m=>this.collisionShape(m))],desired,fixed):
      rotateWithoutOverlap(this.collisionShape(mesh),desired,fixed);
@@ -805,7 +830,7 @@ safeObjectMotion(mesh,desired){
     return safe;
    }
    tryPlaceNew(mesh,previous=null,maxRadius=2.3){
-   if(!mesh||!isFloorSolid(mesh.userData.index))return !!mesh;
+   if(!this.hasPhysicalCollider(mesh))return !!mesh;
    let found=null;
    if(this.roomPlan){
     const moving=this.collisionShape(mesh),blockers=this.collisionObstacles(mesh);
