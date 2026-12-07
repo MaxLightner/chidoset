@@ -1,8 +1,9 @@
-import {mountFabricPalettePreview} from './fabric-palette-preview.js?v=1';
+import {mountFabricPalettePreview,mountWoodPalettePreview,buildWoodPalettes} from './fabric-palette-preview.js?v=2';
+import {listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.0';
 
 // Exactly one toolbar icon per GLB material. This is only the thumbnail strip
-// opened by that icon; there are NO category/slot tabs inside it and no upload.
+// opened by that icon; fabric/wood show family tabs and an image palette, no upload.
 export function materialSlotDescriptors(mesh){
  if(!mesh)return [];
  if(!mesh.userData?.imported)return [{id:0,name:'رنگ',role:'fabric'}];
@@ -14,6 +15,10 @@ export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=
  host.replaceChildren();
  if(!descriptor)return;
  if(descriptor.role==='fabric'){mountFabricPalettePreview(host,mesh,slotIndex);return;}
+ if(descriptor.role==='wood'){
+  const palettes=buildWoodPalettes(listCloudMaterialFamilies('wood'),materialPresets('wood'));
+  mountWoodPalettePreview(host,mesh,slotIndex,palettes);return;
+ }
  const escape=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const presets=materialPresets(descriptor.role);
  const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
