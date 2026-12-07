@@ -118,7 +118,15 @@ async function familyPbrForSource(source){
  };
  const [normal,roughness]=await Promise.all([load(family.normalUrl),load(family.roughnessUrl)]);
  return {normal,roughness,normalScale:Math.max(0,Math.min(2,Number(family.normalScale??.65))),
-  roughnessStrength:Math.max(0,Math.min(1,Number(family.roughnessFactor??.85))),tileScale:70/(Number(family.tileCm)||70)};
+  roughnessFactor:Math.max(0,Math.min(1,Number(family.roughnessFactor??.85))),
+  metalnessFactor:Math.max(0,Math.min(1,Number(family.metalnessFactor??0))),
+  sheenFactor:Math.max(0,Math.min(1,Number(family.sheenFactor??0))),tileScale:70/(Number(family.tileCm)||70)};
+}
+function applyFamilySurface(material,pbr){
+ if(!pbr||!material.isMeshStandardMaterial)return;
+ material.roughness=pbr.roughnessFactor;
+ material.metalness=pbr.metalnessFactor;
+ if(material.isMeshPhysicalMaterial)material.sheen=pbr.sheenFactor;
 }
 // The GPU may retain the material's old shader uniforms even when onBeforeCompile
 // is reassigned. Update the SAME uniform object on every material swatch change.
@@ -152,9 +160,10 @@ export function installBakedRoleTexture(material,texture,pbr=null){
  state.texture=texture;state.uniform.value=texture;
  state.normalMap.value=pbr?.normal||null;state.roughnessMap.value=pbr?.roughness||null;
  state.normalStrength.value=pbr?.normal?pbr.normalScale:0;
- state.roughnessStrength.value=pbr?.roughness?pbr.roughnessStrength:0;
+ state.roughnessStrength.value=pbr?.roughness?1:0;
  state.tileScale.value=pbr?.tileScale||1;
  material.userData.chidoRoleTexture=texture;
+ applyFamilySurface(material,pbr);
  if(old&&old!==texture)old.dispose();
  return state.uniform;
 }
@@ -195,6 +204,10 @@ export async function applyRoleMaterial(visual,role,style){
  let pbr=null;try{[,pbr]=await Promise.all([entry.ready,familyPbrForSource(style.source)]);}catch(error){if(groups.get(role)===request)request.entry=null;throw error;}
  if(groups.get(role)!==request||visual.userData.disposed){if(!entry.shared)entry.texture.dispose();return false;}
  for(const {material:m,tiled} of materials){
+   if(!pbr&&m.isMeshStandardMaterial){
+    const original=originals.get(m);
+    if(original){m.roughness=original.roughness;m.metalness=original.metalness;if(m.isMeshPhysicalMaterial)m.sheen=original.sheen;}
+   }
    if(tiled||m.userData.chido_baked_ao_v1||(m.isMeshBasicMaterial&&m.userData.chido_baked_lighting_v1)){
     // UV_TILE carries replaceable albedo; authored AO, model normals and
     // roughness stay untouched on their original texture channels.
@@ -207,6 +220,7 @@ export async function applyRoleMaterial(visual,role,style){
    else if(role==='wood'){m.roughness=.55;m.metalness=0;}
    else if(role==='metal'){m.metalness=.9;m.roughness=.3;}
    if(role==='gold'){m.metalness=.92;m.roughness=.26;}
+   applyFamilySurface(m,pbr);
    m.needsUpdate=true;
   }
  if(request.active&&!request.active.shared)request.active.texture.dispose();request.active=entry;return true;
@@ -281,17 +295,20 @@ export async function applyMaterialSlot(visual,index,style){
  }
  for(const {material:m,node} of slot.entries){
   if(!slotOriginals.has(m))slotOriginals.set(m,{
-   map:m.map,color:m.color?.clone(),roughness:m.roughness,metalness:m.metalness,
+   map:m.map,color:m.color?.clone(),roughness:m.roughness,metalness:m.metalness,sheen:m.sheen,
    normalMap:m.normalMap,roughnessMap:m.roughnessMap,metalnessMap:m.metalnessMap,
    onBeforeCompile:m.onBeforeCompile,customProgramCacheKey:m.customProgramCacheKey
   });
   const original=slotOriginals.get(m);
+  if(!style||!pbr){
+   if(original.roughness!==undefined)m.roughness=original.roughness;
+   if(original.metalness!==undefined)m.metalness=original.metalness;
+   if(original.sheen!==undefined)m.sheen=original.sheen;
+  }
   if(!style){
    clearBakedRoleTexture(m);
    m.map=original.map;
    if(original.color&&m.color)m.color.copy(original.color);
-   if(original.roughness!==undefined)m.roughness=original.roughness;
-   if(original.metalness!==undefined)m.metalness=original.metalness;
    m.normalMap=original.normalMap;m.roughnessMap=original.roughnessMap;m.metalnessMap=original.metalnessMap;
    m.onBeforeCompile=original.onBeforeCompile;
    m.customProgramCacheKey=original.customProgramCacheKey;
@@ -308,6 +325,7 @@ export async function applyMaterialSlot(visual,index,style){
    if(slot.role==='wood'){m.roughness=.55;m.metalness=0;}
    if(slot.role==='metal'){m.roughness=.3;m.metalness=.9;}
    if(slot.role==='gold'){m.roughness=.26;m.metalness=.92;}
+   applyFamilySurface(m,pbr);
   }
   m.needsUpdate=true;
  }

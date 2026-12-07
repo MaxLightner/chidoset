@@ -426,55 +426,76 @@ supabase.auth.onAuthStateChange((_event,session)=>telemetrySession(session));
 void supabase.auth.getSession().then(({data})=>telemetrySession(data.session));
 
 
-// CHIDO Unified v3: fetch only authorized records, sign private Storage objects per session.
-// Legacy catalog assets remain on GitHub until explicitly migrated by the Studio.
-export async function loadUnifiedCatalogV3() {
-  const { registerCloudProducts, registerCloudMaterials, registerSyncManifest } =
-    await import('./cloud-product-registry.js');
-  const membership = await getMembership();
-  const [p,m,f,l] = await Promise.all([
-    supabase.from('products').select('id,product_code,catalog_index,name,category,set_name,size_m,status,active,asset_path,thumbnail_path,metadata,reference_image_path,live_glb_path,live_thumb_path,glb_hash,companies(code,name)')
-      .eq('status','live').eq('active',true),
-    supabase.from('asset_sync_manifest').select('storage_path,file_hash,file_mtime,synced_at'),
-    supabase.from('material_families').select('id,code,name,kind,scope,owner_company_id,group_name,manufacturer,normal_path,roughness_path,tile_cm,roughness_factor,metalness_factor,sheen_factor,normal_scale,content_hash,palette_path,palette_hash,palette_count,palette_bounds,kalite_revision,material_swatches(code,name,hex_color,albedo_path,thumb_path,legacy_albedo_path,legacy_thumb_path,legacy_source,file_hash,active,sort_order,deleted_at)')
-      .eq('active',true),
-    supabase.from('company_materials').select('family_id').eq('company_id',membership?.company_id||'00000000-0000-0000-0000-000000000000')
-  ]);
-  if(p.error) throw p.error;
-  if(m.error) console.warn('CHIDO sync manifest unavailable',m.error);
-  if(f.error) console.warn('CHIDO material catalog unavailable',f.error);
-  if(l.error) console.warn('CHIDO material access links unavailable',l.error);
-  const products=p.data||[];
-  const allowedFamilies=new Set((l.data||[]).map(link=>link.family_id));
-  const families=(f.data||[]).filter(family=>family.scope==='shared'?allowedFamilies.has(family.id):family.owner_company_id===membership?.company_id);
-  const paths=[...new Set([
-    ...products.flatMap(x=>[x.live_glb_path||String(x.asset_path||'').replace(/^storage:\/\/chido-assets\//,''),x.live_thumb_path||String(x.thumbnail_path||'').replace(/^storage:\/\/chido-assets\//,'')]),
-    ...families.flatMap(x=>[
-      x.normal_path,x.roughness_path,x.palette_path,
-      ...(x.material_swatches||[]).filter(sw=>sw.active!==false&&!sw.deleted_at).flatMap(sw=>[sw.albedo_path,sw.thumb_path])
-    ])
-  ].filter(x=>typeof x==='string' && x && !x.startsWith('assets/') && !x.startsWith('storage://')))];
+// Keep Storage private and sign only the current showroom's catalogue.
+const assetPath = value => typeof value === 'string' ? value.replace(/^storage:\/\/chido-assets\//,'') : '';
+const bundledAsset = path => /^assets\/(chido|library)\//.test(path);
+const visibleSwatches = family => (family.material_swatches||[]).filter(sw=>sw.active!==false&&!sw.deleted_at);
+const familyFields = 'id,code,name,kind,scope,owner_company_id,group_name,manufacturer,normal_path,roughness_path,tile_cm,roughness_factor,metalness_factor,sheen_factor,normal_scale,content_hash,palette_path,palette_hash,palette_count,palette_bounds,kalite_revision,updated_at,material_swatches(code,name,hex_color,albedo_path,thumb_path,legacy_albedo_path,legacy_thumb_path,legacy_source,file_hash,active,sort_order,deleted_at),material_json_path,material_json_hash';
+
+async function signCatalogAssets(values, {strict=false}={}) {
+  const paths=[...new Set(values.map(assetPath).filter(path=>path&&!bundledAsset(path)&&!path.includes('://')))];
   const signed=new Map();
-  for(let i=0;i<paths.length;i+=80) {
-    const block=paths.slice(i,i+80);
-    const {data,error}=await supabase.storage.from('chido-assets').createSignedUrls(block,3600);
-    if(error){console.warn('CHIDO signed asset batch unavailable',error);continue;}
+  for(let i=0;i<paths.length;i+=80){
+    const {data,error}=await supabase.storage.from('chido-assets').createSignedUrls(paths.slice(i,i+80),3600);
+    if(error){if(strict)throw error;console.warn('CHIDO signed asset batch unavailable',error);continue;}
     for(const item of data||[])if(item.signedUrl)signed.set(item.path,item.signedUrl);
   }
-  const resolve=path=>/^assets\/(chido|library)\//.test(path||'')?path:(signed.get(path)||'');
+  return value=>{const path=assetPath(value);return bundledAsset(path)?path:(signed.get(path)||'');};
+}
+
+let pendingKalite=null;
+export function refreshCloudMaterialsV3(){
+  if(pendingKalite)return pendingKalite;
+  pendingKalite=(async()=>{
+    const {registerCloudMaterials}=await import('./cloud-product-registry.js');
+    const membership=await getMembership();
+    if(!membership){registerCloudMaterials([]);return [];}
+    const [f,l]=await Promise.all([
+      supabase.from('material_families').select(familyFields).eq('active',true),
+      supabase.from('company_materials').select('family_id').eq('company_id',membership.company_id)
+    ]);
+    if(f.error)throw f.error;
+    if(l.error)throw l.error;
+    const allowed=new Set((l.data||[]).map(link=>link.family_id));
+    const families=(f.data||[]).filter(family=>family.scope==='shared'
+      ? allowed.has(family.id)
+      : family.scope==='company'&&family.owner_company_id===membership.company_id);
+    const resolve=await signCatalogAssets(families.flatMap(family=>[
+      family.palette_path,family.normal_path,family.roughness_path,
+      ...visibleSwatches(family).flatMap(sw=>[sw.albedo_path,sw.thumb_path,sw.legacy_albedo_path,sw.legacy_thumb_path])
+    ]),{strict:true});
+    registerCloudMaterials(families.map(family=>({
+      ...family,normal_url:resolve(family.normal_path),roughness_url:resolve(family.roughness_path),
+      palette_url:resolve(family.palette_path),
+      material_swatches:visibleSwatches(family).map(sw=>({
+        ...sw,albedo_url:resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path),
+        thumb_url:resolve(sw.thumb_path)||resolve(sw.legacy_thumb_path)||resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path)
+      }))
+    })));
+    return families;
+  })().finally(()=>{pendingKalite=null;});
+  return pendingKalite;
+}
+
+export async function loadUnifiedCatalogV3() {
+  const {registerSyncManifest}=await import('./cloud-product-registry.js');
+  const [p,m]=await Promise.all([
+    supabase.from('products').select('id,product_code,catalog_index,name,category,set_name,size_m,status,active,asset_path,thumbnail_path,metadata,reference_image_path,live_glb_path,live_thumb_path,glb_hash,companies(code,name)')
+      .eq('status','live').eq('active',true),
+    supabase.from('asset_sync_manifest').select('storage_path,file_hash,file_mtime,synced_at')
+  ]);
+  if(p.error)throw p.error;
+  if(m.error)console.warn('CHIDO sync manifest unavailable',m.error);
+  else registerSyncManifest(m.data||[]);
+  const products=p.data||[];
+  const [resolve,materials]=await Promise.all([
+    signCatalogAssets(products.flatMap(row=>[row.live_glb_path||row.asset_path,row.live_thumb_path,row.thumbnail_path])),
+    refreshCloudMaterialsV3().catch(error=>{console.warn('CHIDO material catalog unavailable',error);return [];})
+  ]);
   const rows=products.map(row=>({
-    ...row,
-    asset_url:resolve(row.live_glb_path||String(row.asset_path||'').replace(/^storage:\/\/chido-assets\//,'')), 
-    thumbnail_url:resolve(row.live_thumb_path)||resolve(row.thumbnail_path),
-    signed_at:Date.now()
+    ...row,asset_url:resolve(row.live_glb_path||row.asset_path),
+    thumbnail_url:resolve(row.live_thumb_path)||resolve(row.thumbnail_path),signed_at:Date.now()
   }));
-  registerSyncManifest(m.data||[]);
-  registerCloudMaterials(families.map(family=>({
-    ...family,normal_url:resolve(family.normal_path),roughness_url:resolve(family.roughness_path),palette_url:resolve(family.palette_path),
-    material_swatches:(family.material_swatches||[]).filter(sw=>sw.active!==false&&!sw.deleted_at).map(sw=>({
-      ...sw,albedo_url:resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path),thumb_url:resolve(sw.thumb_path)||resolve(sw.legacy_thumb_path)||resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path)
-    }))
-  })));
   registerCloudProducts(rows,{unified:true});
-  return {products:rows,materials:families,manifestCount:(m.data||[]).length};
+  return {products:rows,materials,manifestCount:(m.data||[]).length};
 }

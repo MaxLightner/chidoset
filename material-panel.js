@@ -1,6 +1,9 @@
 import {mountMaterialPalette,buildMaterialPalettes} from './fabric-palette-preview.js?v=3';
+import {refreshCloudMaterialsV3} from './chido-cloud.js?v=0.19.2';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
-import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.0';
+import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.2';
+
+const activePanels=new WeakMap();
 
 // Exactly one toolbar icon per GLB material. This is only the thumbnail strip
 // opened by that icon; fabric/wood show family tabs and an image palette, no upload.
@@ -12,18 +15,28 @@ export function materialSlotDescriptors(mesh){
 }
 export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=()=>{}}={}){
  const descriptor=materialSlotDescriptors(mesh)[slotIndex];
+ const panel={};
+ activePanels.set(host,panel);
  host.replaceChildren();
  if(!descriptor)return;
  if(descriptor.role==='fabric'||descriptor.role==='wood'){
-  const role=descriptor.role, palettes=buildMaterialPalettes(role,listCloudMaterialFamilies(role),materialPresets(role));
-  const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
+  const role=descriptor.role;
   let serial=0;
   const apply=async source=>{
    const ticket=++serial;
    try{const ok=await studio.setMaterialSlotStyle(slotIndex,source?{source}:null,mesh);if(ticket===serial&&!ok&&host.isConnected)notify('متریال قابل تغییر نیست');return ok;}
    catch(e){if(ticket===serial&&host.isConnected)notify(e?.message||'تکسچر بارگذاری نشد');return false;}
   };
-  mountMaterialPalette(host,mesh,slotIndex,palettes,ROLE_LABELS[role],{chosen,onSelect:apply,onReset:()=>void apply(null)});
+  function paint(){
+   const palettes=buildMaterialPalettes(role,listCloudMaterialFamilies(role),materialPresets(role));
+   const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
+   host.replaceChildren();
+   mountMaterialPalette(host,mesh,slotIndex,palettes,ROLE_LABELS[role],{chosen,onSelect:apply,onReset:()=>void apply(null)});
+  }
+  paint();
+  void refreshCloudMaterialsV3().then(()=>{
+   if(activePanels.get(host)===panel&&host.isConnected&&studio.selected===mesh&&!serial&&!host.contains(document.activeElement))paint();
+  }).catch(error=>console.warn('Kalite refresh unavailable',error));
   return;
  }
  const escape=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
