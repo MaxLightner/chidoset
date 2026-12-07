@@ -1,0 +1,118 @@
+name: CHIDO PBR texture downloads
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/chido-texture-downloads.yml
+
+permissions: {}
+
+jobs:
+  textures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download and validate original fabric maps
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          from io import BytesIO
+          from pathlib import Path
+          import hashlib
+          import json
+          import time
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          from PIL import Image
+
+          assets = (
+              "rough_linen",
+              "poly_wool_herringbone",
+              "velour_velvet",
+              "crepe_satin",
+              "ribbed_corduroy",
+              "quatrefoil_jacquard_fabric",
+              "curly_teddy_natural",
+          )
+          maps = (
+              ("diff", "albedo", "jpg", "JPEG"),
+              ("nor_gl", "normal_opengl", "png", "PNG"),
+              ("rough", "roughness", "jpg", "JPEG"),
+          )
+          root = Path("CHIDO-PBR-1K")
+
+          def fetch(asset, source, ext):
+              for resolution in ("1k", "2k"):
+                  url = (
+                      "https://dl.polyhaven.org/file/ph-assets/Textures/"
+                      f"{ext}/{resolution}/{asset}/{asset}_{source}_{resolution}.{ext}"
+                  )
+                  try:
+                      for attempt in range(3):
+                          try:
+                              request = Request(url, headers={"User-Agent": "CHIDO-PBR/1.0"})
+                              with urlopen(request, timeout=35) as response:
+                                  return response.read(), url, resolution
+                          except HTTPError as error:
+                              if error.code == 404 or attempt == 2:
+                                  raise
+                          except (URLError, TimeoutError):
+                              if attempt == 2:
+                                  raise
+                          time.sleep(2 ** attempt)
+                  except HTTPError as error:
+                      if error.code != 404 or resolution == "2k":
+                          raise
+              raise RuntimeError(f"No source map for {asset}/{source}")
+
+          def save(item):
+              asset, source, role, ext, expected_format = item
+              data, url, source_resolution = fetch(asset, source, ext)
+              target = root / asset / f"{asset}_{role}_1k.{ext}"
+              with Image.open(BytesIO(data)) as image:
+                  if image.format != expected_format:
+                      raise ValueError(f"Unexpected source format for {url}: {image.format}")
+                  image.load()
+                  if max(image.size) != 1024:
+                      image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+                      options = {"quality": 95, "subsampling": 0} if ext == "jpg" else {}
+                      image.save(target, format=expected_format, **options)
+                  else:
+                      target.write_bytes(data)
+              with Image.open(target) as saved:
+                  if max(saved.size) != 1024:
+                      raise ValueError(f"Incorrect output dimensions for {target}")
+                  size = list(saved.size)
+              print(f"{asset}: {role} {size} from {source_resolution}", flush=True)
+              return {
+                  "family": asset, "map": role, "file": target.relative_to(root).as_posix(),
+                  "size_px": size, "source_resolution": source_resolution, "url": url,
+                  "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+              }
+
+          for asset in assets:
+              (root / asset).mkdir(parents=True, exist_ok=True)
+          jobs = [(asset, *entry) for asset in assets for entry in maps]
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              files = list(pool.map(save, jobs))
+          (root / "sources.json").write_text(json.dumps({
+              "provider": "Poly Haven",
+              "license": "CC0-1.0",
+              "license_url": "https://polyhaven.com/license",
+              "families": {asset: f"https://polyhaven.com/a/{asset}" for asset in assets},
+              "maps": files,
+          }, indent=2) + "\n", encoding="utf-8")
+          assert len(files) == 21
+          PY
+      - name: Publish downloadable texture pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHIDO-PBR-1K
+          path: CHIDO-PBR-1K/
+          if-no-files-found: error
+          retention-days: 30
