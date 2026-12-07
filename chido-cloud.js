@@ -493,7 +493,7 @@ export async function loadUnifiedCatalogV3() {
     refreshCloudMaterialsV3().catch(error=>{console.warn('CHIDO material catalog unavailable',error);return [];})
   ]);
   const rows=products.map(row=>({
-    ...row,asset_url:resolve(row.live_glb_path||row.asset_path),
+    ...row,asset_url:resolve(row.live_glb_path||String(row.asset_path||'')),
     thumbnail_url:resolve(row.live_thumb_path)||resolve(row.thumbnail_path),signed_at:Date.now()
   }));
   registerCloudProducts(rows,{unified:true});
