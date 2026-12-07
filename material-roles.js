@@ -145,15 +145,15 @@ export function installBakedRoleTexture(material,texture,pbr=null){
    shader.uniforms.chidoFamilyNormalStrength=state.normalStrength;
    shader.uniforms.chidoFamilyRoughnessStrength=state.roughnessStrength;
    shader.uniforms.chidoTileScale=state.tileScale;
-   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nattribute vec2 chidoTileUv; varying vec2 vChidoTileUv;')
-    .replace('#include <uv_vertex>','#include <uv_vertex>\\nvChidoTileUv=chidoTileUv;');
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 chidoTileUv; varying vec2 vChidoTileUv;')
+    .replace('#include <uv_vertex>','#include <uv_vertex>\nvChidoTileUv=chidoTileUv;');
    shader.fragmentShader=shader.fragmentShader
-    .replace('#include <common>','#include <common>\\nuniform sampler2D chidoRoleMap; uniform sampler2D chidoFamilyNormal; uniform sampler2D chidoFamilyRoughness; uniform float chidoFamilyNormalStrength; uniform float chidoFamilyRoughnessStrength; uniform float chidoTileScale; varying vec2 vChidoTileUv;')
-    .replace('#include <map_fragment>','#include <map_fragment>\\ndiffuseColor *= texture2D(chidoRoleMap,vChidoTileUv*chidoTileScale);')
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\\nif(chidoFamilyRoughnessStrength>0.0){roughnessFactor*=mix(1.0,texture2D(chidoFamilyRoughness,vChidoTileUv*chidoTileScale).g,chidoFamilyRoughnessStrength);}')
-    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\\nif(chidoFamilyNormalStrength>0.0){vec3 chidoN=texture2D(chidoFamilyNormal,vChidoTileUv*chidoTileScale).xyz*2.0-1.0; vec3 chidoDx=dFdx(vViewPosition),chidoDy=dFdy(vViewPosition); vec2 chidoUx=dFdx(vChidoTileUv),chidoUy=dFdy(vChidoTileUv); vec3 chidoT=normalize(chidoDy*chidoUx.y-chidoDx*chidoUy.y); vec3 chidoB=normalize(-chidoDy*chidoUx.x+chidoDx*chidoUy.x); normal=normalize(normal+chidoFamilyNormalStrength*(chidoN.x*chidoT+chidoN.y*chidoB));}');
+    .replace('#include <common>','#include <common>\nuniform sampler2D chidoRoleMap; uniform sampler2D chidoFamilyNormal; uniform sampler2D chidoFamilyRoughness; uniform float chidoFamilyNormalStrength; uniform float chidoFamilyRoughnessStrength; uniform float chidoTileScale; varying vec2 vChidoTileUv;')
+    .replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb *= texture2D(chidoRoleMap,vChidoTileUv*chidoTileScale).rgb;')
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(chidoFamilyRoughnessStrength>0.0){roughnessFactor*=mix(1.0,texture2D(chidoFamilyRoughness,vChidoTileUv*chidoTileScale).g,chidoFamilyRoughnessStrength);}')
+    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(chidoFamilyNormalStrength>0.0){vec3 chidoN=texture2D(chidoFamilyNormal,vChidoTileUv*chidoTileScale).xyz*2.0-1.0; vec3 chidoDx=dFdx(vViewPosition),chidoDy=dFdy(vViewPosition); vec2 chidoUx=dFdx(vChidoTileUv),chidoUy=dFdy(vChidoTileUv); vec3 chidoT=normalize(chidoDy*chidoUx.y-chidoDx*chidoUy.y); vec3 chidoB=normalize(-chidoDy*chidoUx.x+chidoDx*chidoUy.x); normal=normalize(normal+chidoFamilyNormalStrength*(chidoN.x*chidoT+chidoN.y*chidoB));}');
   };
-  material.customProgramCacheKey=()=>baseCacheKey()+'-chido-dual-uv4';
+  material.customProgramCacheKey=()=>baseCacheKey()+'-chido-dual-uv5';
   material.needsUpdate=true;
  }
  const old=state.texture;

@@ -6,6 +6,20 @@ import {installBakedRoleTexture,installColorAO,applyRoleMaterial,roleMaterials,d
 function shader(){
  return {uniforms:{},vertexShader:'#include <common>\n#include <uv_vertex>',fragmentShader:'#include <common>\n#include <map_fragment>'};
 }
+test('tiled albedo compiles as GLSL lines and preserves the authored alpha',()=>{
+ const material=new THREE.MeshStandardMaterial();
+ installBakedRoleTexture(material,new THREE.Texture());
+ const compiled=shader();
+ compiled.fragmentShader+='\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>';
+ material.onBeforeCompile(compiled);
+ assert.match(compiled.vertexShader,/#include <common>\nattribute vec2 chidoTileUv;/);
+ assert.match(compiled.vertexShader,/#include <uv_vertex>\nvChidoTileUv=chidoTileUv;/);
+ assert.match(compiled.fragmentShader,/#include <common>\nuniform sampler2D chidoRoleMap;/);
+ assert.match(compiled.fragmentShader,/#include <map_fragment>\ndiffuseColor\.rgb \*= texture2D\(chidoRoleMap,[^\n]+\)\.rgb;/);
+ assert.match(compiled.fragmentShader,/#include <roughnessmap_fragment>\nif\(chidoFamilyRoughnessStrength/);
+ assert.match(compiled.fragmentShader,/#include <normal_fragment_maps>\nif\(chidoFamilyNormalStrength/);
+});
+
 test('repeated baked texture swaps update the already-compiled shader uniform',()=>{
  const original=new THREE.Texture(),first=new THREE.Texture(),second=new THREE.Texture();
  const material=new THREE.MeshBasicMaterial({map:original});

@@ -1,7 +1,7 @@
-import {mountMaterialPalette,buildMaterialPalettes} from './fabric-palette-preview.js?v=3';
+import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=4';
 import {refreshCloudMaterialsV3} from './chido-cloud.js?v=0.19.2';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
-import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.2';
+import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.3';
 
 const activePanels=new WeakMap();
 
@@ -44,10 +44,11 @@ export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=
  const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
  const rail=document.createElement('div');rail.className='material-slot-thumbnails';rail.setAttribute('aria-label',descriptor.name);
  rail.innerHTML=presets.map((preset,i)=>'<button type="button" data-preset="'+i+'" class="'+(chosen===preset.source?'selected':'')+'" title="'+escape(preset.label)+'">'+
-  '<img src="'+escape(preset.url)+'" alt="" loading="lazy"><small>'+escape(preset.label)+'</small></button>').join('')+
-  '<button type="button" data-slot-reset title="بازگرداندن متریال اصلی"><span class="material-original-swatch">↺</span><small>اصلی</small></button>';
- host.append(rail);
- const status=document.createElement('small');status.className='material-slot-status';status.setAttribute('role','status');host.append(status);
+  '<img src="'+escape(preset.url)+'" alt="" loading="lazy"><small>'+escape(preset.label)+'</small></button>').join('');
+ const status=document.createElement('small');status.className='material-slot-status';status.setAttribute('role','status');
+ const footer=document.createElement('div');footer.className='material-restore-row';
+ footer.append(materialResetButton(()=>void apply(null)),status);
+ host.append(rail,footer);
  let requestVersion=0;
  const apply=async style=>{
   const version=++requestVersion;
@@ -68,7 +69,6 @@ export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=
  rail.querySelectorAll('[data-preset]').forEach(button=>button.onclick=()=>{
   const preset=presets[Number(button.dataset.preset)];if(preset)void apply({source:preset.source});
  });
- rail.querySelector('[data-slot-reset]').onclick=()=>void apply(null);
 }
 
 // Older, non-AR material dialog integration: no nested material selection.
