@@ -1,4 +1,4 @@
-import {mountFabricPalettePreview,mountWoodPalettePreview,buildWoodPalettes} from './fabric-palette-preview.js?v=2';
+import {mountMaterialPalette,buildMaterialPalettes} from './fabric-palette-preview.js?v=3';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.0';
 
@@ -14,10 +14,17 @@ export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=
  const descriptor=materialSlotDescriptors(mesh)[slotIndex];
  host.replaceChildren();
  if(!descriptor)return;
- if(descriptor.role==='fabric'){mountFabricPalettePreview(host,mesh,slotIndex);return;}
- if(descriptor.role==='wood'){
-  const palettes=buildWoodPalettes(listCloudMaterialFamilies('wood'),materialPresets('wood'));
-  mountWoodPalettePreview(host,mesh,slotIndex,palettes);return;
+ if(descriptor.role==='fabric'||descriptor.role==='wood'){
+  const role=descriptor.role, palettes=buildMaterialPalettes(role,listCloudMaterialFamilies(role),materialPresets(role));
+  const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
+  let serial=0;
+  const apply=async source=>{
+   const ticket=++serial;
+   try{const ok=await studio.setMaterialSlotStyle(slotIndex,source?{source}:null,mesh);if(ticket===serial&&!ok&&host.isConnected)notify('متریال قابل تغییر نیست');return ok;}
+   catch(e){if(ticket===serial&&host.isConnected)notify(e?.message||'تکسچر بارگذاری نشد');return false;}
+  };
+  mountMaterialPalette(host,mesh,slotIndex,palettes,ROLE_LABELS[role],{chosen,onSelect:apply,onReset:()=>void apply(null)});
+  return;
  }
  const escape=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const presets=materialPresets(descriptor.role);

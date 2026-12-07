@@ -45,18 +45,19 @@ export function registerCloudMaterials(families=[]) {
   materialFamilies.clear();materialSwatches.clear();
   for(const fam of families) {
     if(!fam?.code)continue;
-    const swatches=(fam.material_swatches||[]).filter(s=>s.active!==false).map(sw=>{
+    const swatches=(fam.material_swatches||[]).filter(s=>s.active!==false&&!s.deleted_at).map(sw=>{
       const sHash=getAssetSyncHash(sw.albedo_path)||sw.file_hash||'';
       const item={code:sw.code,familyCode:fam.code,kind:fam.kind,name:sw.name,legacySource:sw.legacy_source||'',
-        hexColor:sw.hex_color||'#D6CFC7',albedoPath:sw.albedo_path||'',
+        hexColor:sw.hex_color||'#D6CFC7',sortOrder:Number(sw.sort_order)||0,albedoPath:sw.albedo_path||'',
         albedoUrl:resolveStorageUrl(sw.albedo_url||sw.albedo_path||sw.legacy_albedo_path,sHash),
         thumbUrl:resolveStorageUrl(sw.thumb_url||sw.albedo_url||sw.thumb_path||sw.albedo_path||sw.legacy_thumb_path||sw.legacy_albedo_path,sHash),
         fileHash:sHash};
       materialSwatches.set(sw.code,item);return item;
     });
     materialFamilies.set(fam.code,{code:fam.code,name:fam.name,kind:fam.kind,
-      scope:fam.scope||'shared',tileCm:Number(fam.tile_cm)||35,
-      roughnessFactor:Number(fam.roughness_factor)||.85,normalScale:Number(fam.normal_scale)||.65,
+      scope:fam.scope||'shared',groupName:fam.group_name||'',manufacturer:fam.manufacturer||'',tileCm:Number(fam.tile_cm)||35,
+      roughnessFactor:Number(fam.roughness_factor??.85),normalScale:Number(fam.normal_scale??.65),metalnessFactor:Number(fam.metalness_factor??0),sheenFactor:Number(fam.sheen_factor??0),
+      paletteUrl:resolveStorageUrl(fam.palette_url,getAssetSyncHash(fam.palette_path)||fam.palette_hash),paletteCount:Number(fam.palette_count)||0,paletteBounds:fam.palette_bounds,revision:Number(fam.kalite_revision)||0,
       normalUrl:resolveStorageUrl(fam.normal_url||fam.normal_path,getAssetSyncHash(fam.normal_path)||fam.content_hash),
       roughnessUrl:resolveStorageUrl(fam.roughness_url||fam.roughness_path,getAssetSyncHash(fam.roughness_path)||fam.content_hash),
       swatches});

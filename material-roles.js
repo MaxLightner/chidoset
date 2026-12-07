@@ -80,7 +80,8 @@ function managedMaterialSource(source){
 }
 function textureFor(source,role){
  source=managedMaterialSource(source);
- const key=source+':'+role,shared=!source.startsWith('data:');
+ const swatchHash=source.startsWith('cloud:')?getCloudMaterialSwatch(source.slice(6))?.fileHash||'':'';
+ const key=source+':'+role+':'+swatchHash,shared=!source.startsWith('data:');
  if(shared&&presetTextures.has(key))return presetTextures.get(key);
  const texture=new THREE.Texture();texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;
  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.setScalar(role==='fabric'?4:1);texture.anisotropy=4;
@@ -116,8 +117,8 @@ async function familyPbrForSource(source){
   familyPbrCache.set(url,request);request.catch(()=>familyPbrCache.delete(url));return request;
  };
  const [normal,roughness]=await Promise.all([load(family.normalUrl),load(family.roughnessUrl)]);
- return {normal,roughness,normalScale:Math.max(0,Math.min(2,Number(family.normalScale)||.65)),
-  roughnessStrength:Math.max(0,Math.min(1,Number(family.roughnessFactor)||.85)),tileScale:70/(Number(family.tileCm)||70)};
+ return {normal,roughness,normalScale:Math.max(0,Math.min(2,Number(family.normalScale??.65))),
+  roughnessStrength:Math.max(0,Math.min(1,Number(family.roughnessFactor??.85))),tileScale:70/(Number(family.tileCm)||70)};
 }
 // The GPU may retain the material's old shader uniforms even when onBeforeCompile
 // is reassigned. Update the SAME uniform object on every material swatch change.

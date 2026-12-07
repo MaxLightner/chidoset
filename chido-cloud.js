@@ -436,7 +436,7 @@ export async function loadUnifiedCatalogV3() {
     supabase.from('products').select('id,product_code,catalog_index,name,category,set_name,size_m,status,active,asset_path,thumbnail_path,metadata,reference_image_path,live_glb_path,live_thumb_path,glb_hash,companies(code,name)')
       .eq('status','live').eq('active',true),
     supabase.from('asset_sync_manifest').select('storage_path,file_hash,file_mtime,synced_at'),
-    supabase.from('material_families').select('id,code,name,kind,scope,normal_path,roughness_path,tile_cm,roughness_factor,normal_scale,content_hash,material_swatches(code,name,hex_color,albedo_path,thumb_path,legacy_albedo_path,legacy_thumb_path,legacy_source,file_hash,active)')
+    supabase.from('material_families').select('id,code,name,kind,scope,owner_company_id,group_name,manufacturer,normal_path,roughness_path,tile_cm,roughness_factor,metalness_factor,sheen_factor,normal_scale,content_hash,palette_path,palette_hash,palette_count,palette_bounds,kalite_revision,material_swatches(code,name,hex_color,albedo_path,thumb_path,legacy_albedo_path,legacy_thumb_path,legacy_source,file_hash,active,sort_order,deleted_at)')
       .eq('active',true),
     supabase.from('company_materials').select('family_id').eq('company_id',membership?.company_id||'00000000-0000-0000-0000-000000000000')
   ]);
@@ -446,12 +446,12 @@ export async function loadUnifiedCatalogV3() {
   if(l.error) console.warn('CHIDO material access links unavailable',l.error);
   const products=p.data||[];
   const allowedFamilies=new Set((l.data||[]).map(link=>link.family_id));
-  const families=(f.data||[]).filter(family=>family.scope!=='shared'||allowedFamilies.has(family.id));
+  const families=(f.data||[]).filter(family=>family.scope==='shared'?allowedFamilies.has(family.id):family.owner_company_id===membership?.company_id);
   const paths=[...new Set([
     ...products.flatMap(x=>[x.live_glb_path||String(x.asset_path||'').replace(/^storage:\/\/chido-assets\//,''),x.live_thumb_path||String(x.thumbnail_path||'').replace(/^storage:\/\/chido-assets\//,'')]),
     ...families.flatMap(x=>[
-      x.normal_path,x.roughness_path,
-      ...(x.material_swatches||[]).flatMap(sw=>[sw.albedo_path,sw.thumb_path])
+      x.normal_path,x.roughness_path,x.palette_path,
+      ...(x.material_swatches||[]).filter(sw=>sw.active!==false&&!sw.deleted_at).flatMap(sw=>[sw.albedo_path,sw.thumb_path])
     ])
   ].filter(x=>typeof x==='string' && x && !x.startsWith('assets/') && !x.startsWith('storage://')))];
   const signed=new Map();
@@ -470,8 +470,8 @@ export async function loadUnifiedCatalogV3() {
   }));
   registerSyncManifest(m.data||[]);
   registerCloudMaterials(families.map(family=>({
-    ...family,normal_url:resolve(family.normal_path),roughness_url:resolve(family.roughness_path),
-    material_swatches:(family.material_swatches||[]).map(sw=>({
+    ...family,normal_url:resolve(family.normal_path),roughness_url:resolve(family.roughness_path),palette_url:resolve(family.palette_path),
+    material_swatches:(family.material_swatches||[]).filter(sw=>sw.active!==false&&!sw.deleted_at).map(sw=>({
       ...sw,albedo_url:resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path),thumb_url:resolve(sw.thumb_path)||resolve(sw.legacy_thumb_path)||resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path)
     }))
   })));
