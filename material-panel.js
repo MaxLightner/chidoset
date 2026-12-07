@@ -1,3 +1,4 @@
+import {mountFabricPalettePreview} from './fabric-palette-preview.js?v=1';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.0';
 
 // Exactly one toolbar icon per GLB material. This is only the thumbnail strip
@@ -12,6 +13,7 @@ export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=
  const descriptor=materialSlotDescriptors(mesh)[slotIndex];
  host.replaceChildren();
  if(!descriptor)return;
+ if(descriptor.role==='fabric'){mountFabricPalettePreview(host,mesh,slotIndex);return;}
  const escape=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const presets=materialPresets(descriptor.role);
  const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
