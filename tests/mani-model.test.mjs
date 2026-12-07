@@ -67,7 +67,7 @@ test('baked material roles preserve lighting map while a separate tiled map is i
  assert.deepEqual(roleMaterials(visual).map(e=>e.role),['fabric']);
  installBakedRoleTexture(m,cloth);assert.equal(m.map,light);
  const shader={uniforms:{},vertexShader:'#include <common>\n#include <uv_vertex>',fragmentShader:'#include <common>\n#include <map_fragment>'};m.onBeforeCompile(shader);
- assert.equal(shader.uniforms.chidoRoleMap.value,cloth);assert.match(shader.vertexShader,/chidoTileUv/);assert.match(shader.fragmentShader,/diffuseColor \*= texture2D/);
+ assert.equal(shader.uniforms.chidoRoleMap.value,cloth);assert.match(shader.vertexShader,/chidoTileUv/);assert.match(shader.fragmentShader,/diffuseColor\.rgb \*= texture2D\(chidoRoleMap,[^\n]+\)\.rgb;/);
 });
 test('three color-only wood textures are genuine 1024px JPEGs within a mobile budget',()=>{
  const presets=materialPresets('wood');assert.equal(presets.length,3);
