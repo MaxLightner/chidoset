@@ -461,10 +461,23 @@ export function refreshCloudMaterialsV3(){
       ? allowed.has(family.id)
       : family.scope==='company'&&family.owner_company_id===membership.company_id);
     const resolve=await signCatalogAssets(families.flatMap(family=>[
-      family.palette_path,family.normal_path,family.roughness_path,
+      family.palette_path,family.normal_path,family.roughness_path,family.material_json_path,
       ...visibleSwatches(family).flatMap(sw=>[sw.albedo_path,sw.thumb_path,sw.legacy_albedo_path,sw.legacy_thumb_path])
     ]),{strict:true});
-    registerCloudMaterials(families.map(family=>({
+    // Only read JSON files referenced by an authorized family; no arbitrary JSON storage URLs.
+    const withJson=await Promise.all(families.map(async family=>{
+      if(!family.material_json_path)return family;
+      const url=resolve(family.material_json_path);if(!url)return family;
+      try{
+        const u=new URL(url,location.href);if(family.material_json_hash)u.searchParams.set('v',family.material_json_hash);
+        const response=await fetch(u.href,{cache:'no-store'});if(!response.ok)throw Error('Kalite JSON unavailable');
+        const json=await response.json();
+        if(json.schema!==1||json.code!==family.code||json.kind!==family.kind||!Array.isArray(json.slots)||json.slots.length!==Number(json.count)||json.slots.length>100||!json.settings)throw Error('Invalid Kalite JSON');
+        if(json.slots.some((slot,i)=>slot.slot!==i+1||slot.code!==family.code+'-'+String(i+1).padStart(2,'0')||!/^#[0-9a-f]{6}$/i.test(slot.hex)))throw Error('Invalid Kalite slots');
+        return {...family,kalite_json:json};
+      }catch(error){console.warn('Kalite JSON unavailable:',family.code,error);return family;}
+    }));
+    registerCloudMaterials(withJson.map(family=>({
       ...family,normal_url:resolve(family.normal_path),roughness_url:resolve(family.roughness_path),
       palette_url:resolve(family.palette_path),
       material_swatches:visibleSwatches(family).map(sw=>({
