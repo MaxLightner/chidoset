@@ -1,6 +1,6 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
 import {LiveApprovalHost} from './live-approval-host.js?v=0.16.10';
-import {bindAROrientation} from './ar-orientation.js?v=0.16.9';
+import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {liveSession} from './live-approval.js?v=0.16.10';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=0.19.4';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
@@ -31,8 +31,11 @@ function refreshCatalogIfNeeded(force=false){if(!cloudMembership||(!force&&Date.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCatalogIfNeeded(true);});
 const studioOwner=()=>cloudMembership?cloudMembership.company_id+':'+cloudMembership.user.id:'';
 const $=s=>document.querySelector(s),app=$('#app'),fa=n=>n.toLocaleString('fa-IR');
-bindAROrientation($('#overlay'));
 let studio,Scene,palette,space='پذیرایی',layout='empty',supported=false,routeVersion=0,photoURLs=[],savedItems=[],arReport=null,sceneMemory=null,arStarting=false,lastXRErrorReport='',activeSavedLayoutId=null;
+bindAROrientation($('#overlay'),{onViewportChange:()=>{
+ studio?.onARViewportChange();
+ if(cameraActive)setCameraRatio();
+}});
 const minimap=new LiveMiniMap($('#arMiniMap'),()=>studio,{
  getProducts:()=>[...publishedCatalogIndexes()].filter(i=>i>=0).map(index=>({index,name:getCloudProduct(index)?.name||getCloudProductInfo(index)?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'})),
  onToast:toast,onOpen:openRoomPlanner,on3D:showDesignedRoom3D,onStartAR:startScanFromRoom,onTemplates:toggleRoomTemplates,
@@ -118,7 +121,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 $('#fullscreen').onclick=full;document.addEventListener('fullscreenchange',()=>$('#fullscreen').textContent=document.fullscreenElement?'خروج از تمام‌صفحه ↙':'تمام‌صفحه ⛶');
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=0.19.4');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=0.19.5');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -956,6 +959,7 @@ function updateLampPowerControl(){
 $('#quickPower').onclick=()=>{if(!studio?.selected||!isLamp(studio.selected.userData.index))return;const on=!studio.selected.userData.lampOn;if(studio.setLampOn(on))updateLampPowerControl();};
 $('#quickDelete').onclick=()=>{studio?.remove();};
 $('#arListTool').onclick=()=>showArSheet('arrangements');
+$('#arPlanTool').onclick=()=>openRoomPlanner();
 $('#arAccessoryTool').onclick=()=>showArSheet('accessories');
 $('#arBottomSave').onclick=()=>{if(cloudMembership?.role!=='company_admin'||!activeCloudSetId){toast('ذخیره رسمی فقط برای مدیر شرکت و داخل یک ست فعال است.');return;}showArSheet('save');};
 $('#arBottomOpen').onclick=()=>showArSheet(activeCloudSetId?'cloud-layouts':'saved');
@@ -998,7 +1002,6 @@ function handleARReport(report){
   $('#scanPercent').textContent=fa(progress)+'٪';
   $('#scanStage').textContent=label;
  }
- $('#objectQuick').hidden=!report.placed||!studio?.selected;
 
  const scanInfo=(!report.placed&&report.scanDrop!==null)?` · raw ${report.scanHits} · valid ${report.validHits} · cluster ${report.inlierHits} · vertical ${report.scanDrop.toFixed(2)}m · ray ${report.scanDistance.toFixed(2)}m`:'';
  $('#arSettingsFPS').textContent=String(report.fps??'—')+' FPS';
@@ -1274,8 +1277,12 @@ function setPhotoMode(enabled){
  }
  updateArchitectureSelection();
 }
+function currentCameraRatio(){
+ const {width,height}=$('#arSurface').getBoundingClientRect();
+ return effectiveCameraRatio($('#cameraRatio').value,width||window.innerWidth,height||window.innerHeight);
+}
 function setCameraRatio(){
- const selected=effectiveCameraRatio($('#cameraRatio').value,window.innerWidth,window.innerHeight);
+ const selected=currentCameraRatio();
  const ratio=CAMERA_RATIOS[selected]||4/3;
  $('#cameraFraming').style.setProperty('--frame-ratio',String(ratio));
  $('#cameraFraming').style.setProperty('--frame-inverse-ratio',String(1/ratio));
@@ -1328,7 +1335,7 @@ $('#cameraShutter').onclick=async()=>{
  try{
   // WebXR Raw Camera Access: compose the camera frame with actual rendered furniture.
   // No display capture, screen-share prompt or OS screenshot is used.
-  const blob=await studio.capturePhoto(effectiveCameraRatio($('#cameraRatio').value,window.innerWidth,window.innerHeight));
+  const blob=await studio.capturePhoto(currentCameraRatio());
   if(!cameraActive)return;
   await savePhoto(blob,CAMERA_PHOTO_KIND);
   await updateCameraLast();

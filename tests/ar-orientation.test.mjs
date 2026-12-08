@@ -13,6 +13,8 @@ test('landscape is determined from the viewport without locking XR orientation',
  assert.equal(arLayoutOrientation({width:844,height:390,type:'portrait-primary',angle:0}),'portrait','orientation sensor wins during transition');
  assert.equal(arLayoutOrientation({width:390,height:844,visualWidth:844,visualHeight:390}),'landscape');
  assert.equal(arLayoutOrientation({width:844,height:390,visualWidth:844,visualHeight:390,type:'portrait-primary'}),'landscape','two live viewport measurements beat a stale XR orientation lock');
+ assert.equal(arLayoutOrientation({width:844,height:390,visualWidth:844,visualHeight:390,type:'landscape-secondary',angle:270,motionOrientation:'portrait'}),'landscape');
+ assert.equal(arLayoutOrientation({width:390,height:844,visualWidth:390,visualHeight:844,type:'landscape-secondary',motionOrientation:'landscape'}),'portrait');
  assert.equal(arLayoutOrientation({width:390,height:844,type:'portrait-primary',motionOrientation:'landscape'}),'landscape','stable gravity can reveal rotation while XR reports portrait');
 });
 
@@ -24,7 +26,8 @@ test('a resize reflows AR controls in place without leaving the AR session',()=>
  view.cancelAnimationFrame=()=>{};
  view.setTimeout=fn=>{view.pendingTimer=fn;return 2;};
  view.clearTimeout=()=>{};
- const unbind=bindAROrientation(overlay,{view});
+ let changes=0;
+ const unbind=bindAROrientation(overlay,{view,onViewportChange:()=>changes++});
  assert.equal(overlay.dataset.uiOrientation,'portrait');
  view.innerWidth=844;view.innerHeight=390;events.get('resize')();view.pendingFrame();
  assert.equal(overlay.dataset.uiOrientation,'landscape');
@@ -32,9 +35,10 @@ test('a resize reflows AR controls in place without leaving the AR session',()=>
  assert.equal(overlay.dataset.uiOrientation,'portrait');
  for(let i=0;i<6;i++)events.get('devicemotion')({accelerationIncludingGravity:{x:9.4,y:0.3,z:0.7}});
  view.pendingFrame();assert.equal(overlay.dataset.uiOrientation,'landscape');
+ assert.ok(changes>=3,'viewport transitions notify the active renderer');
  unbind();assert.equal(events.size,0);
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.match(app,/bindAROrientation\(\$\('#overlay'\)\)/);
+ assert.match(app,/bindAROrientation\(\$\('#overlay'\),\{onViewportChange:/);
  assert.doesNotMatch(readFileSync(new URL('../ar-orientation.js',import.meta.url),'utf8'),/endXRSession|requestARSession|renderer\.setSize|screen\.orientation\.lock/);
 });
 

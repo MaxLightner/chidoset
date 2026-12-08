@@ -1,24 +1,22 @@
 // Reflow the AR DOM overlay while WebXR keeps its active camera/session.
 // No renderer restart or device orientation lock is necessary.
 export function arLayoutOrientation({width,height,visualWidth,visualHeight,angle,type,legacyAngle,motionOrientation}={}){
- // Some AR browsers lock the reported screen orientation for an immersive session.
- // A stable gravity reading can still tell us which edge of the tablet is down.
- if(motionOrientation==='landscape'||motionOrientation==='portrait')return motionOrientation;
  const vw=Number(visualWidth),vh=Number(visualHeight);
  const w=Number(width),h=Number(height);
  const fromSize=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0
   ?a>b+16?'landscape':b>a+16?'portrait':null:null;
  const visual=fromSize(vw,vh),layout=fromSize(w,h);
- const device=/^landscape/.test(String(type||''))||angle===90||angle===270||legacyAngle===90||legacyAngle===-90?'landscape'
-  :/^portrait/.test(String(type||''))||angle===0||angle===180||legacyAngle===0||legacyAngle===180?'portrait':null;
- // If both browser viewports actually rotated, don't let a stale WebXR screen lock veto them.
+ // Prefer the viewport used to present the camera and receive touches when both sizes agree.
  if(visual&&visual===layout)return visual;
- // Conversely, the DOM viewport may lag while the device orientation changes.
- return device||visual||layout||'portrait';
+ const declared=/^(landscape|portrait)/.exec(String(type||''))?.[1];
+ const degrees=Number.isFinite(angle)?angle:legacyAngle;
+ const fallback=motionOrientation==='landscape'||motionOrientation==='portrait'?motionOrientation:null;
+ const device=declared||(Number.isFinite(degrees)?(Math.abs(degrees)%180===90?'landscape':'portrait'):null);
+ return fallback||device||visual||layout||'portrait';
 }
 
-export function bindAROrientation(overlay,{view=window}={}){
- let frame=0,late=0;
+export function bindAROrientation(overlay,{view=window,onViewportChange=()=>{}}={}){
+ let frame=0,late=0,previous=null;
  let motionOrientation=null,motionCandidate=null,motionCount=0;
  const update=()=>{
   frame=0;
@@ -27,12 +25,15 @@ export function bindAROrientation(overlay,{view=window}={}){
   const orientation=arLayoutOrientation({width:view.innerWidth,height:view.innerHeight,
    visualWidth:viewport?.width,visualHeight:viewport?.height,
    angle:screen?.angle,type:screen?.type,legacyAngle:view.orientation,motionOrientation});
-  if(overlay.dataset.uiOrientation!==orientation)overlay.dataset.uiOrientation=orientation;
+  overlay.dataset.uiOrientation=orientation;
+  if(previous&&previous!==orientation&&!overlay.hidden)onViewportChange();
+  previous=orientation;
  };
  const queue=()=>{if(frame)return;frame=view.requestAnimationFrame(update);};
  const rotate=()=>{
   // Let the platform orientation take over whenever it does report a rotation.
   motionOrientation=null;motionCandidate=null;motionCount=0;
+  if(!overlay.hidden)onViewportChange();
   queue();view.clearTimeout(late);late=view.setTimeout(queue,180);
  };
  const motion=event=>{

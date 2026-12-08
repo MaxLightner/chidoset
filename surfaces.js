@@ -6,6 +6,7 @@ export const MAX_FLOOR_TILT_DEGREES=5;
 export const FLOOR_HEIGHT_TOLERANCE=.03;
 const MIN_SEPARATION=.14;
 const MAX_HISTORY_AGE=2400;
+const FLOOR_PREVIEW_HOLD_MS=350;
 const cosLimit=Math.cos(THREE.MathUtils.degToRad(MAX_FLOOR_TILT_DEGREES));
 const horizontalDistance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const median=values=>{const a=[...values].sort((x,y)=>x-y);const n=a.length;return n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2;};
@@ -40,9 +41,15 @@ function uniqueInHeight(items,target){
 export class FloorScanner{
  constructor(){this.reset();}
  reset(){
-  this.point=null;this.candidate=null;this.ready=false;this.height=null;
+  this.point=null;this.candidate=null;this.ready=false;this.height=null;this.lastValidTime=null;
   this.observations=[];this.history=[];this.currentHits=[];
   this.rawHits=0;this.validHits=0;this.inlierHits=0;
+ }
+ holdPreview(time){
+  this.candidate=null;
+  if(this.point&&this.lastValidTime!==null&&time-this.lastValidTime<=FLOOR_PREVIEW_HOLD_MS)return this.point.clone();
+  this.point=null;
+  return null;
  }
  update(centerResults,additionalResults,space,viewer,time,forward=null){
   const rawCenter=floorCandidates(centerResults,space,viewer,true);
@@ -52,16 +59,13 @@ export class FloorScanner{
   const allHits=floorCandidates(all,space,viewer,true);
   this.currentHits=[];
   this.inlierHits=0;this.validHits=0;this.ready=false;
-  if(!center){
-   this.point=null;
-   this.history=[];
-   return null;
-  }
+  this.history=this.history.filter(item=>time-item.seen<=MAX_HISTORY_AGE);
+  if(!center)return this.holdPreview(time);
   const withinRadius=allHits.filter(item=>horizontalDistance(center,item.point)<=SCAN_RADIUS_METERS);
   const valid=withinRadius.filter(item=>item.level);
   this.currentHits=withinRadius;
   this.validHits=valid.length;
-  this.history=this.history.filter(item=>time-item.seen<=MAX_HISTORY_AGE&&horizontalDistance(center,item.point)<=SCAN_RADIUS_METERS);
+  this.history=this.history.filter(item=>horizontalDistance(center,item.point)<=SCAN_RADIUS_METERS);
   // Preserve distinct spatial observations rather than counting the same hit in every frame.
   for(const hit of valid){
    const prev=this.history.find(item=>horizontalDistance(item.point,hit.point)<MIN_SEPARATION&&Math.abs(item.point.y-hit.point.y)<=FLOOR_HEIGHT_TOLERANCE);
@@ -81,10 +85,7 @@ export class FloorScanner{
    const score=group.length+distinctCurrent.length*.5+proximity*.35;
    if(score>bestScore){bestScore=score;best={group,height:groupHeight};}
   }
-  if(!best){
-   this.point=null;this.candidate=null;
-   return null;
-  }
+  if(!best)return this.holdPreview(time);
   this.height=best.height;
   const matching=valid.filter(item=>Math.abs(item.point.y-best.height)<=FLOOR_HEIGHT_TOLERANCE);
   this.inlierHits=matching.length;
@@ -101,6 +102,7 @@ export class FloorScanner{
   }
   origin.y=best.height;
   this.point=origin;
+  this.lastValidTime=time;
   this.candidate=matching[0]||null;
   // No timer: require a few independent positions across the 2m neighbourhood.
   this.ready=best.group.length>=3;

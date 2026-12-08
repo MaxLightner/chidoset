@@ -798,3 +798,93 @@
  color:#42321e!important;
  font-weight:700!important;
 }
+
+/* Share the safe viewport between the camera overlay and its landscape controls. */
+#overlay .quick-object-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+}
+#overlay .ar-dock .ar-compact-plan-tool { display: none !important; }
+
+#overlay[data-ui-orientation="landscape"] {
+  --ar-left: calc(env(safe-area-inset-left, 0px) + 8px);
+  --ar-right: calc(env(safe-area-inset-right, 0px) + 8px);
+  --ar-top: calc(env(safe-area-inset-top, 0px) + 56px);
+  --ar-bottom: calc(env(safe-area-inset-bottom, 0px) + 145px);
+}
+#overlay[data-ui-orientation="landscape"] .object-quick {
+  top: var(--ar-top) !important;
+  right: var(--ar-right) !important;
+  max-height: calc(100dvh - var(--ar-top) - var(--ar-bottom)) !important;
+}
+#overlay[data-ui-orientation="landscape"] .quick-object-actions {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#overlay[data-ui-orientation="landscape"] .quick-material-buttons {
+  flex: 0 0 auto;
+  max-height: none;
+  overflow: visible;
+}
+#overlay[data-ui-orientation="landscape"] .quick-object-actions > button {
+  flex: 0 0 auto;
+}
+#overlay[data-ui-orientation="landscape"] .object-quick .quick-material-popover {
+  left: auto;
+  right: 100%;
+  max-width: calc(100vw - var(--ar-left) - var(--ar-right) - 86px);
+  max-height: calc(100dvh - var(--ar-top) - var(--ar-bottom));
+  overflow: auto;
+  border: 1px solid #d7cbbc;
+  border-radius: 11px 0 0 11px;
+  box-sizing: border-box;
+}
+#overlay[data-ui-orientation="landscape"] .quick-material-popover .chido-kalite-preview {
+  width: min(430px, calc(100vw - var(--ar-left) - var(--ar-right) - 104px));
+}
+#overlay[data-ui-orientation="landscape"]:not(.cad-active) #arMiniMap:not(.expanded):not([hidden]) {
+  left: var(--ar-left) !important;
+  right: auto !important;
+  bottom: var(--ar-bottom) !important;
+}
+
+@media (max-height: 520px) {
+  #overlay[data-ui-orientation="landscape"] {
+    --ar-bottom: calc(env(safe-area-inset-bottom, 0px) + 66px);
+  }
+  #overlay[data-ui-orientation="landscape"].floor-ready .ar-dock {
+    left: var(--ar-left) !important;
+    right: var(--ar-right) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 53px !important;
+    padding: 3px !important;
+  }
+  #overlay[data-ui-orientation="landscape"].floor-ready .ar-dock button {
+    min-height: 44px !important;
+  }
+  #overlay[data-ui-orientation="landscape"].floor-ready .ar-dock .ar-compact-plan-tool {
+    display: flex !important;
+  }
+  #overlay[data-ui-orientation="landscape"]:not(.cad-active) #arMiniMap:not(.expanded):not([hidden]) {
+    display: none !important;
+  }
+  #overlay[data-ui-orientation="landscape"].floor-ready .ar-bottom.compact {
+    left: var(--ar-left) !important;
+    right: auto !important;
+    bottom: var(--ar-bottom) !important;
+    max-width: calc(100vw - var(--ar-left) - var(--ar-right) - 92px) !important;
+  }
+  #overlay[data-ui-orientation="landscape"].floor-ready .ar-tool-sheet {
+    top: var(--ar-top) !important;
+    right: var(--ar-right) !important;
+    bottom: var(--ar-bottom) !important;
+    width: min(440px, 58vw) !important;
+    max-height: none !important;
+  }
+  #overlay[data-ui-orientation="landscape"].floor-ready:has(#arToolSheet:not([hidden])) .ar-bottom.compact {
+    max-width: calc(100vw - var(--ar-left) - var(--ar-right) - min(440px, 58vw) - 8px) !important;
+  }
+}
