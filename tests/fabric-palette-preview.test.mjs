@@ -17,8 +17,8 @@ test('invalid strip count, deleted slot or bounds must not mis-map',()=>{
  assert.deepEqual(paletteBounds({count:2,bounds:[0,.8,.7]}),[0,.5,1]);
  assert.deepEqual(paletteBounds({count:2,bounds:[0,.2,1]}),[0,.2,1]);
 });
-test('legacy and uploaded materials both use actual images',()=>{
+test('only registered families are shown for wood',()=>{
  const f=family('SHD-WOD-002',2,'wood');f.paletteUrl='';
  const groups=buildMaterialPalettes('wood',[f],[{source:'wood:oak',label:'Oak',url:'oak.jpg'}]);
- assert.equal(groups[0].mode,'individual');assert.equal(groups[1].samples[0].source,'wood:oak');
+ assert.equal(groups[0].mode,'individual');assert.equal(groups.length,1);
 });

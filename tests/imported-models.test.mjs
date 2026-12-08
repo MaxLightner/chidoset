@@ -38,7 +38,7 @@ test('imported lights and rug use existing app power and collision exemptions',(
  assert.equal(isFloorSolid(30),true);
  assert.equal(isFloorSolid(31),false);
  assert.ok(isRug(31));
- for(const index of [28,29,30,31])assert.equal(isImportedNoShadow(index),true);
+ for(const index of [28,29,30,31])assert.equal(isImportedNoShadow(index),false);
  assert.equal(isImportedNoShadow(22),false);
  assert.equal(categoryForIndex(31),'rugs');
 });
@@ -66,19 +66,8 @@ test('SheenChair can be placed using the + marker, resized by catalog metadata, 
  assert.ok(thumbnail.byteLength<20000,'a catalog thumbnail should stay under 20 KB');
 });
 
-test('external AO follows the native GLB UV orientation, not a vertically flipped atlas',()=>{
- const ao=configureSofaTexture(new THREE.Texture(),'sofa-ao.jpg',4);
- const fabric=configureSofaTexture(new THREE.Texture(),'dark-fabric.jpg',4);
- assert.equal(ao.flipY,false);
- assert.equal(fabric.flipY,false);
- assert.equal(ao.colorSpace,THREE.NoColorSpace);
- assert.equal(fabric.colorSpace,THREE.SRGBColorSpace);
- assert.equal(ao.wrapS,THREE.ClampToEdgeWrapping);
- assert.equal(ao.wrapT,THREE.ClampToEdgeWrapping);
- assert.equal(ao.repeat.x,1);
- assert.equal(ao.repeat.y,1);
- assert.equal(fabric.wrapS,THREE.RepeatWrapping);
- assert.equal(fabric.wrapT,THREE.RepeatWrapping);
- assert.equal(fabric.repeat.x,4);
- assert.equal(fabric.repeat.y,4);
+test('authored model configuration never installs legacy sofa textures',()=>{
+ const source=readFileSync(new URL('../imported-models.js',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/SOFA_AO|sofa-[123]-ao\.jpg/);
+ assert.equal(configureSofaTexture(new THREE.Texture()).flipY,false);
 });

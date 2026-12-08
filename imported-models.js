@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {getCloudProduct} from './cloud-product-registry.js';
+import {getCloudProduct,listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {materialRole,installColorAO,applyRoleMaterial} from './material-roles.js?v=0.19.4';
-import {loadModelBytes} from './model-asset-cache.js?v=0.19.0';
+import {loadModelBytes,modelCacheKey} from './model-asset-cache.js?v=0.19.0';
 
 // All units are metres. Native Blender GLB dimensions are preserved; the
 // quarter-turn only makes the long side of a sofa/table follow local X.
@@ -30,19 +30,20 @@ export const SOFA_FABRICS=Object.freeze([
 // No product-specific texture or AO override. Legacy API only forwards explicit user choices.
 export function configureSofaTexture(texture){texture.flipY=false;return texture;}
 export async function preloadSofaTextures(){return;}
-export async function applySofaFabric(model,id){if(!id)return false;return applyRoleMaterial(model,'fabric',{source:'fabric:'+id});}
+export async function applySofaFabric(model,id){if(!id)return false;const source='fabric:'+id;const sw=listCloudMaterialFamilies('fabric').flatMap(f=>f.swatches).find(x=>x.legacySource===source&&(x.albedoUrl||x.colorOnly));return sw?applyRoleMaterial(model,'fabric',{source:'cloud:'+sw.code}):false;}
 export const isImportedModel=index=>Object.hasOwn(IMPORTED_MODELS,index)||!!getCloudProduct(index);
 export const isImportedLight=index=>index===28||index===29;
 export const isImportedNoShadow=()=>false;
 function source(file,onProgress){
- let entry=cache.get(file);
+ const key=modelCacheKey(file.startsWith('https://')?file:new URL('./assets/chido/'+file+'?v=0.16.17',import.meta.url).href);
+ let entry=cache.get(key);
  if(!entry){
   entry={listeners:new Set(),progress:null,promise:null};
   if(onProgress)entry.listeners.add(onProgress);
   const notify=state=>{entry.progress=state;for(const listener of entry.listeners)try{listener(state);}catch(error){console.warn('GLB progress listener failed',error);}};
   const url=file.startsWith('https://')?file:new URL('./assets/chido/'+file+'?v=0.16.17',import.meta.url).href;
-  entry.promise=loadModelBytes(url,notify).then(bytes=>loader.parseAsync(bytes,new URL('.',url).href)).then(gltf=>{notify({loaded:entry.progress?.total||entry.progress?.loaded||1,total:entry.progress?.total||entry.progress?.loaded||1,progress:1,fromCache:!!entry.progress?.fromCache});return gltf;}).catch(error=>{cache.delete(file);throw error;});
-  cache.set(file,entry);
+  entry.promise=loadModelBytes(url,notify).then(bytes=>loader.parseAsync(bytes,new URL('.',url).href)).then(gltf=>{notify({loaded:entry.progress?.total||entry.progress?.loaded||1,total:entry.progress?.total||entry.progress?.loaded||1,progress:1,fromCache:!!entry.progress?.fromCache});return gltf;}).catch(error=>{cache.delete(key);throw error;});
+  cache.set(key,entry);
  }else if(onProgress){
   entry.listeners.add(onProgress);if(entry.progress)onProgress(entry.progress);
  }
@@ -70,7 +71,7 @@ export function applyBakedShadowAlpha(material){
  material.depthWrite=false;material.toneMapped=false;material.transparent=true;material.needsUpdate=true;
 }
 export function isCollisionHelper(object){
- return !!(object?.userData?.tripo_prep_collision||object?.userData?.chidoCollider||/(^|[_\\s.\\-])(collision|collider|coll)([_\\s.\\-]|$)/i.test(object?.name||''));
+ return !!(object?.userData?.tripo_prep_collision||object?.userData?.chidoCollider||String(object?.userData?.chido_component_role||'').toUpperCase()==='COLLISION'||/(^|[_\\s.\\-])(collision|collider|coll)([_\\s.\\-]|$)/i.test(object?.name||''));
 }
 export function configureMeshes(model,index){
  model.traverse(object=>{
@@ -131,7 +132,7 @@ export function createImportedModel(index,size,fabric='dark'){
  // Invisible 12-triangle mesh also serves as the simple collision/picking proxy.
  // A larger invisible hit target makes the slim standing lamp easy to select
  // without changing its true dimensions or its floor collision footprint.
- const pickSize=index===29?[Math.max(.68,size[0]),size[1],Math.max(.68,size[2])]:size;
+ const pickSize=size;
  const proxy=new THREE.Mesh(new THREE.BoxGeometry(...pickSize),
   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
  proxy.name='chido-model-'+spec.file;

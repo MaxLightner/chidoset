@@ -14,7 +14,7 @@ test('new cloud assets keep physical dimensions through duplicate and scene rest
  assert.deepEqual(sizeForAsset(sourceSizeForAsset(metres,{cloud:true}),{cloud:true}),metres);
 });
 
-test('demo scale correction remains but historical cloud saves migrate to authored size',()=>{
+test('global scale is neutral and historical saves remain readable',()=>{
  const metres=[2.3,.9,.95],scaled=sizeForAsset(metres);
  scaled.forEach((value,i)=>near(value,metres[i]*FURNITURE_SIZE_FACTOR));
  sourceSizeForAsset(scaled).forEach((value,i)=>near(value,metres[i]));
@@ -23,9 +23,9 @@ test('demo scale correction remains but historical cloud saves migrate to author
 
 test('cloud loader and studio do not scale authored GLBs',()=>{
  const loader=source('imported-models.js'),studio=source('studio.js');
- assert.match(loader,/if\(uploaded&&!uploaded\.authoredScale\)/);
- assert.match(loader,/if\(!uploaded&&\[28,29\]/);
- assert.match(studio,/mesh\.scale\.multiplyScalar\(authoredCloud\?1:FURNITURE_SIZE_FACTOR\)/);
+ assert.doesNotMatch(loader,/visual\.scale\.(?:set|setScalar)/);
+ assert.doesNotMatch(loader,/visual\.rotation\.y=/);
+ assert.match(studio,/if\(!isImportedModel\(index\)\)mesh\.scale\.multiplyScalar/);
  assert.match(studio,/cloudAssetSizeContract:'authored-v1'/);
  assert.match(studio,/legacyCloud:state\.cloudAssetSizeContract!=='authored-v1'/);
 });
