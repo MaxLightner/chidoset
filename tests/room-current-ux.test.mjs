@@ -36,8 +36,8 @@ test('one direct icon per real material at the top of the existing action stack'
  assert.equal(materialSlotDescriptors(mono).length,1);
 });
 
-test('catalogue reference 3-seater width is now 2.30m, with a single consistent furniture multiplier',()=>{
- assert.ok(Math.abs(1.8934*FURNITURE_SIZE_FACTOR-2.3)<1e-10);
+test('catalogue preserves authored width, without a global multiplier',()=>{
+ assert.equal(FURNITURE_SIZE_FACTOR,1);
  assert.ok(FURNITURE_SIZE_FACTOR<2.5/1.8934);
 });
 

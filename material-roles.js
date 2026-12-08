@@ -21,17 +21,18 @@ function baseMaterialPresets(role){
 }
 export function materialPresets(role){
   const cloud=listCloudMaterialFamilies(role).flatMap(f=>f.swatches
-    .filter(sw=>!!sw.albedoUrl)
-    .map(sw=>({source:'cloud:'+sw.code,label:f.name+' · '+sw.name,url:sw.thumbUrl||sw.albedoUrl})));
+    .filter(sw=>!!sw.albedoUrl||sw.colorOnly)
+    .map(sw=>({source:'cloud:'+sw.code,label:f.name+' · '+sw.name,url:sw.thumbUrl||sw.albedoUrl||solidColorURL(sw.hexColor)})));
   const overridden=new Set(listCloudMaterialFamilies(role).flatMap(f=>f.swatches.map(sw=>sw.legacySource).filter(Boolean)));
-  const fallback=baseMaterialPresets(role).filter(p=>!overridden.has(p.source)).map(p=>{const [kind,id]=p.source.split(':');return {...p,url:librarySwatchThumbnail(kind,id)||p.url};});
+  const fallback=(role==='fabric'||role==='wood'?[]:baseMaterialPresets(role)).filter(p=>!overridden.has(p.source)).map(p=>{const [kind,id]=p.source.split(':');return {...p,url:librarySwatchThumbnail(kind,id)||p.url};});
   return [...cloud,...fallback];
 }
-const validSource=value=>typeof value==='string'&&((value.startsWith('cloud:')&&!!getCloudMaterialSwatch(value.slice(6))?.albedoUrl)||fabricPresets.some(p=>p.source===value)||Object.keys(woodColors).some(id=>'wood:'+id===value)||Object.keys(surfaceColors).some(id=>'surface:'+id===value)||(/^data:image\/(jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(value)&&value.length<=90000));
+function solidColorURL(hex){const c=document.createElement('canvas');c.width=c.height=8;const ctx=c.getContext('2d');ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(hex||'')?hex:'#d6cfc7';ctx.fillRect(0,0,8,8);return c.toDataURL('image/jpeg',1);}
+const validSource=value=>typeof value==='string'&&((value.startsWith('cloud:')&&!!(getCloudMaterialSwatch(value.slice(6))?.albedoUrl||getCloudMaterialSwatch(value.slice(6))?.colorOnly))||fabricPresets.some(p=>p.source===value)||Object.keys(woodColors).some(id=>'wood:'+id===value)||Object.keys(surfaceColors).some(id=>'surface:'+id===value)||(/^data:image\/(jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(value)&&value.length<=90000));
 export function copyMaterialStyles(styles){const out={};for(const role of SUPPORTED_ROLES){const style=styles?.[role]||(role==='wood'?styles?.body:null);if(validSource(style?.source))out[role]={source:style.source};}return out;}
 function sourceURL(source){if(source.startsWith('cloud:'))return getCloudMaterialSwatch(source.slice(6))?.albedoUrl||'';if(source.startsWith('surface:'))return surfaceImage(source.slice(8));if(source.startsWith('wood:'))return woodImage(source.slice(5));const preset=fabricPresets.find(p=>p.source===source);return preset?(librarySwatch('fabric',source.slice(7))||preset.url):source;}
 export function roleMaterials(visual){
- const entries=[];visual?.traverse(node=>{if(node.isMesh&&node.geometry?.attributes.uv)for(const m of Array.isArray(node.material)?node.material:[node.material])if(m?.isMeshStandardMaterial||(m?.isMeshBasicMaterial&&m.userData.chido_baked_lighting_v1))entries.push({node,material:m,role:materialRole(m.userData.tripo_prep_role||m.name)});});
+ const entries=[];visual?.traverse(node=>{if(node.isMesh&&node.geometry?.attributes.uv)for(const m of Array.isArray(node.material)?node.material:[node.material])if(m?.isMeshStandardMaterial||(m?.isMeshBasicMaterial&&m.userData.chido_baked_lighting_v1))entries.push({node,material:m,role:materialRole(m.userData.chido_material_role||m.userData.tripo_prep_role||m.name)});});
  const named=entries.some(e=>SUPPORTED_ROLES.concat('body').some(role=>String(e.material.name||'').toLowerCase().includes(role)));
  return entries.map(e=>({...e,role:e.role||(!named&&visual?.userData.legacyFabric?'fabric':null)}));
 }
@@ -51,7 +52,7 @@ export function installColorAO(material,texture){
   baseCompile?.call(material,shader);
   shader.uniforms.chidoColorAO=state.uniform;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 chidoAoUv; varying vec2 vChidoAoUv;').replace('#include <uv_vertex>','#include <uv_vertex>\nvChidoAoUv=chidoAoUv;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D chidoColorAO; varying vec2 vChidoAoUv;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb *= clamp(texture2D(chidoColorAO,vChidoAoUv).r + 0.15, 0.0, 1.0);');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D chidoColorAO; varying vec2 vChidoAoUv;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb *= clamp(texture2D(chidoColorAO,vChidoAoUv).r, 0.0, 1.0);');
  };
  material.customProgramCacheKey=()=>baseCacheKey()+'-chido-color-ao-v1';
  material.needsUpdate=true;
@@ -73,22 +74,23 @@ function targets(visual,role){
 function managedMaterialSource(source){
  if(typeof source!=='string'||source.startsWith('cloud:'))return source;
  for(const family of listCloudMaterialFamilies()) {
-  const found=family.swatches.find(sw=>sw.legacySource===source&&sw.albedoUrl);
+  const found=family.swatches.find(sw=>sw.legacySource===source&&(sw.albedoUrl||sw.colorOnly));
   if(found)return 'cloud:'+found.code;
  }
  return source;
 }
 function textureFor(source,role){
  source=managedMaterialSource(source);
- const swatchHash=source.startsWith('cloud:')?getCloudMaterialSwatch(source.slice(6))?.fileHash||'':'';
+ const sw=source.startsWith('cloud:')?getCloudMaterialSwatch(source.slice(6)):null;
+ const swatchHash=sw?[sw.fileHash,sw.hexColor,sw.colorOnly,getCloudMaterialFamily(sw.familyCode)?.manifestHash].join(':'):'';
  const key=source+':'+role+':'+swatchHash,shared=!source.startsWith('data:');
  if(shared&&presetTextures.has(key))return presetTextures.get(key);
  const texture=new THREE.Texture();texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;
- texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.setScalar(role==='fabric'?4:1);texture.anisotropy=4;
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.setScalar(1);texture.anisotropy=4;
  const ready=(async()=>{
    const cloud=source.startsWith('cloud:')?getCloudMaterialSwatch(source.slice(6)):null;
    let url=sourceURL(source),objectUrl=null;
-   if(cloud){if(!cloud.albedoUrl)throw Error('Cloud texture has no authorized URL');const blob=await loadTextureBlob(cloud.albedoUrl,cloud.fileHash);objectUrl=URL.createObjectURL(blob);url=objectUrl;}
+   if(cloud?.colorOnly){url=solidColorURL(cloud.hexColor);}else if(cloud){if(!cloud.albedoUrl)throw Error('Cloud texture has no authorized URL');const blob=await loadTextureBlob(cloud.albedoUrl,cloud.fileHash);objectUrl=URL.createObjectURL(blob);url=objectUrl;}
    try{
      await new Promise((resolve,reject)=>{
        const timeout=setTimeout(()=>reject(Error('بارگذاری تکسچر کامل نشد.')),30000);
@@ -117,7 +119,7 @@ async function familyPbrForSource(source){
   familyPbrCache.set(url,request);request.catch(()=>familyPbrCache.delete(url));return request;
  };
  const [normal,roughness]=await Promise.all([load(family.normalUrl),load(family.roughnessUrl)]);
- return {normal,roughness,normalScale:Math.max(0,Math.min(2,Number(family.normalScale??.65))),
+ return {normal,roughness,normalScale:Math.max(0,Math.min(5,Number(family.normalScale??1))),
   roughnessFactor:Math.max(0,Math.min(1,Number(family.roughnessFactor??.85))),
   metalnessFactor:Math.max(0,Math.min(1,Number(family.metalnessFactor??0))),
   sheenFactor:Math.max(0,Math.min(1,Number(family.sheenFactor??0))),tileScale:70/(Number(family.tileCm)||70)};
@@ -261,7 +263,7 @@ export function modelMaterialSlots(visual){
    const key=name?'name:'+name:'unnamed:'+(material.map?.uuid||material.uuid);
    let slot=byKey.get(key);
    if(!slot){
-    const inferred=materialRole(material.userData?.tripo_prep_role||name);
+    const inferred=materialRole(material.userData?.chido_material_role||material.userData?.tripo_prep_role||name);
     slot={id:slots.length,key,name:name||'متریال '+(slots.length+1),
       role:inferred&&MATERIAL_ROLES.includes(inferred)?inferred:visual?.userData.legacyFabric?'fabric':'wood',entries:[]};
     slots.push(slot);byKey.set(key,slot);

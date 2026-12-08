@@ -45,20 +45,22 @@ export function registerCloudMaterials(families=[]) {
   materialFamilies.clear();materialSwatches.clear();
   for(const fam of families) {
     if(!fam?.code)continue;
-    const swatches=(fam.material_swatches||[]).filter(s=>s.active!==false&&!s.deleted_at).map(sw=>{
-      const sHash=sw.file_hash||getAssetSyncHash(sw.albedo_path)||'';
+    const json=fam.kalite_json;const slotMap=new Map((json?.slots||[]).map(x=>[x.code,x]));const settings=json?.settings||{};
+    const swatches=(fam.material_swatches||[]).filter(s=>s.active!==false&&!s.deleted_at&&(!json||slotMap.has(s.code))).map(sw=>{
+      const slot=slotMap.get(sw.code);const colorOnly=slot?slot.colorOnly===true:!sw.albedo_url&&!sw.albedo_path&&!sw.legacy_albedo_path;
+      const sHash=sw.file_hash||getAssetSyncHash(sw.albedo_path)||fam.material_json_hash||'';
       const item={code:sw.code,familyCode:fam.code,kind:fam.kind,name:sw.name,legacySource:sw.legacy_source||'',
-        hexColor:sw.hex_color||'#D6CFC7',sortOrder:Number(sw.sort_order)||0,albedoPath:sw.albedo_path||'',
-        albedoUrl:resolveStorageUrl(sw.albedo_url||sw.albedo_path||sw.legacy_albedo_path,sHash),
+        hexColor:slot?.hex||sw.hex_color||'#D6CFC7',colorOnly,sortOrder:Number(slot?.slot??sw.sort_order)||0,albedoPath:sw.albedo_path||'',
+        albedoUrl:colorOnly?'':resolveStorageUrl(sw.albedo_url||sw.albedo_path||sw.legacy_albedo_path,sHash),
         thumbUrl:resolveStorageUrl(sw.thumb_url||sw.albedo_url||sw.thumb_path||sw.albedo_path||sw.legacy_thumb_path||sw.legacy_albedo_path,sHash),
         fileHash:sHash};
       materialSwatches.set(sw.code,item);return item;
     });
-    const familyVersion=fam.kalite_revision>0?[fam.kalite_revision,fam.updated_at].filter(Boolean).join('-'):fam.content_hash;
+    const familyVersion=fam.material_json_hash||(fam.kalite_revision>0?[fam.kalite_revision,fam.updated_at].filter(Boolean).join('-'):fam.content_hash);
     materialFamilies.set(fam.code,{code:fam.code,name:fam.name,kind:fam.kind,
-      scope:fam.scope||'shared',groupName:fam.group_name||'',manufacturer:fam.manufacturer||'',tileCm:Number(fam.tile_cm)||35,
-      roughnessFactor:Number(fam.roughness_factor??.85),normalScale:Number(fam.normal_scale??.65),metalnessFactor:Number(fam.metalness_factor??0),sheenFactor:Number(fam.sheen_factor??0),
-      paletteUrl:resolveStorageUrl(fam.palette_url,fam.palette_hash||getAssetSyncHash(fam.palette_path)),paletteCount:Number(fam.palette_count)||0,paletteBounds:fam.palette_bounds,revision:Number(fam.kalite_revision)||0,manifestHash:fam.material_json_hash||'',
+      scope:fam.scope||'shared',groupName:fam.group_name||'',manufacturer:fam.manufacturer||'',tileCm:Number(settings.tileCm??fam.tile_cm)||70,
+      roughnessFactor:Number(settings.roughness??fam.roughness_factor??.85),normalScale:Number(settings.normalStrength??fam.normal_scale??1),metalnessFactor:Number(settings.metalness??fam.metalness_factor??0),sheenFactor:Number(settings.sheen??fam.sheen_factor??0),
+      paletteUrl:resolveStorageUrl(fam.palette_url,fam.palette_hash||getAssetSyncHash(fam.palette_path)),paletteCount:Number(json?.count??fam.palette_count)||0,paletteBounds:fam.palette_bounds,revision:Number(fam.kalite_revision)||0,manifestHash:fam.material_json_hash||'',
       normalUrl:resolveStorageUrl(fam.normal_url||fam.normal_path,familyVersion||getAssetSyncHash(fam.normal_path)),
       roughnessUrl:resolveStorageUrl(fam.roughness_url||fam.roughness_path,familyVersion||getAssetSyncHash(fam.roughness_path)),
       swatches});

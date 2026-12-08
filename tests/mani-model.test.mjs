@@ -15,7 +15,7 @@ test('Mani baked model includes authored shadow, collider, physical UV and indep
  assert.ok(d.meshes.some(m=>m.primitives.some(p=>p.attributes.TEXCOORD_1!==undefined)));
  for(const role of ['Fabric','Wood'])assert.ok(d.materials.some(m=>m.extras?.tripo_prep_role===role&&m.extensions?.KHR_materials_unlit));
 });
-test('Mani tagged baked RGBA shadow receives the requested -0.5 alpha adjustment',()=>{
+test('Mani tagged baked RGBA shadow keeps the exact authored alpha',()=>{
  const bytes=readFileSync(new URL('../assets/chido/'+IMPORTED_MODELS[32].file,import.meta.url));
  const json=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
  const exportedShadow=json.nodes.find(n=>n.extras?.tripo_prep_shadow_baked&&n.mesh!==undefined);
@@ -32,10 +32,10 @@ test('Mani tagged baked RGBA shadow receives the requested -0.5 alpha adjustment
  assert.equal(mesh.material.toneMapped,false);
  const shader={fragmentShader:'#include <alphamap_fragment>'};
  mesh.material.onBeforeCompile(shader);
- assert.ok(shader.fragmentShader.includes('diffuseColor.a = clamp(diffuseColor.a - 0.5, 0.0, 1.0);'));
- assert.ok(mesh.material.customProgramCacheKey().includes('minus-0.5'));
+ assert.equal(shader.fragmentShader,'#include <alphamap_fragment>');
+ assert.ok(!mesh.material.customProgramCacheKey().includes('minus-0.5'));
 });
-test('baked AO multiplies final color with a +0.15 lift instead of affecting only indirect light',()=>{
+test('baked AO multiplies final color without a lift instead of affecting only indirect light',()=>{
  const tex=new THREE.Texture();tex.colorSpace=THREE.SRGBColorSpace;
  const mat=new THREE.MeshBasicMaterial({color:0x555555,map:tex});mat.userData.tripo_prep_role='Fabric';
  const pbr=normalizeBakedAO(mat,true);
@@ -48,7 +48,7 @@ test('baked AO multiplies final color with a +0.15 lift instead of affecting onl
  pbr.onBeforeCompile(shader);
  assert.equal(shader.uniforms.chidoColorAO.value.colorSpace,THREE.NoColorSpace);
  assert.equal(shader.uniforms.chidoColorAO.value.channel,0);
- assert.ok(shader.fragmentShader.includes('diffuseColor.rgb *= clamp(texture2D(chidoColorAO,vChidoAoUv).r + 0.15'));
+ assert.ok(shader.fragmentShader.includes('diffuseColor.rgb *= clamp(texture2D(chidoColorAO,vChidoAoUv).r, 0.0'));
 });
 test('baked unlit Fabric and Wood materials are exposed as independent selectable roles',()=>{
  const visual=new THREE.Group();
@@ -69,15 +69,14 @@ test('baked material roles preserve lighting map while a separate tiled map is i
  const shader={uniforms:{},vertexShader:'#include <common>\n#include <uv_vertex>',fragmentShader:'#include <common>\n#include <map_fragment>'};m.onBeforeCompile(shader);
  assert.equal(shader.uniforms.chidoRoleMap.value,cloth);assert.match(shader.vertexShader,/chidoTileUv/);assert.match(shader.fragmentShader,/diffuseColor\.rgb \*= texture2D\(chidoRoleMap,[^\n]+\)\.rgb;/);
 });
-test('three color-only wood textures are genuine 1024px JPEGs within a mobile budget',()=>{
- const presets=materialPresets('wood');assert.equal(presets.length,3);
- for(const p of presets){
-  const b=readFileSync(new URL('../'+p.url,import.meta.url));
-  assert.equal(b.readUInt16BE(0),0xffd8);
-  assert.ok(b.length<200000,'color texture should stay below 200 KB');
-  const marker=b.indexOf(Buffer.from([0xff,0xc0]));
-  assert.ok(marker>=0,'JPEG baseline frame missing');
-  assert.equal(b.readUInt16BE(marker+5),1024);
-  assert.equal(b.readUInt16BE(marker+7),1024);
- }
+test('wood catalogue contains no hard-coded fallback when no registered families exist',()=>{
+ assert.deepEqual(materialPresets('wood'),[]);
+});
+test('JPEG opacity carrier uses unmodified grayscale alpha and standard UVs',()=>{
+ const root=new THREE.Group(),mesh=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial({map:new THREE.Texture()}));
+ mesh.userData.chido_shadow_encoding='jpeg-opacity-linear-v1';mesh.userData.tripo_prep_contact_shadow=true;root.add(mesh);
+ configureMeshes(root,24);assert.ok(mesh.material.alphaMap);assert.equal(mesh.material.color.getHex(),0);assert.equal(mesh.material.opacity,1);
+ assert.equal(mesh.material.alphaMap.colorSpace,THREE.NoColorSpace);
+ const shader={fragmentShader:'#include <alphamap_fragment>'};mesh.material.onBeforeCompile(shader);assert.equal(shader.fragmentShader,'#include <alphamap_fragment>');
+ const g=new THREE.PlaneGeometry(),uv1=g.getAttribute('uv').clone();g.setAttribute('uv1',uv1);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({name:'Fabric'}));const r=new THREE.Group();r.add(m);configureMeshes(r,24);assert.equal(m.geometry.getAttribute('chidoTileUv'),m.geometry.getAttribute('uv1'));assert.deepEqual(Array.from(m.geometry.getAttribute('uv1').array),Array.from(uv1.array));
 });

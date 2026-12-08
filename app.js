@@ -2,8 +2,8 @@ import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes}
 import {LiveApprovalHost} from './live-approval-host.js?v=0.16.10';
 import {bindAROrientation} from './ar-orientation.js?v=0.16.9';
 import {liveSession} from './live-approval.js?v=0.16.10';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=0.19.3';
-import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.3';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=0.19.4';
+import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
@@ -23,8 +23,12 @@ import {LiveMiniMap} from './minimap.js?v=0.18.21';
 import {defaultRoomPlan} from './room-plan.js?v=0.18.13';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=0.19.2';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=0.19.4';
 const studioCache=new StudioCache();
+const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
+let catalogRefreshAt=0;let refreshingCatalog=null;
+function refreshCatalogIfNeeded(force=false){if(!cloudMembership||(!force&&Date.now()-catalogRefreshAt<30000))return Promise.resolve();if(!refreshingCatalog)refreshingCatalog=loadUnifiedCatalogV3().then(()=>{catalogRefreshAt=Date.now();}).catch(error=>console.warn('Catalog refresh failed',error)).finally(()=>{refreshingCatalog=null;});return refreshingCatalog;}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCatalogIfNeeded(true);});
 const studioOwner=()=>cloudMembership?cloudMembership.company_id+':'+cloudMembership.user.id:'';
 const $=s=>document.querySelector(s),app=$('#app'),fa=n=>n.toLocaleString('fa-IR');
 bindAROrientation($('#overlay'));
@@ -114,7 +118,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 $('#fullscreen').onclick=full;document.addEventListener('fullscreenchange',()=>$('#fullscreen').textContent=document.fullscreenElement?'خروج از تمام‌صفحه ↙':'تمام‌صفحه ⛶');
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=0.19.3');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=0.19.4');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -389,7 +393,9 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
   if(version!==routeVersion)return;
   await loadScene();if(version!==routeVersion)return;
   $('#launchProgress').value=1;$('#launchStage').textContent='موتور سه‌بعدی آماده شد؛ در حال ساخت ابزارها…';
-  const parked=studioCache.take(studioOwner());
+  let parked=studioCache.take(studioOwner());
+  // Recreate only a parked scene whose source revision no longer matches the catalog.
+  if(parked?.items?.some(m=>{const p=getCloudProduct(m.userData.index);return p&&p.asset_url&&m.userData.assetSource&&modelRevision(p.asset_url)!==modelRevision(m.userData.assetSource);})) {parked.destroy();parked=null;}
   if(parked){studio=parked;studio.resume($('#viewport'));}else studio=new Scene($('#viewport'),updateObjects);studio.ownerKey=studioOwner();studio.onFrame=liveRuntimeFrame;
   $('#startAR').hidden=false;$('#startAR').disabled=true;$('#launchLoading').hidden=false;$('#viewport').classList.toggle('show-preview',previewEnabled);$('#preview3D').textContent=previewEnabled?'بستن پیش‌نمایش':'پیش‌نمایش سه‌بعدی';
   $('#launchProgress').value=2;$('#launchStage').textContent='ابزارها و صحنه آماده‌اند؛ در انتظار دوربین و نشست AR…';
@@ -625,6 +631,7 @@ function showArSheet(mode){
   body.querySelector('[data-layout-choice="layouts"]').onclick=()=>{closeArSheet();showArSheet(activeCloudSetId?'cloud-layouts':'saved');};
   body.querySelector('[data-layout-choice="colors"]').onclick=()=>{closeArSheet();showArSheet('colorways');};
  }else if(mode==='add'||mode==='replace'||mode==='accessories'){
+  void refreshCatalogIfNeeded();
   const replacing=mode==='replace';
   title.textContent=replacing?'تعویض مدل با حفظ جایگاه':mode==='accessories'?'اکسسوری‌ها و فرش':'افزودن آیتم مبلمان';
   if(!replacing)studio.setPlacementEnabled(true);

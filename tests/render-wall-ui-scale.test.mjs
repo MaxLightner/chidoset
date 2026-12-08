@@ -6,9 +6,9 @@ import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sourceFurnitureSize} from '../
 import {RenderQualityGovernor} from '../render-quality-governor.js';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
-test('main imported 3-seater becomes exactly 2.3 m wide; all furniture dimensions share identical scale',()=>{
+test('all furniture keeps its authored dimensions',()=>{
  const original=CATALOG[22].size,actual=scaledFurnitureSize(original);
- assert.ok(Math.abs(actual[0]-2.3)<1e-8);
+ assert.ok(Math.abs(actual[0]-original[0])<1e-8);
  assert.ok(Math.abs(actual[1]/original[1]-FURNITURE_SIZE_FACTOR)<1e-10);
  assert.ok(Math.abs(actual[2]/original[2]-FURNITURE_SIZE_FACTOR)<1e-10);
  for(const product of CATALOG){
@@ -18,10 +18,10 @@ test('main imported 3-seater becomes exactly 2.3 m wide; all furniture dimension
  assert.deepEqual(sourceFurnitureSize(actual,FURNITURE_SIZE_FACTOR).map(n=>+n.toFixed(6)),original.map(n=>+n.toFixed(6)));
 });
 
-test('studio preserves Blender dimensions for cloud GLBs and scales only legacy demo furniture',()=>{
+test('studio preserves Blender dimensions for GLBs without global correction',()=>{
  const studio=read('studio.js');
  assert.match(studio,/const product=\{\.\.\.baseProduct,size:sizeForAsset\(sourceSize,\{cloud:authoredCloud\}\)\}/);
- assert.match(studio,/mesh\.scale\.multiplyScalar\(authoredCloud\?1:FURNITURE_SIZE_FACTOR\)/);
+ assert.match(studio,/if\(!isImportedModel\(index\)\)mesh\.scale\.multiplyScalar/);
  assert.match(studio,/authoredCollisionSize\?\.map\(v=>v\*mesh\.scale\.x\)/);
  assert.match(studio,/furnitureScaleFactor:FURNITURE_SIZE_FACTOR/);
  assert.match(studio,/sourceSizeForAsset\(x\.size/);

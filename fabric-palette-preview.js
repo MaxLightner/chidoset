@@ -13,13 +13,14 @@ function slotNumber(f,sw){
  const prefix=f.code+'-';const suffix=String(sw.code||'').startsWith(prefix)?String(sw.code).slice(prefix.length):'';
  return /^\d{2,3}$/.test(suffix)?Number(suffix):0;
 }
+function solidURL(hex){const c=document.createElement('canvas');c.width=c.height=8;const ctx=c.getContext('2d');ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(hex||'')?hex:'#d6cfc7';ctx.fillRect(0,0,8,8);return c.toDataURL('image/jpeg',1);}
 export function buildMaterialPalettes(role,cloudFamilies=[],presets=[]){
  const result=cloudFamilies.filter(f=>!f.kind||f.kind===role).map(f=>{
   const ordered=[...(f.swatches||[])].sort((a,b)=>
    (Number(a.sortOrder)||0)-(Number(b.sortOrder)||0)||
    slotNumber(f,a)-slotNumber(f,b)||String(a.code).localeCompare(String(b.code)));
   const samples=ordered.map(sw=>({id:'cloud:'+sw.code,label:sw.name||sw.code,
-   url:sw.thumbUrl||sw.albedoUrl||'',source:sw.albedoUrl?'cloud:'+sw.code:null,legacySource:sw.legacySource||''}));
+   url:sw.thumbUrl||sw.albedoUrl||(sw.colorOnly?solidURL(sw.hexColor):''),source:sw.albedoUrl||sw.colorOnly?'cloud:'+sw.code:null,legacySource:sw.legacySource||''}));
   // The Studio creates contiguous numbered slots. Do not mis-map an image
   // if the registered count is inconsistent or deleted slots leave gaps.
   const count=samples.length;
@@ -29,7 +30,7 @@ export function buildMaterialPalettes(role,cloudFamilies=[],presets=[]){
    mode:strip?'horizontal':'individual',url:strip?f.paletteUrl:'',bounds:strip?f.paletteBounds:null};
  }).filter(f=>f.count>0&&(f.url||f.samples.some(sw=>sw.url)));
  const legacySeen=new Set(result.flatMap(f=>f.samples.map(sw=>sw.legacySource).filter(Boolean)));
- const fallback=presets.filter(p=>p.url&&!p.source.startsWith('cloud:')&&!legacySeen.has(p.source))
+ const fallback=(role==='fabric'||role==='wood'?[]:presets).filter(p=>p.url&&!p.source.startsWith('cloud:')&&!legacySeen.has(p.source))
   .map(p=>({id:p.source,label:p.label,url:p.url,source:p.source}));
  if(fallback.length)result.push({id:role+'-legacy',name:role==='wood'?'چوب‌های چیدو':'پارچه‌های چیدو',mode:'individual',count:fallback.length,samples:fallback});
  return result;

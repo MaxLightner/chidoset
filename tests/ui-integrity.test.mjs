@@ -48,8 +48,8 @@ test('tabletop lamps snap correctly without generating a procedural floor-shadow
  assert.match(studio,/this\.whiteFloor\.renderOrder=-10/);
  assert.doesNotMatch(studio,/addContactShadow|createSofaShadow|sofa-shadow\\.js/);
  assert.match(studio,/\[4,14,28\]\.includes\(mesh\.userData\.index\)/);
- assert.match(imports,/index===29\?\[Math\.max\(\.68,size\[0\]\)/);
- assert.match(imports,/transmission:\.24/);
+ assert.match(imports,/const pickSize=size;/);
+ assert.doesNotMatch(imports,/transmission:\.24/);
  assert.match(html,/id="chidoMenuBlank"/);
  assert.match(read('app.js'),/id="startEmpty"/);
 });
