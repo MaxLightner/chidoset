@@ -1,1 +1,1 @@
-export {Studio,palette} from './studio.js?v=0.19.3';
+export {Studio,palette} from './studio.js?v=0.19.4';
