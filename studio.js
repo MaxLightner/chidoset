@@ -745,19 +745,8 @@ void main(){
     return mesh.userData.index===10?this.items.filter(item=>item.userData.tableId===mesh.userData.id&&item!==mesh):[];
    }
    
-   // Skip visual AO/contact shadows only while an object is being dragged.
-   setDragOcclusion(disabled){
-    this.originalAo??=new WeakMap();
-    for(const item of this.items)item.traverse(obj=>{
-     if(obj.name==='chido-contact-shadow'){this.dragShadowMemory??=new WeakMap();if(disabled){if(!this.dragShadowMemory.has(obj))this.dragShadowMemory.set(obj,obj.visible);obj.visible=false;}else if(this.dragShadowMemory.has(obj)){obj.visible=this.dragShadowMemory.get(obj);this.dragShadowMemory.delete(obj);}return;}
-     if(!obj.isMesh||item.userData.index!==22)return;
-     for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){
-      if(!mat?.aoMap)continue;
-      if(disabled){if(!this.originalAo.has(mat))this.originalAo.set(mat,mat.aoMapIntensity);mat.aoMapIntensity=0;}
-      else if(this.originalAo.has(mat)){mat.aoMapIntensity=this.originalAo.get(mat);this.originalAo.delete(mat);}
-     }
-    });
-   }
+   // Keep authored AO and baked shadow unchanged during interaction.
+   setDragOcclusion(_disabled){}
    settleObjectsAfterDrag(){
     const solids=this.items.filter(item=>item.visible&&isFloorSolid(item.userData.index));
     if(solids.length<2)return;
@@ -1100,7 +1089,7 @@ safeObjectMotion(mesh,desired){
    xrCamera?.layers.enable(3);
    for(const eye of xrCamera?.cameras||[])eye.layers.enable(3);
   }
-  this.effects.updateCameraLight?.(this.renderer.xr.isPresenting?this.renderer.xr.getCamera():this.camera,this.items.find(m=>[22,23,24,1000].includes(m.userData.index))||this.root);this.renderer.render(this.scene,this.camera);
+  this.effects.updateCameraLight?.(this.renderer.xr.isPresenting?this.renderer.xr.getCamera():this.camera,this.root);this.renderer.render(this.scene,this.camera);
   try{this.onFrame?.(time,frame);}catch(error){console.warn('Chido live frame callback failed',error);}
   if(this.wideView?.active&&this.tracking){
    try{this.wideView.draw();}catch(error){
@@ -1118,7 +1107,7 @@ safeObjectMotion(mesh,desired){
    const parentScale=label.parent.getWorldScale(new THREE.Vector3()),worldHeight=2*distance*pixels/(Math.max(height,1)*camera.projectionMatrix.elements[5]);const image=label.material.map.image;label.scale.set(worldHeight*(image.width/image.height)/parentScale.x,worldHeight/parentScale.y,1);
   }
  }
- async snapshot(){if(this.session)throw Error('در AR از اسکرین‌شات گوشی استفاده کن.');const before=this.photoMode;this.setPhotoMode(true);this.effects.updateCameraLight?.(this.renderer.xr.isPresenting?this.renderer.xr.getCamera():this.camera,this.items.find(m=>[22,23,24,1000].includes(m.userData.index))||this.root);this.renderer.render(this.scene,this.camera);try{return await new Promise((resolve,reject)=>this.renderer.domElement.toBlob(blob=>blob?resolve(blob):reject(Error('ثبت نشد')),'image/webp',.82));}finally{this.setPhotoMode(before);}}
+ async snapshot(){if(this.session)throw Error('در AR از اسکرین‌شات گوشی استفاده کن.');const before=this.photoMode;this.setPhotoMode(true);this.effects.updateCameraLight?.(this.renderer.xr.isPresenting?this.renderer.xr.getCamera():this.camera,this.root);this.renderer.render(this.scene,this.camera);try{return await new Promise((resolve,reject)=>this.renderer.domElement.toBlob(blob=>blob?resolve(blob):reject(Error('ثبت نشد')),'image/webp',.82));}finally{this.setPhotoMode(before);}}
  suspend(){recordRuntime('renderer-suspended',this.renderer);this.suspended=true;this.renderer.setAnimationLoop(null);this.resizeObserver.disconnect();this.events.abort();this.renderer.domElement.remove();}
  resume(host){this.exitToHome=false;this.host=host;host.prepend(this.renderer.domElement);this.events=new AbortController();const opts={signal:this.events.signal};this.attachInput(host,opts);const surface=document.querySelector('#arSurface');if(surface)this.attachInput(surface,opts);this.resizeObserver.observe(host);this.suspended=false;this.resize();recordRuntime('renderer-resumed',this.renderer);if(!this.contextLost)this.renderer.setAnimationLoop((time,frame)=>this.frame(time,frame));}
  pause(){clearTimeout(this.sessionEndTimer);this.sessionEndTimer=null;this.suspended=true;this.renderer.setAnimationLoop(null);this.resizeObserver.disconnect();this.events.abort();this.xrExitBinding?.dispose();for(const item of this.items)item.traverse(node=>node.userData.disposed=true);this.renderer.domElement.remove();}

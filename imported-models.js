@@ -4,8 +4,7 @@ import {getCloudProduct,listCloudMaterialFamilies} from './cloud-product-registr
 import {materialRole,installColorAO,applyRoleMaterial} from './material-roles.js?v=0.19.4';
 import {loadModelBytes,modelCacheKey} from './model-asset-cache.js?v=0.19.0';
 
-// All units are metres. Native Blender GLB dimensions are preserved; the
-// quarter-turn only makes the long side of a sofa/table follow local X.
+// All units are metres. Native Blender GLB dimensions and rotation are preserved.
 export const IMPORTED_MODELS=Object.freeze({
  32:{file:'mani--maniset--tak--e3585876.glb',yaw:0,kind:'sofa'},
  1000:{file:'SheenChair.glb',yaw:0,kind:'chair'},
