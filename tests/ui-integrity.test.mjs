@@ -185,7 +185,9 @@ test('map expansion overrides its compact width and 45-degree rotation applies c
 test('photo preview covers the viewport and gallery fake action is explicit',()=>{
  const css=read('style.css'),app=read('app.js');
  assert.match(css,/width:max\(100vw,calc\(100dvh \* var\(--frame-ratio\)\)\)!important/);
- assert.ok(app.includes("effectiveCameraRatio($('#cameraRatio').value,window.innerWidth,window.innerHeight)"));
+ assert.ok(app.includes("const {width,height}=$('#arSurface').getBoundingClientRect()"));
+ assert.ok(app.includes("effectiveCameraRatio($('#cameraRatio').value,width||window.innerWidth,height||window.innerHeight)"));
+ assert.ok(app.includes("studio.capturePhoto(currentCameraRatio())"));
  assert.ok(app.includes('--frame-inverse-ratio'));
  assert.ok(app.includes('data-realistic-demo'));
  assert.ok(app.includes('پردازشی انجام نمی‌شود'));
