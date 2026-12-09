@@ -26,9 +26,6 @@ form.onsubmit=async event=>{
   const username=$('#siteUsername').value,result=await accountLogin(username,$('#sitePassword').value);
   if(!['central','company_admin','branch'].includes(result.role))throw Error('این حساب مجوز ورود به سایت را ندارد.');
   if(centralHost&&result.role!=='central')throw Error('این بخش مخصوص مدیریت مرکزی چیدو است. برای ورود مجموعه از اپلیکیشن استفاده کن.');
-  if(deployedChidoHost()&&!centralHost&&result.role==='central'){
-   location.replace(new URL('login.html',CHIDO_URLS.central));return;
-  }
   const remember=$('#siteRemember').checked,namespace=result.role==='central'?'chido-central-auth-v1':'chido-auth-v1';
   rememberAccount(namespace,remember,username);rememberAccount('chido-site',remember,username);
   const client=result.role==='central'?centralAuth:supabase;

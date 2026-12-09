@@ -1,8 +1,9 @@
 import {accountLogin} from './account-login.js';
 import {companyAuth,companyRequest,companyWrite,activateCompanyAdmin,requestCompanyAccess,uploadCompanyPhotos} from './company-service.js?v=0.16.17';
 import {esc,fa,date,labels,status,table,empty,field,select,action,conversation} from './workspace-ui.js?v=0.16.18';
-import {dashboardHtml,modelRequestPhotos,requestProgress} from './company-dashboard.js?v=20261209c';
+import {dashboardHtml,modelRequestPhotos,requestProgress} from './company-dashboard.js?v=20261209d';
 import {PLANS} from './subscription-plans.mjs?v=20261209c';
+import {estimate,PRODUCT_RATES,normalizeCount} from './website/estimate-domain.mjs?v=20261209c';
 const $=s=>document.querySelector(s);
 const nav=[['overview','نمای کلی'],['sets','ست‌ها و چیدمان‌ها'],['agents','عاملان فروش'],['followups','پیگیری و پشتیبانی'],['billing','اشتراک و تمدید']];
 let state=null,search='',section='overview',editor=null,busy=false;
@@ -23,7 +24,7 @@ function render(){
  $('#companyNavigation').innerHTML=nav.map(([id,title])=>`<a href="#${id}" class="nav-item ${section===id?'active':''}" ${section===id?'aria-current="page"':''}>${title}</a>`).join('');
  $('#companyPageTitle').textContent=nav.find(n=>n[0]===section)?.[1]||'خرید و تمدید اشتراک';$('#companyCaption').textContent=state.company.name;
  const creates={sets:['ست جدید','request'],agents:['عامل فروش جدید','agent'],followups:['پیام جدید','ticket']};
- $('#companyCreateButton').hidden=!creates[section];if(creates[section]){$('#companyCreateButton').textContent=creates[section][0];$('#companyCreateButton').dataset.kind=creates[section][1];}
+ $('#companyCreateButton').hidden=!creates[section];$('#companyCreateButton').disabled=section==='agents'&&(list('showroom_accounts').length>=(state.limits?.max_agents??3));if(creates[section]){$('#companyCreateButton').textContent=creates[section][0];$('#companyCreateButton').dataset.kind=creates[section][1];}
  const read=new Set(list('notification_reads').map(x=>x.notification_id)),unread=list('company_notifications').filter(n=>!read.has(n.id));$('#notificationCount').textContent=unread.length?fa(unread.length):'';
  $('#companyContent').innerHTML=dashboardHtml(section,state,search);
 }
@@ -91,5 +92,13 @@ async function verifySandboxCallback(){
  try{if(!authority||!paymentStatus)throw Error('اطلاعات بازگشت از درگاه آزمایشی ناقص است.');const result=await companyRequest('/sandbox-payment/verify',{attempt_id:attempt,authority,status:paymentStatus});message=result.verified?`تراکنش آزمایشی زرین‌پال با موفقیت تأیید شد (کد ${result.ref_id||'—'}). اشتراک واقعی تغییر نکرد.`:result.cancelled?'پرداخت آزمایشی لغو شد؛ هیچ تغییری در اشتراک ایجاد نشد.':'تراکنش آزمایشی تأیید نشد؛ اشتراک بدون تغییر است.';}catch(error){message=error.message;}
  query.delete('payment_attempt');query.delete('Authority');query.delete('Status');const remaining=query.toString();history.replaceState(null,'',location.pathname+(remaining?'?'+remaining:'')+'#billing');render();$('#companyStatus').textContent=message;
 }
-async function start(){if(location.hash==='#accessRequestForm'){location.replace('website/request.html');return;}const {data:{session}}=await companyAuth.auth.getSession();if(session)try{await load();await verifySandboxCallback();return;}catch{location.replace('login.html?retry=1');return;}if(new URLSearchParams(location.search).has('activate')){$('#auth').hidden=false;authTab(true);}else location.replace('login.html');}
+function openEstimateRenewal(){
+ const q=new URLSearchParams(location.search);if(q.get('renew')!=='annual'||location.hash!=='#billing')return;
+ const quantities=Object.fromEntries(Object.keys(PRODUCT_RATES).map(k=>[k,normalizeCount(q.get(k))])),d=estimate(q.get('users'),quantities),names={modern:'مبلمان مدرن',classic:'مبلمان کلاسیک',bedroom:'سرویس خواب',office:'مبلمان اداری',dining:'ناهارخوری'};
+ openEditor('renew');$('#workspaceForm [name=title]').value='درخواست اشتراک سالانه';
+ $('#workspaceForm [name=body]').value=['برآورد اولیه سال اول: '+fa(d.total)+' تومان','اشتراک سالانه '+fa(d.licenses)+' لایسنس: '+fa(d.license)+' تومان',...Object.keys(quantities).filter(k=>quantities[k]>0).map(k=>names[k]+': '+fa(quantities[k])+' ست'),'مدل‌سازی یک‌باره: '+fa(d.models)+' تومان'].join('\n');
+ for(const k of ['renew','users',...Object.keys(PRODUCT_RATES)])q.delete(k);
+ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q.toString():'')+'#billing');
+}
+async function start(){if(location.hash==='#accessRequestForm'){location.replace('website/request.html');return;}const {data:{session}}=await companyAuth.auth.getSession();if(session)try{await load();await verifySandboxCallback();openEstimateRenewal();return;}catch{location.replace('login.html?retry=1');return;}if(new URLSearchParams(location.search).has('activate')){$('#auth').hidden=false;authTab(true);}else location.replace('login.html');}
 window.addEventListener('focus',()=>{if(state&&!busy&&!$('#companyEditor').open)void load().catch(()=>{});});void start();
