@@ -17,29 +17,7 @@ function createProductImages() {
   });
 }
 
-let heroStarted = false;
-async function startHeroInBackground() {
-  if (heroStarted || document.hidden || navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '')) return;
-  heroStarted = true;
-  try {
-    const { mountHero } = await loadScene();
-    mountHero(document.querySelector('#hero-3d'), () => currentProgress);
-  } catch (error) {
-    heroStarted = false;
-    console.warn('3D preview unavailable; using the lightweight image.', error);
-  }
-}
-const scheduleHero = () => {
-  // Give the document, fonts and product photos network and main-thread priority.
-  const later = () => {
-    if ('requestIdleCallback' in window) requestIdleCallback(startHeroInBackground, { timeout: 7000 });
-    else setTimeout(startHeroInBackground, 1800);
-  };
-  setTimeout(later, 1400);
-};
-if (document.readyState === 'complete') scheduleHero();
-else window.addEventListener('load', scheduleHero, { once: true });
-
+// Landing page uses a static visual; Three.js is loaded only for product viewers.
 const $ = selector => document.querySelector(selector);
 document.querySelectorAll('[data-open-app]').forEach(link => link.setAttribute('href', CHIDO_CONFIG.applicationUrl));
 document.querySelectorAll('[data-site-login]').forEach(link=>link.setAttribute('href', CHIDO_CONFIG.workspaceUrl));
@@ -283,7 +261,7 @@ const extraFeatures = [
   ['◫', 'فروشگاه‌ساز', 'فروش آنلاین با کاتالوگ سه‌بعدی محصولات', 'نسخه نمایشی'],
   ['✦', 'کمپین و کاتالوگ', 'پیشنهاد جشنواره، بنر و محتوای کانال تلگرام با تأیید شما', 'در نقشه راه'],
 ];
-$('#extras-grid').innerHTML = extraFeatures.map(([icon, title, description, status], i) => `<article class="extra-card" data-fall-card="${i}"><span class="extra-icon">${icon}</span><h3>${title}</h3><p>${description}</p><span class="status-label">${status}</span></article>`).join('');
+if ($('#extras-grid')) $('#extras-grid').innerHTML = extraFeatures.map(([icon, title, description, status], i) => `<article class="extra-card" data-fall-card="${i}"><span class="extra-icon">${icon}</span><h3>${title}</h3><p>${description}</p><span class="status-label">${status}</span></article>`).join('');
 
 function productCard(product) {
   const activeColor = product.color || product.colors[0];
@@ -370,11 +348,11 @@ function openLogin() {
 }
 
 const legalDocs = {
-  terms: { title: 'قوانین استفاده', sections: [
+  terms: { title: 'پیش‌نویس شرایط همکاری', sections: [
     ['۱. ماهیت خدمات', 'چیدو بستری برای نمایش و مدیریت محتوای سه‌بعدی محصولات مبلمان است. امکانات و حدود سرویس در قرارداد نهایی اشتراک تعیین می‌شوند.'],
     ['۲. حساب کاربری', 'ثبت‌نام نهایی نیازمند تأیید مالکیت شماره تماس و رعایت دستورالعمل‌های امنیت حساب خواهد بود. صاحب حساب مسئول دسترسی‌های کاربران زیرمجموعه فروشگاه است.'],
     ['۳. مالکیت تصاویر و مدل‌ها', 'فروشگاه باید مجاز به استفاده از تصاویر، نام تجاری و مشخصات محصولاتی باشد که بارگذاری می‌کند. شرایط استفاده از مدل‌های تولیدشده در قرارداد جداگانه مشخص می‌شود.'],
-    ['۴. اشتراک و دوره آزمایشی', 'تعرفه‌های سال ۱۴۰۵ در بخش اشتراک سایت اعلام شده‌اند؛ طرح یک‌ماهه رایگان و نرخ تخفیفی سالانه فقط در جشنواره معتبرند. جزئیات تمدید، بازپرداخت و مدل‌سازی مطابق قرارداد نهایی هر فروشگاه است.'],
+    ['۴. مسیرهای همکاری', 'طرح آغاز یک‌ماهه با یک محصول، طرح سالانه با تعداد لایسنس متناسب با مجموعه، و طرح سازمانی با شرایط توافقی. مبالغ نهایی، تمدید، تحویل و خدمات مدل‌سازی در پیشنهاد و قرارداد نهایی هر مجموعه تعیین می‌شود.'],
     ['۵. فروش و سفارش', 'قیمت‌ها، موجودی، تحویل، گارانتی و تعهدات فروشگاه در فروش آنلاین مطابق قرارداد فروشگاه و شرایط نهایی پلتفرم مشخص می‌شوند.'],
   ] },
   privacy: { title: 'حریم خصوصی', sections: [

@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f8f7f3" />
-  <meta name="description" content="چیدو؛ نمایشگاه سه‌بعدی و فروشگاه‌ساز مبلمان با تجربه واقعیت افزوده" />
-  <title>چیدو | نمایشگاه شما، در خانه مشتری</title>
+  <meta name="description" content="چیدو؛ ابزار تعامل با مشتری، کشف سلیقه و فروش دقیق‌تر مبلمان." />
+  <title>چیدو | ابزار فروش تعاملی مبلمان</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="./motion.css?v=0.16.11" />
@@ -13,10 +13,11 @@
   <script type="importmap">
     {"imports":{"three":"./vendor/three.module.js"}}
   </script>
+  <link rel="stylesheet" href="./pitch.css?v=20261209" />
 </head>
 <body>
   <div class="noise" aria-hidden="true"></div>
-  <div class="demo-banner"><span class="live-dot"></span> فروشگاه نمونه نمایشی است؛ ورود شرکت و اپلیکیشن به سامانه واقعی متصل‌اند</div>
+  
 
   <header class="topbar" id="topbar">
     <a class="brand" href="#/" aria-label="چیدو — صفحه اصلی">
@@ -26,8 +27,8 @@
     <nav class="desktop-nav" aria-label="منوی اصلی">
       <a href="#/" data-nav="home">معرفی چیدو</a>
       <a href="#/shop" data-nav="shop">فروشگاه‌ساز</a>
-      <a href="#/dashboard" data-nav="dashboard">مدیریت مرکزی</a>
-      <a href="#/terms" data-nav="terms">قوانین</a>
+      <a href="../company.html">داشبورد مجموعه</a>
+      <a href="#/terms" data-nav="terms">شرایط همکاری</a>
     </nav>
     <div class="header-actions">
       <a class="quiet-btn login-trigger" data-site-login href="https://chidoset.ir/login.html">ورود به حساب <span class="arrow-icon">↗</span></a>
@@ -36,115 +37,85 @@
     </div>
   </header>
   <div class="mobile-nav" id="mobile-nav" hidden>
-    <a href="#/">معرفی چیدو</a><a href="#/shop">فروشگاه‌ساز</a><a href="#/dashboard">مدیریت مرکزی</a><a href="#/terms">قوانین</a>
+    <a href="#/">معرفی چیدو</a><a href="#/shop">فروشگاه‌ساز</a><a href="../company.html">داشبورد مجموعه</a><a href="#/terms">شرایط همکاری</a>
     <a data-site-login href="https://chidoset.ir/login.html">ورود به حساب</a>
     <a data-open-app href="https://chidoset.ir/index.html">باز کردن اپلیکیشن ↗</a>
   </div>
 
-  <main id="home-page" class="page active-page">
-    <section class="scroll-experience" id="scroll-experience" aria-label="داستان سه‌بعدی چیدو">
-      <div class="hero-sticky">
-        <div class="hero-grid" aria-hidden="true"></div>
-        <div class="hero-orbit orbit-a" aria-hidden="true"></div><div class="hero-orbit orbit-b" aria-hidden="true"></div>
-        <div class="hero-halo" aria-hidden="true"></div>
-        <div class="hero-scene-wrap"><div class="hero-fallback" aria-hidden="true"><img class="hero-fallback-sofa is-current" src="./sofa-aria.webp?v=0.16.10" decoding="async" fetchpriority="high" width="1000" height="800" alt="" /></div><canvas id="hero-3d" aria-label="مبل سه‌بعدی چرخان"></canvas><div class="scene-ground" aria-hidden="true"></div></div>
-        <div class="hero-copy">
-          <div class="story-panel is-active" data-story="0">
-            <p class="eyebrow"><span class="eyebrow-line"></span> نسل تازه نمایشگاه مبلمان</p>
-            <h1>نمایشگاه شما،<br /><em>در خانهٔ مشتری.</em></h1>
-            <p class="hero-desc">مشتری قبل از خرید، مبلمان شما را با ابعاد واقعی در فضای خودش می‌بیند. چیدو فاصله میان تصور و انتخاب را کم می‌کند.</p>
-            <div class="hero-cta"><a href="#/signup" class="pill-btn primary big">نمایشگاهم را بسازم <span>↗</span></a><a href="#/shop" class="text-link">دیدن فروشگاه نمونه <span>←</span></a></div>
-          </div>
-          <div class="story-panel" data-story="1">
-            <p class="eyebrow"><span class="eyebrow-line"></span> انتخاب با اطمینان بیشتر</p>
-            <h2>از تماشا کردن،<br /><em>تا تجربه کردن.</em></h2>
-            <p class="hero-desc">سلیقه‌ها شخصی‌تر شده‌اند. وقتی مشتری رنگ، فرم و اندازه محصول را در محیط واقعی امتحان می‌کند، گفت‌وگو درباره خرید ملموس‌تر می‌شود.</p>
-            <div class="hero-cta"><a href="#/shop" class="pill-btn primary big">تجربه فروشگاه <span>↗</span></a></div>
-          </div>
-          <div class="story-panel" data-story="2">
-            <p class="eyebrow"><span class="eyebrow-line"></span> فروشگاه همیشه در دسترس</p>
-            <h2>هر مدل،<br /><em>یک فرصت تازه.</em></h2>
-            <p class="hero-desc">از چند عکس محصول تا مدل سه‌بعدی آماده؛ کتابخانه مبلمان شما می‌تواند همیشه در کنار مشتری باشد، حتی بیرون از فروشگاه.</p>
-            <div class="hero-cta"><a href="#/signup" class="pill-btn primary big">اولین محصولم را اضافه کنم <span>↗</span></a></div>
-          </div>
+  <main id="home-page" class="page active-page pitch-home">
+  <section class="pitch-section pitch-hero">
+    <div class="pitch-wrap pitch-split">
+      <div class="pitch-copy">
+        <span class="pitch-kicker">چیدو | ابزار فروش مبلمان</span>
+        <h1>سلیقه مشتری را <em>کشف کنید.</em><br>دقیق‌تر بفروشید.</h1>
+        <p class="pitch-lead">چیدو به فروشنده کمک می‌کند با نمایش مبلمان در محیط واقعی و تغییر رنگ و متریال، با مشتری بیشتر تعامل کند و انتخاب مناسب‌تری را به او پیشنهاد دهد.</p>
+        <div class="pitch-actions"><a class="pitch-btn pitch-primary" href="../company.html#accessRequestForm">درخواست شروع همکاری <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a><a class="pitch-btn pitch-secondary" data-open-app href="../index.html">مشاهده اپلیکیشن <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2" width="18" height="20" rx="3"/><path d="M11 18h2"/></svg></a></div>
+        <div class="pitch-micro"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> راه‌اندازی اولیه در یک روز <span>·</span> <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M4 10a2 2 0 0 0-2 2v6h20v-6a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-2-2Zm1 8v3m14-3v3"/></svg> شروع با یک محصول</div>
+      </div>
+      <figure class="pitch-visual">
+        <div class="pitch-hero-art" role="img" aria-label="تصویرسازی فردی که تبلت در دست دارد و مبلمان را در فضای خانه مشاهده می‌کند">
+          <div class="pitch-room"></div>
+          <svg class="pitch-person" viewBox="0 0 720 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="coat" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#344b48"/><stop offset="1" stop-color="#172c2b"/></linearGradient><linearGradient id="skin" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#e0b89c"/><stop offset="1" stop-color="#b77c5f"/></linearGradient></defs>
+          <path d="M0 560V365c45-67 98-103 172-93 60 9 86 53 113 106l68 182Z" fill="url(#coat)"/><path d="M82 287c-13-24-24-51-22-83 1-59 35-98 91-99 57-1 86 45 89 92 2 37-16 64-42 83l4 36-96 19 6-53Z" fill="url(#skin)"/><path d="M65 231c-29-41-20-112 32-142 51-29 113-13 140 25 24 35 15 64 3 83-7-28-12-45-23-60-33 28-95 41-135 34l-4 59Z" fill="#25312d"/>
+          <path d="M212 354c30 7 50 22 84 42l69 14 4 33-107 2-55-33Z" fill="url(#coat)"/>
+          <g transform="translate(265 110) rotate(-7 206 145)">
+            <rect x="5" y="12" width="418" height="290" rx="24" fill="#142825" opacity=".35"/>
+            <rect width="418" height="290" rx="21" fill="#172321" stroke="#677a70" stroke-width="2"/>
+            <image href="../assets/living.webp" x="13" y="13" width="392" height="264" preserveAspectRatio="xMidYMid slice"/>
+            <rect x="13" y="13" width="392" height="264" rx="9" fill="none" stroke="#172321" stroke-width="2"/>
+            <path d="M50 73V48h25m290 25V48h-25M50 217v25h25m290-25v25h-25" fill="none" stroke="#f6fff8" stroke-width="2.5"/>
+            <rect x="28" y="24" width="55" height="24" rx="7" fill="#204c43"/><text x="55" y="41" text-anchor="middle" font-size="11" fill="white" font-family="Arial">CHIDO</text>
+            <rect x="141" y="234" width="136" height="32" rx="16" fill="#fff" opacity=".9"/>
+            <circle cx="163" cy="250" r="9" fill="#c6b294"/><circle cx="188" cy="250" r="9" fill="#627c71"/><circle cx="213" cy="250" r="9" fill="#bc816d"/><circle cx="238" cy="250" r="9" fill="#6a5140"/><circle cx="261" cy="250" r="9" fill="#e7dfd3"/>
+          </g>
+          <path d="M320 389c18-10 26-27 36-36 5-4 13-1 12 7l-4 14 33-4c13-1 17 9 8 15l-38 20c-19 11-37 10-54 7Z" fill="url(#skin)"/>
+          <path d="M720 478c-25-21-42-57-59-91l-42-29-20 22 34 79 38 101h49Z" fill="url(#coat)"/><path d="M615 360c-11-9-14-26-16-40-1-10-10-11-14-4-2 4-1 13 0 22l-10-3c-8-2-13 5-10 12l20 39c7 13 22 19 37 17l14-28Z" fill="url(#skin)"/>
+          </svg>
+          <div class="pitch-visual-chip"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2" width="18" height="20" rx="3"/><path d="M11 18h2"/></svg> انتخاب در فضای واقعی</div>
         </div>
-        <div class="hero-side-note" aria-hidden="true"><span>طراحی واقعی‌تر</span><span class="tiny-rule"></span><span>انتخاب ساده‌تر</span></div>
-        <div class="scroll-tracker"><span class="track-count" id="story-count">01 / 03</span><div class="track-line"><div id="track-progress"></div></div><span class="scroll-caption">برای کشف بیشتر اسکرول کنید ↓</span></div>
-        <div class="model-label" id="model-label"><span class="model-dot"></span><strong>آریا</strong><span>سه‌نفره مدرن</span></div>
-      </div>
-    </section>
-
-    <section class="insight-strip reveal" aria-label="سه نگاه به آینده فروش">
-      <div class="insight-intro"><p class="eyebrow">برای دنیای امروز مبلمان</p><h2>نمایش محصول دیگر<br />فقط نشان‌دادن نیست.</h2></div>
-      <div class="insight-columns"><div><span class="insight-no">۰۱</span><strong>انتخاب‌های شخصی‌تر</strong><p>رنگ و پارچه، بخشی از تجربه خریدند؛ نه یک تصمیم بعد از آن.</p></div><div><span class="insight-no">۰۲</span><strong>فرصت تعامل بیشتر</strong><p>زمانی که مشتری محصول را امتحان می‌کند، فرصت گفت‌وگوی دقیق‌تری شکل می‌گیرد.</p></div><div><span class="insight-no">۰۳</span><strong>نمایشگاه بدون مرز</strong><p>یک مدل آماده می‌تواند بارها در خانه‌های مختلف دیده شود.</p></div></div>
-    </section>
-
-    <section class="section feature-section" id="features">
-      <div class="feature-lead">
-        <div class="section-head reveal"><p class="eyebrow"><span class="eyebrow-line"></span> چیدو چگونه کار می‌کند؟</p><h2>از محصول شما،<br /><em>تا تجربه مشتری.</em></h2><p>سه قدم ساده برای آوردن فناوری واقعیت افزوده به فروشگاه شما.</p><div class="feature-lead-steps" aria-label="مراحل کار چیدو"><span>۱. تصاویر محصول</span><b>←</b><span>۲. مدل سه‌بعدی</span><b>←</b><span>۳. نمایش در خانه</span></div></div>
-        <div class="feature-showcase reveal" aria-label="سه مدل مبل آریا، نوا و رزا؛ از عکس محصول تا نمایش سه‌بعدی">
-          <div class="showcase-orbit" aria-hidden="true"></div>
-          <div class="showcase-top" aria-hidden="true"><span>CHIDO / FROM PHOTO TO AR</span><span>◈</span></div>
-          <div class="sofa-gallery" role="group" aria-label="نمونه مبل‌های چیدو">
-            <div class="sofa-gallery-item sofa-gallery-aria"><img src="./sofa-aria.webp?v=0.16.10" decoding="async" fetchpriority="low" alt="مبل آریا" loading="lazy"/><span>01 / ARIA</span></div>
-            <div class="sofa-gallery-item sofa-gallery-nava"><img src="./sofa-nava.webp?v=0.16.10" decoding="async" loading="lazy" fetchpriority="low" alt="مبل نوا"/><span>02 / NAVA</span></div>
-            <div class="sofa-gallery-item sofa-gallery-roza"><img src="./sofa-roza.webp?v=0.16.10" decoding="async" loading="lazy" fetchpriority="low" alt="مبل رزا"/><span>03 / ROZA</span></div>
-          </div>
-          <div class="showcase-bottom">از عکس تا واقعیت افزوده <span>PRODUCT JOURNEY</span></div>
-        </div>
-      </div>
-      <div class="feature-grid">
-        <article class="feature-card large-card reveal"><div class="feature-top"><span>01 / AR SHOWROOM</span><span class="feature-icon">⌑</span></div><div class="feature-illustration room-sketch" aria-hidden="true"><div class="room-wall"></div><div class="room-window"></div><div class="room-plant"></div><div class="mini-sofa"><i></i><i></i><i></i></div><span class="ar-target">◎</span><span class="ar-chip">نمایش در محیط واقعی</span></div><div class="feature-bottom"><h3>نمایشگاه مجازی شما با واقعیت افزوده</h3><p>مبلمان را با اندازه واقعی در خانه مشتری قرار دهید؛ جابه‌جا کنید، بچرخانید و رنگ مناسب را انتخاب کنید.</p></div></article>
-        <article class="feature-card reveal"><div class="feature-top"><span>02 / MODEL STUDIO</span><span class="feature-icon">◈</span></div><div class="upload-illustration"><div class="upload-sheet"><span>تصاویر محصول</span><div class="photo-tiles"><i></i><i></i><i></i></div><div class="upload-bar"><b></b></div><small>آماده‌سازی مدل</small></div><span class="upload-star">✦</span></div><div class="feature-bottom"><h3>از چند عکس تا مدل سه‌بعدی</h3><p>عکس محصولات را در داشبورد بارگذاری کنید؛ فرایند تبدیل بدون مراجعه حضوری تیم چیدو آغاز می‌شود.</p></div></article>
-        <article class="feature-card reveal"><div class="feature-top"><span>03 / FLEXIBLE PLANS</span><span class="feature-icon">↗</span></div><div class="plans-illustration"><div class="plan-tile p1"><span>آزمایشی</span><strong>۱ ماهه</strong></div><div class="plan-tile p2"><span>رشد</span><strong>۶ ماهه</strong></div><div class="plan-tile p3"><span>حرفه‌ای</span><strong>سالانه</strong></div></div><div class="feature-bottom"><h3>با هزینه کنترل‌شده شروع کنید</h3><p>محصولات پرفروش را در ماه اول آزمایش کنید و سپس متناسب با نیاز فروشگاه، اشتراک خود را توسعه دهید.</p></div></article>
-      </div>
-    </section>
-
-    <section class="dark-stage reveal" id="store-builder-promo"><div class="dark-glow" aria-hidden="true"></div><div class="dark-text"><p class="eyebrow">یک قدم فراتر از چیدمان</p><h2>فروشگاه شما.<br /><em>با هویت خودتان.</em></h2><p>محصولات، رنگ‌ها، قیمت‌ها و ترتیب نمایش را خودتان مدیریت کنید؛ ما تجربه آنلاین مشتری را یکپارچه می‌کنیم.</p><a class="pill-btn light" href="#/shop">فروشگاه نمونه را ببینید <span>↗</span></a></div><div class="store-visual" aria-hidden="true"><div class="store-window"><div class="window-bar"><span>◉ CHIDO SHOP</span><span>⌕　♡　☰</span></div><div class="window-heading">دکور زندگی از اینجا شروع می‌شود</div><div class="window-tiles"><div><img data-sofa-image="0" alt="" /></div><div><img data-sofa-image="1" alt="" /></div></div><div class="window-footer"><span>مجموعه بهار</span><span>مشاهده محصولات ←</span></div></div></div></section>
-
-    <section class="section extras-section" id="extras-stage"><div class="extras-pin"><div class="extras-heading-row"><div class="section-head reveal"><p class="eyebrow"><span class="eyebrow-line"></span> فراتر از نمایش سه‌بعدی</p><h2>ابزارهایی برای تمام<br /><em>مسیر فروش.</em></h2><p>امکانات تکمیلی چیدو، در مسیر توسعه یک پلتفرم یکپارچه فروش مبلمان.</p></div><div class="extras-meter" aria-hidden="true"><div class="extras-meter-top"><span>CHIDO / YOUR BUSINESS</span><strong id="extras-number">۰۰ / ۰۸</strong></div><div class="extras-meter-line"><span id="extras-meter-fill"></span></div><small>هر کارت، یک امکان تازه برای کسب‌وکار شما</small></div></div><div class="extras-grid" id="extras-grid"></div><div class="extras-action"><a href="#/shop" class="pulse-button"><span>ورود به فروشگاه‌ساز</span><b>↗</b></a></div></div></section>
-
-    <section class="section pricing-section" id="pricing" aria-labelledby="pricing-title">
-      <div class="pricing-intro reveal"><div><p class="eyebrow">تعرفه اشتراک ۱۴۰۵</p><h2 id="pricing-title">کوچک شروع کنید.<br /><em>بزرگ‌تر بفروشید.</em></h2></div><p>چهار مسیر همکاری، از تست جشنواره تا قرارداد بلندمدت. هزینه ساخت مدل‌های سه‌بعدی جدا از حق اشتراک محاسبه می‌شود؛ شرایط جشنواره محدود است.</p></div>
-      <div class="pricing-cards">
-        <article class="pricing-card trial reveal">
-          <span class="plan-tag">جشنواره · ۵۰ فروشگاه اول</span><h3>یک‌ماهه آزمایشی</h3><p>برای تجربه چیدو در فروشگاه واقعی</p>
-          <div class="plan-price"><strong>رایگان</strong><small>۱ ماه</small></div>
-          <ul class="plan-details"><li>حساب مدیر + حداکثر ۳ فروشنده</li><li>یک ست پریمیوم تا ۵ المان، هدیه</li><li>انتشار ست هدیه در کتابخانه عمومی</li></ul>
-          <a href="#/signup" class="outline-pill">درخواست شرکت در جشنواره <span>↗</span></a>
-        </article>
-        <article class="pricing-card reveal">
-          <span class="plan-tag">برای توسعه تدریجی</span><h3>شش‌ماهه</h3><p>فرصت کافی برای آماده‌سازی کاتالوگ</p>
-          <div class="plan-price"><strong>۱۰ میلیون</strong><small>تومان / ۶ ماه</small></div>
-          <ul class="plan-details"><li>تا ۱۰ فروشنده</li><li>تا ۵۰ ست محصول</li><li>تمدید یا ارتقا طبق قرارداد</li></ul>
-          <a href="#/signup" class="outline-pill">درخواست اشتراک <span>↗</span></a>
-        </article>
-        <article class="pricing-card featured reveal">
-          <span class="plan-tag">پیشنهاد ویژه جشنواره</span><h3>سالیانه</h3><p>برای نمایشگاه‌های در حال رشد</p>
-          <div class="plan-price"><strong>۱۲ میلیون</strong><small>تومان / سال اول جشنواره</small><del>تعرفه عادی: ۲۰ میلیون تومان</del></div>
-          <ul class="plan-details"><li>تا ۲۰ فروشنده</li><li>تا ۱۰۰ ست محصول</li><li>نرخ ویژه فقط در جشنواره</li></ul>
-          <a href="#/signup" class="pill-btn primary">استفاده از طرح جشنواره <span>↗</span></a>
-        </article>
-        <article class="pricing-card reveal">
-          <span class="plan-tag">قرارداد ۱۰ ساله</span><h3>بلندمدت</h3><p>برنامه‌ریزی پایدار برای مجموعه‌های بزرگ</p>
-          <div class="plan-price"><strong>۵۰ میلیون</strong><small>تومان / ۱۰ سال</small></div>
-          <ul class="plan-details"><li>تا ۵۰ فروشنده</li><li>تا ۱۰۰ ست محصول</li><li>قرارداد جدید پس از پایان دوره</li></ul>
-          <a href="#/signup" class="outline-pill">درخواست همکاری <span>↗</span></a>
-        </article>
-      </div>
-      <p class="pricing-footnote">مبالغ مربوط به تعرفه ۱۴۰۵ است. پرداخت اشتراک فعلاً به‌صورت غیردرگاهی و مطابق قرارداد انجام می‌شود؛ مدل‌سازی و خدمات اضافه تعرفه مستقل دارند.</p>
-    </section>
-
-    <section class="final-cta reveal" id="consult"><div class="final-orbit" aria-hidden="true"></div><p class="eyebrow">فرصت ساخت تجربه متفاوت همین حالاست</p><h2 class="cta-heading" aria-label="همین امروز شروع کنید؛ در اوج بازار دیر است."><span class="typewriter-line" aria-hidden="true"><span class="typewriter-measure">همین امروز شروع کنید؛</span><span class="typewriter-text" id="cta-typewriter" data-copy="همین امروز شروع کنید؛">همین امروز شروع کنید؛</span></span><em class="cta-type-second" aria-hidden="true">در اوج بازار دیر است.</em></h2><p>برای فروشگاه یا کارخانه شما، یک مسیر ساده و قابل آزمایش طراحی می‌کنیم.</p><a href="#/signup" class="pulse-button"><span>مشاوره رایگان برای فروشگاه شما</span><b>↗</b></a><div class="big-contact"><span>ارتباط مستقیم با چیدو</span><strong>شماره تماس پس از تأیید درج می‌شود</strong></div></section>
-
-    <section class="registration-strip"><div><p class="eyebrow">اولین قدم به دنیای چیدو</p><h2>اکانت رایگان خود را بسازید.</h2><p>اولین محصولتان را در نمایشگاه و فروشگاه مجازی ببینید.</p></div><a href="#/signup" class="pill-btn primary big">ساخت حساب <span>↗</span></a></section>
-  </main>
+        <figcaption>تصویرسازی تجربه کاربری چیدو</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="pitch-section pitch-insight">
+    <div class="pitch-wrap pitch-split pitch-insight-inner">
+      <div><span class="pitch-kicker">تجربه خرید تعاملی</span><h2>از معرفی محصول،<br>تا <em>شناخت مشتری.</em></h2><p>مشتری وقتی می‌تواند رنگ، جنس و چیدمان را ببیند و تغییر دهد، انتخابش ملموس‌تر می‌شود. فروشنده هم به‌جای حدس زدن، سلیقه او را در جریان گفت‌وگو کشف می‌کند.</p></div>
+      <div class="pitch-flow"><article><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-4A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11h.01m3.5 0h.01m3.5 0h.01"/></svg><div><strong>تعامل بیشتر</strong><small>گفت‌وگوی هدفمند درباره انتخاب‌ها</small></div></article><article><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><div><strong>شناخت دقیق‌تر سلیقه</strong><small>رنگ، سبک، متریال و فضای مشتری</small></div></article><article><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><div><strong>پیشنهاد مناسب‌تر</strong><small>کمک به تصمیم‌گیری مطمئن‌تر</small></div></article></div>
+    </div>
+  </section>
+  <section class="pitch-section">
+    <div class="pitch-wrap"><div class="pitch-heading"><span class="pitch-kicker">ارزش چیدو برای نمایشگاه</span><h2>سه نتیجه برای کسب‌وکار شما</h2></div>
+    <div class="pitch-grid"><article class="pitch-card"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 6-6 4 4 8-9m-6 0h6v6"/></svg><h3>فروش بیشتر و دقیق‌تر</h3><p>با شناخت نیاز و سلیقه مشتری، گزینه‌هایی را پیشنهاد دهید که به انتخاب واقعی او نزدیک‌ترند.</p></article><article class="pitch-card"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6M5 5l12-3"/></svg><h3>صرفه‌جویی در هزینه‌ها</h3><p>تنوع رنگ و متریال را بدون تولید یا نمایش فیزیکی تمام ترکیب‌ها ارائه کنید.</p></article><article class="pitch-card"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 5.5a5.5 5.5 0 0 0-7.8 0L12 6.6l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.7a5.5 5.5 0 0 0 0-7.8Z"/></svg><h3>رضایت بیشتر مشتری</h3><p>با تجربه تعاملی و مشاهده پیش از خرید، به مشتری برای تصمیم‌گیری آگاهانه‌تر کمک کنید.</p></article></div></div>
+  </section>
+  <section class="pitch-section pitch-soft">
+    <div class="pitch-wrap"><div class="pitch-heading pitch-heading-row"><div><span class="pitch-kicker">از عکس تا اپلیکیشن</span><h2>ساده و سریع شروع کنید.</h2><p>بدون مراجعه تیم عکاسی، بدون نیاز به عکاس حرفه‌ای.</p></div><div class="pitch-time"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><strong>۱ روز</strong><small>راه‌اندازی اولیه حساب</small></div></div></div>
+    <div class="pitch-grid pitch-steps"><article class="pitch-card"><div class="pitch-step-top"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg><span>۰۱</span></div><h3>عکس بگیرید</h3><p>طبق راهنمای چیدو با گوشی موبایل از زوایای لازم محصول عکس بگیرید.</p></article><article class="pitch-card"><div class="pitch-step-top"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>۰۲</span></div><h3>بارگذاری کنید</h3><p>عکس‌ها را به‌همراه اطلاعات محصول در داشبورد اختصاصی مجموعه ارسال کنید.</p></article><article class="pitch-card"><div class="pitch-step-top"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2" width="18" height="20" rx="3"/><path d="M11 18h2"/></svg><span>۰۳</span></div><h3>در اپ استفاده کنید</h3><p>پس از تولید و آماده‌سازی مدل، محصول در اپلیکیشن چیدو در دسترس فروشندگان شماست.</p></article></div>
+    <p class="pitch-note">زمان آماده‌سازی مدل به نوع محصول و کامل بودن تصاویر بستگی دارد و در پیشنهاد همکاری مشخص می‌شود.</p></div>
+  </section>
+  <section class="pitch-section">
+    <div class="pitch-wrap pitch-split">
+      <div><span class="pitch-kicker">فضای اختصاصی مجموعه</span><h2>محصولات و فروشندگان،<br>در اختیار شما.</h2><p>در داشبورد چیدو تصاویر محصولات را ارسال کنید، وضعیت درخواست‌ها و آماده‌سازی مدل‌ها را پیگیری کنید و دسترسی کاربران مجموعه را مدیریت کنید.</p><div class="pitch-actions"><a class="pitch-btn pitch-secondary" href="../company.html">ورود به داشبورد مجموعه <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></a></div></div>
+      <figure class="pitch-dashboard" aria-label="تصویرسازی گردش کار داشبورد"><div class="pitch-dash-top"><span>CHIDO <i>فضای مجموعه</i></span><span><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span></div><div class="pitch-dash-body"><div class="pitch-dash-side"><b>نمای کلی</b><span>محصولات</span><span>درخواست‌ها</span><span>فروشندگان</span></div><div class="pitch-dash-main"><div class="pitch-dash-title"><b>محصولات مجموعه</b><span>+ ارسال محصول</span></div><div class="pitch-dash-products"><div><img src="./sofa-aria.webp" loading="lazy" alt="محصول نمونه چیدو"><b>محصول ۱</b><small>آماده استفاده</small></div><div><img src="./sofa-nava.webp" loading="lazy" alt="محصول نمونه چیدو"><b>محصول ۲</b><small>در حال آماده‌سازی</small></div><div><img src="./sofa-roza.webp" loading="lazy" alt="محصول نمونه چیدو"><b>محصول ۳</b><small>تصاویر دریافت شد</small></div></div></div></div><figcaption>تصویرسازی گردش کار؛ نمای واقعی در داشبورد مجموعه</figcaption></figure>
+    </div>
+  </section>
+  <section class="pitch-section pitch-soft">
+    <div class="pitch-wrap"><div class="pitch-start-row"><img src="./sofa-aria.webp" loading="lazy" alt="نمونه محصول مبلمان چیدو"><div><span class="pitch-kicker">برای شروع، یک محصول کافی است.</span><h2>با یکی از پرفروش‌ترین‌هایتان شروع کنید.</h2><p>از چیدو در فرایند واقعی فروش استفاده کنید و متناسب با تجربه فروشگاه، محصولات و کاربران بیشتری اضافه کنید.</p></div></div>
+    <div class="pitch-grid pitch-plans"><article class="pitch-card"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M4 10a2 2 0 0 0-2 2v6h20v-6a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-2-2Zm1 8v3m14-3v3"/></svg><h3>طرح آغاز</h3><span class="pitch-plan-meta">یک ماه · یک محصول</span><p>شروع همکاری با سرمایه‌گذاری محدود و تجربه عملی فروش.</p></article><article class="pitch-card"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 3 5v2"/></svg><h3>طرح سالانه</h3><span class="pitch-plan-meta">یک سال · قابل توسعه</span><p>استفاده مستمر و افزایش تعداد لایسنس‌ها و محصولات.</p></article><article class="pitch-card"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="18" rx="1"/><path d="M16 10h4v11H4M8 7h4m-4 4h4m-4 4h4m-2 6v-3"/></svg><h3>طرح سازمانی</h3><span class="pitch-plan-meta">قرارداد اختصاصی</span><p>برای برندها و مجموعه‌های چندشعبه‌ای با شرایط توافقی.</p></article></div>
+    <div class="pitch-actions pitch-plan-actions"><a class="pitch-btn pitch-primary" href="../company.html#accessRequestForm">درخواست شروع همکاری <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a><a class="pitch-text-link" href="./estimate.html"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 6h8M8 11h1m6 0h1M8 15h1m6 0h1M8 19h1m6 0h1"/></svg> برآورد هزینه همکاری</a></div></div>
+  </section>
+  <section class="pitch-section">
+    <div class="pitch-wrap pitch-faq"><div><span class="pitch-kicker">پیش از تصمیم‌گیری</span><h2>سؤالات شما،<br>پاسخ روشن.</h2><p>شرایط مالی و تعهدات در پیشنهاد و قرارداد نهایی همکاری مشخص می‌شوند.</p><a class="pitch-btn pitch-secondary" href="#/terms"><svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 12h8m-8 4h8"/></svg> مطالعه پیش‌نویس شرایط همکاری</a></div><div class="pitch-questions">
+    <details><summary>آیا به عکاس حرفه‌ای نیاز دارم؟<span aria-hidden="true">+</span></summary><p>خیر. راهنمای عکاسی دریافت می‌کنید و با گوشی موبایل خودتان تصاویر لازم را تهیه و ارسال می‌کنید.</p></details><details><summary>آیا به تجهیزات خاصی نیاز دارم؟<span aria-hidden="true">+</span></summary><p>برای نمایش واقعیت افزوده، موبایل یا تبلت سازگار لازم است. سازگاری دستگاه پیش از شروع بررسی می‌شود.</p></details><details><summary>چقدر زمان می‌برد تا شروع کنیم؟<span aria-hidden="true">+</span></summary><p>هدف راه‌اندازی اولیه حساب، یک روز است. زمان تولید اولین مدل با توجه به نوع محصول و تصاویر دریافتی مشخص می‌شود.</p></details><details><summary>آیا لازم است همه محصولات را آماده کنم؟<span aria-hidden="true">+</span></summary><p>خیر. طرح آغاز برای استفاده یک‌ماهه با یک محصول طراحی شده است و می‌توانید بعداً همکاری را توسعه دهید.</p></details><details><summary>آیا محصولات من در اختیار سایر فروشگاه‌ها قرار می‌گیرد؟<span aria-hidden="true">+</span></summary><p>کتابخانه اختصاصی هر مجموعه از کتابخانه عمومی چیدو و مجموعه‌های دیگر جدا است.</p></details><details><summary>آیا برای فروشندگان آموزش وجود دارد؟<span aria-hidden="true">+</span></summary><p>راهنمای شروع و نحوه استفاده از چیدو در فرایند آغاز همکاری ارائه می‌شود.</p></details></div></div>
+  </section>
+  <section class="pitch-section pitch-final"><div class="pitch-wrap pitch-final-inner"><div><span class="pitch-kicker">قدم اول با چیدو</span><h2>آماده‌اید با یک محصول شروع کنید؟</h2><p>درخواست دسترسی مجموعه را ثبت کنید تا مسیر همکاری مشخص شود.</p></div><a class="pitch-btn pitch-primary" href="../company.html#accessRequestForm">درخواست شروع همکاری <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a></div></section>
+</main>
 
   <main id="shop-page" class="page" hidden>
     <section class="shop-hero"><div class="shop-hero-content"><p class="eyebrow">فروشگاه‌ساز چیدو / نمونه نمایشی</p><h1>فروشگاه شما،<br /><em>به وسعت سلیقه مشتری.</em></h1><p>محصولات، جشنواره‌ها و یک تجربه خرید متفاوت؛ با نمایش سه‌بعدی و واقعیت افزوده در کنار هر محصول.</p><a href="#/demo-dashboard" class="pill-btn primary">مدیریت فروشگاه من <span>↗</span></a></div><div class="shop-hero-art"><img data-sofa-image="1" alt="مبل نوا، نمونه سه‌بعدی" /><span class="shop-art-tag">فروشگاه نمونه / CHIDO</span></div></section>
     <section class="campaign-panel section-sm"><div class="campaign-symbol">✦</div><div><p class="eyebrow">کمپین‌های هوشمند چیدو</p><h2>از ایده جشنواره تا انتشار محتوا</h2><p>سیستم برای شما پیشنهاد جشنواره آماده می‌کند؛ بعد از تأیید شما، بنر، کاتالوگ دیجیتال و محتوای کانال تلگرام در فرایند انتشار قرار می‌گیرند.</p><span class="small-pill">در نقشه راه توسعه</span></div><a href="#/demo-dashboard" class="outline-pill">پیش‌نمایش پنل <span>↗</span></a></section>
     <section class="shop-products section"><div class="section-head inline-head"><div><p class="eyebrow">مجموعه نمونه</p><h2>انتخاب کنید،<br /><em>از نزدیک ببینید.</em></h2></div><p>کنار هر محصول، نمای سه‌بعدی و امکان مشاهده در محیط واقعی قرار دارد.</p></div><div class="shop-toolbar"><div class="category-tabs" id="shop-categories"><button class="active" data-category="همه">همه محصولات</button><button data-category="راحتی">مبل راحتی</button><button data-category="ال">مبل ال</button></div><label class="search-field"><span>⌕</span><input id="shop-search" type="search" placeholder="جستجوی محصول..." aria-label="جستجوی محصول" /></label></div><div class="products-grid" id="products-grid"></div></section>
-    <section class="shop-bottom-banner"><div><h2>فروشگاه خودتان را بسازید.</h2><p>دسته‌بندی، ترتیب محصولات، موجودی و رنگ‌ها را از پنل چیدو کنترل کنید.</p></div><a href="#/signup" class="pill-btn primary">ساخت فروشگاه رایگان <span>↗</span></a></section>
+    <section class="shop-bottom-banner"><div><h2>فروشگاه خودتان را بسازید.</h2><p>دسته‌بندی، ترتیب محصولات، موجودی و رنگ‌ها را از پنل چیدو کنترل کنید.</p></div><a href="../company.html#accessRequestForm" class="pill-btn primary">درخواست شروع همکاری <span>↗</span></a></section>
   </main>
 
   <main id="dashboard-page" class="page dashboard-page" hidden>
@@ -154,11 +125,11 @@
     </div>
   </main>
 
-  <main id="signup-page" class="page signup-page" hidden><div class="signup-layout"><div class="signup-story"><a href="#/" class="back-link">→ بازگشت به صفحه اصلی</a><p class="eyebrow">به نمایشگاه آینده خوش آمدید</p><h1>اولین محصولتان<br /><em>در فضای واقعی.</em></h1><p>یک حساب برای فروشگاه بسازید و مسیر تبدیل تصاویر محصولات به مدل سه‌بعدی را آغاز کنید.</p><div class="signup-art"><span>CHIDO / NEW POSSIBILITIES</span><div class="signup-art-box"><img data-sofa-image="0" alt="نمای محصول نمونه چیدو" /></div></div></div><div class="signup-form-shell"><div class="form-heading"><span class="form-mark">◈</span><h2>ساخت حساب رایگان</h2><p>ثبت‌نام اولیه در نسخه نهایی با تأیید شماره موبایل انجام می‌شود.</p></div><form id="signup-form"><label>نام فروشگاه یا کارخانه<input name="storeName" type="text" placeholder="مثلاً مبلمان آریا" required minlength="2" /></label><label>شماره موبایل<input name="phone" type="tel" inputmode="numeric" placeholder="09xxxxxxxxx" required pattern="09[0-9]{9}" /></label><label class="check-line"><input type="checkbox" name="terms" required /><span>با <a href="#/terms">قوانین استفاده</a> و <a href="#/privacy">حریم خصوصی</a> موافقم.</span></label><button type="submit" class="pill-btn primary full">ادامه و تأیید شماره <span>←</span></button><div class="form-info"><span>ⓘ</span><p>ارسال پیامک در این نسخه فعال نیست. می‌توانید پیش‌نمایش داشبورد را بدون ساخت حساب ببینید.</p></div></form><button id="demo-dashboard" class="demo-entry">ورود به داشبورد نمونه ←</button><p class="login-alt">قبلاً حساب ساخته‌اید؟ <a data-site-login href="https://chidoset.ir/login.html">ورود به حساب</a></p></div></div></main>
+  <main id="signup-page" class="page signup-page" hidden><div class="signup-layout"><div class="signup-story"><a href="#/" class="back-link">→ بازگشت به صفحه اصلی</a><p class="eyebrow">به نمایشگاه آینده خوش آمدید</p><h1>اولین محصولتان<br /><em>در فضای واقعی.</em></h1><p>یک حساب برای فروشگاه بسازید و مسیر تبدیل تصاویر محصولات به مدل سه‌بعدی را آغاز کنید.</p><div class="signup-art"><span>CHIDO / NEW POSSIBILITIES</span><div class="signup-art-box"><img data-sofa-image="0" alt="نمای محصول نمونه چیدو" /></div></div></div><div class="signup-form-shell"><div class="form-heading"><span class="form-mark">◈</span><h2>درخواست حساب مجموعه</h2><p>ثبت‌نام اولیه در نسخه نهایی با تأیید شماره موبایل انجام می‌شود.</p></div><form id="signup-form"><label>نام فروشگاه یا کارخانه<input name="storeName" type="text" placeholder="مثلاً مبلمان آریا" required minlength="2" /></label><label>شماره موبایل<input name="phone" type="tel" inputmode="numeric" placeholder="09xxxxxxxxx" required pattern="09[0-9]{9}" /></label><label class="check-line"><input type="checkbox" name="terms" required /><span>با <a href="#/terms">قوانین استفاده</a> و <a href="#/privacy">حریم خصوصی</a> موافقم.</span></label><button type="submit" class="pill-btn primary full">ادامه و تأیید شماره <span>←</span></button><div class="form-info"><span>ⓘ</span><p>ارسال پیامک در این نسخه فعال نیست. می‌توانید پیش‌نمایش داشبورد را بدون ساخت حساب ببینید.</p></div></form><button id="demo-dashboard" class="demo-entry">ورود به داشبورد نمونه ←</button><p class="login-alt">قبلاً حساب ساخته‌اید؟ <a data-site-login href="https://chidoset.ir/login.html">ورود به حساب</a></p></div></div></main>
 
-  <main id="legal-page" class="page legal-page" hidden><section class="legal-wrap"><a href="#/" class="back-link">→ بازگشت به سایت</a><p class="eyebrow">شفافیت، از ابتدا</p><h1 id="legal-title">قوانین استفاده</h1><div class="legal-content" id="legal-content"></div><div class="legal-alert">این متن، پیش‌نویس ساختار حقوقی محصول است و پیش از عرضه عمومی باید با اطلاعات شرکت و شرایط واقعی خدمات نهایی شود.</div></section></main>
+  <main id="legal-page" class="page legal-page" hidden><section class="legal-wrap"><a href="#/" class="back-link">→ بازگشت به سایت</a><p class="eyebrow">شفافیت، از ابتدا</p><h1 id="legal-title">قوانین استفاده</h1><div class="legal-content" id="legal-content"></div><div class="legal-alert">این متن فقط پیش‌نویس شرایط عمومی است؛ قرارداد کامل با تعرفه‌های جدید در حال بازنگری است و جایگزین قرارداد امضاشده نیست.</div></section></main>
 
-  <footer class="site-footer"><div class="footer-main"><div class="footer-brand"><span class="brand-icon"><span></span><span></span><span></span></span><strong>چیدو</strong><p>تجربه تازه انتخاب، چیدمان و فروش مبلمان.</p></div><div><strong>کاوش</strong><a href="#/">معرفی چیدو</a><a href="#/shop">فروشگاه نمونه</a><a href="#/dashboard">مدیریت مرکزی</a></div><div><strong>همراه شما</strong><a href="#/signup">ثبت‌نام اولیه</a><a href="#/terms">قوانین استفاده</a><a href="#/privacy">حریم خصوصی</a></div><div class="footer-contact"><strong>با ما در ارتباط باشید</strong><span>شماره رسمی پس از تأیید</span><a href="#/signup" class="text-link">درخواست مشاوره ←</a></div></div><div class="footer-bottom"><span>© ۲۰۲۶ چیدو. تمام حقوق محفوظ است.</span><span>طراحی برای خانه‌هایی که هنوز نچیده‌ایم.</span><span>CHIDOSET.IR</span></div></footer>
+  <footer class="site-footer"><div class="footer-main"><div class="footer-brand"><span class="brand-icon"><span></span><span></span><span></span></span><strong>چیدو</strong><p>تجربه تازه انتخاب، چیدمان و فروش مبلمان.</p></div><div><strong>کاوش</strong><a href="#/">معرفی چیدو</a><a href="#/shop">فروشگاه نمونه</a><a href="../company.html">داشبورد مجموعه</a></div><div><strong>همراه شما</strong><a href="../company.html#accessRequestForm">درخواست شروع همکاری</a><a href="#/terms">پیش‌نویس شرایط همکاری</a><a href="./estimate.html">برآورد هزینه</a><a href="#/privacy">حریم خصوصی</a></div><div class="footer-contact"><strong>با ما در ارتباط باشید</strong><span>ثبت درخواست از طریق پنل مجموعه</span><a href="../company.html#accessRequestForm" class="text-link">درخواست مشاوره ←</a></div></div><div class="footer-bottom"><span>© ۲۰۲۶ چیدو. تمام حقوق محفوظ است.</span><span>طراحی برای خانه‌هایی که هنوز نچیده‌ایم.</span><span>CHIDOSET.IR</span></div></footer>
 
   <div class="modal-backdrop" id="modal-backdrop" hidden><section class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" id="modal-close" aria-label="بستن">×</button><div id="modal-content"></div></section></div>
 
@@ -166,6 +137,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="./navigation.js?v=0.12.4" defer></script>
-  <script type="module" src="./app.js?v=0.16.12"></script>
+  <script type="module" src="./app.js?v=20261209"></script>
 </body>
 </html>

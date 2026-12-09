@@ -1,0 +1,13 @@
+import {PRODUCT_RATES,normalizeCount,estimate} from './estimate-domain.mjs?v=20261209';
+const $=id=>document.getElementById(id), keys=Object.keys(PRODUCT_RATES), fmt=n=>n.toLocaleString('fa-IR'), money=n=>fmt(n)+' تومان';
+const names={modern:'مبلمان مدرن (۷ تکه)',classic:'مبلمان کلاسیک (۷ تکه)',bedroom:'سرویس خواب',office:'مبلمان اداری',dining:'ناهارخوری'};
+const state={users:1,quantities:Object.fromEntries(keys.map(k=>[k,0]))};
+function get(key){return key==='users'?state.users:state.quantities[key]}
+function set(key,value){const n=normalizeCount(value,key==='users'?1:0);if(key==='users')state.users=n;else state.quantities[key]=n;render()}
+function render(){const data=estimate(state.users,state.quantities);for(const key of ['users',...keys]){const n=get(key),input=$('qty-'+key);if(input.value!==String(n))input.value=n;const min=key==='users'?1:0;document.querySelectorAll('[data-key="'+key+'"]').forEach(b=>{b.disabled=b.dataset.step==='-1'?n<=min:n>=999});if(key!=='users'){$('select-'+key).checked=n>0;document.querySelector('[data-product="'+key+'"]').classList.toggle('is-selected',n>0);$('subtotal-'+key).textContent=money(data.subtotals[key]);}}$('license-amount').textContent=money(data.license);$('estimate-count').textContent=fmt(data.licenses)+' لایسنس · '+fmt(data.sets)+' ست';$('model-total').textContent='مدل‌سازی: '+money(data.models);$('grand-total').replaceChildren(document.createTextNode(fmt(data.total)+' '),Object.assign(document.createElement('span'),{textContent:'تومان'}))}
+document.querySelectorAll('[data-step]').forEach(b=>b.addEventListener('click',()=>set(b.dataset.key,get(b.dataset.key)+Number(b.dataset.step))));
+document.querySelectorAll('[data-select]').forEach(input=>input.addEventListener('change',()=>set(input.dataset.select,input.checked?Math.max(1,get(input.dataset.select)):0)));
+for(const key of ['users',...keys]){$('qty-'+key).addEventListener('input',e=>{if(e.target.value!=='')set(key,e.target.value)});$('qty-'+key).addEventListener('change',e=>set(key,e.target.value))}
+$('reset-estimate').addEventListener('click',()=>{state.users=1;keys.forEach(k=>state.quantities[k]=0);$('estimate-status').textContent='';render()});
+$('copy-estimate').addEventListener('click',async()=>{const d=estimate(state.users,state.quantities),text=['برآورد اولیه همکاری چیدو','اشتراک سالانه: '+fmt(d.licenses)+' لایسنس — '+money(d.license),...keys.filter(k=>get(k)>0).map(k=>names[k]+': '+fmt(get(k))+' ست — '+money(d.subtotals[k])),'جمع مدل‌سازی: '+money(d.models),'جمع نهایی: '+money(d.total),'برآورد غیرالزام‌آور'].join('\n');try{await navigator.clipboard.writeText(text);$('estimate-status').textContent='برآورد کپی شد.'}catch{$('estimate-status').textContent='دسترسی به کلیپ‌بورد ممکن نیست.'}});
+render();
