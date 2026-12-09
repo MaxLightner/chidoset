@@ -94,3 +94,18 @@ export function registerCloudProducts(records=[],{unified=false}={}) {
     products.set(index,entry);if(p.product_code)productsByCode.set(p.product_code,entry);
   }
 }
+
+const liveMaterialURL=value=>{if(typeof value!=='string'||!value)return '';try{const u=new URL(value);if(u.protocol!=='https:')return '';if(u.host===privateHost&&u.pathname.startsWith('/storage/v1/object/sign/chido-assets/'))return u.href;if(ASSET_BASE_URL&&u.href.startsWith(ASSET_BASE_URL+'/'))return u.href;const here=new URL(import.meta.url);if(u.origin===here.origin&&/\/assets\/(chido|library)\//.test(u.pathname))return u.href;}catch{}return '';};
+export function exportLiveMaterials(items=[]){
+ const selected=new Set();for(const item of items)for(const style of [...Object.values(item.materialStyles||{}),...Object.values(item.materialSlotStyles||{})])if(typeof style?.source==='string'&&style.source.startsWith('cloud:'))selected.add(style.source.slice(6));
+ const result=[];for(const code of selected){const sw=materialSwatches.get(code),f=sw&&materialFamilies.get(sw.familyCode);if(!f)continue;result.push({swatch:{code:sw.code,familyCode:sw.familyCode,kind:sw.kind,name:sw.name,hexColor:sw.hexColor,colorOnly:sw.colorOnly,albedoUrl:liveMaterialURL(sw.albedoUrl),fileHash:sw.fileHash},family:{code:f.code,kind:f.kind,name:f.name,tileCm:f.tileCm,roughnessFactor:f.roughnessFactor,normalScale:f.normalScale,metalnessFactor:f.metalnessFactor,sheenFactor:f.sheenFactor,normalUrl:liveMaterialURL(f.normalUrl),roughnessUrl:liveMaterialURL(f.roughnessUrl),manifestHash:f.manifestHash,revision:f.revision}});}return result;
+}
+export function registerLiveMaterials(records=[]){
+ if(!Array.isArray(records))return;
+ for(const record of records.slice(0,1000)){const s=record?.swatch,f=record?.family;if(typeof s?.code!=='string'||typeof f?.code!=='string'||s.familyCode!==f.code||!['fabric','wood','metal','gold','glass'].includes(f.kind))continue;
+ const colorOnly=s.colorOnly===true,albedoUrl=liveMaterialURL(s.albedoUrl);if(!albedoUrl&&!colorOnly)continue;
+ const sw={code:s.code,familyCode:f.code,kind:f.kind,name:String(s.name||s.code),hexColor:/^#[0-9a-f]{6}$/i.test(s.hexColor||'')?s.hexColor:'#D6CFC7',colorOnly,albedoUrl,fileHash:String(s.fileHash||'')};
+ const old=materialFamilies.get(f.code),num=(x,def)=>Number.isFinite(Number(x))?Number(x):def;
+ materialSwatches.set(sw.code,sw);materialFamilies.set(f.code,{...old,code:f.code,kind:f.kind,name:String(f.name||f.code),tileCm:num(f.tileCm,70),roughnessFactor:num(f.roughnessFactor,.85),normalScale:num(f.normalScale,1),metalnessFactor:num(f.metalnessFactor,0),sheenFactor:num(f.sheenFactor,0),normalUrl:liveMaterialURL(f.normalUrl),roughnessUrl:liveMaterialURL(f.roughnessUrl),manifestHash:String(f.manifestHash||''),revision:num(f.revision,0),swatches:[...(old?.swatches||[]).filter(x=>x.code!==sw.code),sw]});
+ }
+}

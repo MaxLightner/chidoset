@@ -1,5 +1,5 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {LiveApprovalHost} from './live-approval-host.js?v=0.16.10';
+import {LiveApprovalHost} from './live-approval-host.js?v=20261209live';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {liveSession} from './live-approval.js?v=0.16.10';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=0.19.4';
@@ -53,7 +53,7 @@ const themes=[
 ];
 let themeIndex=0,styleChoice='مینیمال',previewEnabled=false,peopleCount=5;
 let cloudMembership=null,cloudSets=[],demoLibrary=[],activeCloudSetId=null,activeCloudLayout=null,activeCloudColorway=null,activeLiveSession=null;
-let liveSceneTimer=null,lastLiveSceneSent=0,liveSceneBusy=false,liveSceneDirty=false,lastLiveCameraSent=0,lastLiveTransformsSent=0,lastLiveCameraPersist=0,liveCameraBusy=false,liveCameraQueued=null;
+let liveSceneTimer=null,lastLiveSceneSent=0,liveSceneBusy=false,liveSceneDirty=false,lastLiveCameraSent=0,lastLiveTransformsSent=0,lastLiveSceneKey=null,pendingLiveScene=null;
 let autoShareAttempted=false,liveShareStarting=false;
 let liveRetryAt=0,liveReconcileBusy=false,liveSharingPaused=false;
 const liveApproval=new LiveApprovalHost({getStudio:()=>studio,publish:publishApprovedLiveScene});
@@ -121,7 +121,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 $('#fullscreen').onclick=full;document.addEventListener('fullscreenchange',()=>$('#fullscreen').textContent=document.fullscreenElement?'خروج از تمام‌صفحه ↙':'تمام‌صفحه ⛶');
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=0.19.5');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261209live');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -526,40 +526,36 @@ async function applyCloudColorway(record){
  else toast('آبجکت‌های مربوط به این رنگ‌بندی در صحنه نیستند.');
 }
 function currentMaterialMap(){return instanceMaterialMap(studio?.items||[]);}
+function liveSceneKey(state){return JSON.stringify({items:state.items.map(({position,rotation,hidden,...item})=>item),architecture:state.architecture,spatial:state.spatial,whiteFloor:state.whiteFloor,cloudProducts:state.cloudProducts,liveMaterials:state.liveMaterials});}
+async function persistPendingLiveScene(){
+ if(liveSceneBusy||!pendingLiveScene)return;
+ const {sessionId,payload}=pendingLiveScene;pendingLiveScene=null;liveSceneBusy=true;
+ try{await publishLiveScene(sessionId,payload);}catch(error){console.warn('Live scene snapshot failed',error);if(!pendingLiveScene&&activeLiveSession?.id===sessionId)pendingLiveScene={sessionId,payload};}
+ finally{liveSceneBusy=false;if(pendingLiveScene&&activeLiveSession?.id===pendingLiveScene.sessionId)setTimeout(()=>void persistPendingLiveScene(),350);}
+}
 function scheduleLiveScenePublish(urgent=false){
  if(!activeLiveSession||!studio||!liveApproval.isAllowed(activeLiveSession.id))return;
- if(urgent&&liveSceneTimer){clearTimeout(liveSceneTimer);liveSceneTimer=null;}
- if(liveSceneTimer||liveSceneBusy){liveSceneDirty=true;return;}
- const wait=urgent?0:Math.max(0,650-(performance.now()-lastLiveSceneSent));
- liveSceneTimer=setTimeout(async()=>{
+ if(liveSceneTimer)return;
+ const wait=Math.max(0,(urgent?40:100)-(performance.now()-lastLiveSceneSent));
+ liveSceneTimer=setTimeout(()=>{
   liveSceneTimer=null;
   if(!activeLiveSession||!studio||!liveApproval.isAllowed(activeLiveSession.id))return;
-  liveSceneBusy=true;liveSceneDirty=false;lastLiveSceneSent=performance.now();
-  const sessionId=activeLiveSession.id;
-  const payload=liveApproval.packet({...studio.exportLiveState(),timestamp:Date.now()});
+  const payload=liveApproval.packet({...studio.exportLiveState(),timestamp:Date.now()}),key=liveSceneKey(payload);
+  if(key===lastLiveSceneKey)return;
+  lastLiveSceneKey=key;lastLiveSceneSent=performance.now();
   liveApproval.broadcastScene(payload);
-  try{await publishLiveScene(sessionId,payload);}
-  catch(error){console.warn('Live scene sync failed',error);}
-  finally{liveSceneBusy=false;if(liveSceneDirty&&activeLiveSession?.id===sessionId)scheduleLiveScenePublish();}
+  pendingLiveScene={sessionId:activeLiveSession.id,payload};void persistPendingLiveScene();
  },wait);
 }
 function liveRuntimeFrame(time){void liveApproval.poll();liveCameraFrame(time);}
 function liveCameraFrame(time){
  if(!activeLiveSession||!studio?.session||!liveApproval.isAllowed(activeLiveSession.id))return;
- const dueBroadcast=time-lastLiveCameraSent>=65,dueTransforms=time-lastLiveTransformsSent>=130,duePersistence=time-lastLiveCameraPersist>=1800&&!liveCameraBusy;
- if(!dueBroadcast&&!dueTransforms&&!duePersistence)return;
- const state=liveApproval.packet(studio.cameraSnapshot());if(!state)return;
- if(dueBroadcast){
-  lastLiveCameraSent=time;liveApproval.broadcastPose(state);
- }
- if(dueTransforms){
-  lastLiveTransformsSent=time;
-  liveApproval.broadcastTransforms(liveApproval.packet({timestamp:state.timestamp,items:studio.items.map(mesh=>({id:mesh.userData.id,index:mesh.userData.index,position:mesh.position.toArray(),rotation:mesh.rotation.y,hidden:!!mesh.userData.hidden}))}));
- }
- if(!duePersistence)return;
- liveCameraBusy=true;lastLiveCameraPersist=time;
- const sending=activeLiveSession.id;
- publishLiveCamera(sending,state).catch(error=>{recordRuntimeError('live-camera-failed',error);console.warn('Live camera sync failed; next frame will retry',error);}).finally(()=>{liveCameraBusy=false;});
+ const cameraInterval=1000/25,transformInterval=1000/15;
+ const dueBroadcast=time-lastLiveCameraSent>=cameraInterval,dueTransforms=time-lastLiveTransformsSent>=transformInterval;
+ if(!dueBroadcast&&!dueTransforms)return;
+ const state=liveApproval.packet(studio.cameraSnapshot());
+ if(dueBroadcast){lastLiveCameraSent=time-(time-lastLiveCameraSent)%cameraInterval;liveApproval.broadcastPose(state);}
+ if(dueTransforms){lastLiveTransformsSent=time-(time-lastLiveTransformsSent)%transformInterval;liveApproval.broadcastTransforms(liveApproval.packet({timestamp:state.timestamp,items:studio.items.map(mesh=>({id:mesh.userData.id,index:mesh.userData.index,position:mesh.position.toArray(),rotation:mesh.rotation.y,hidden:!!mesh.userData.hidden}))}));}
 }
 async function beginLiveShare({silent=false}={}){
  if(!studio?.session){if(!silent)toast('ابتدا وارد AR شو.');return;}
@@ -567,7 +563,7 @@ async function beginLiveShare({silent=false}={}){
  try{
   if(!activeLiveSession||Date.parse(activeLiveSession.expiresAt)<=Date.now()){
    activeLiveSession=await findActiveLiveSession(cloudMembership?.user.id);
-   if(!activeLiveSession)activeLiveSession=await createLiveSession({sceneState:{...studio.exportLiveState(),items:[],cloudProducts:[]},cameraState:{timestamp:0,waiting:true},membership:cloudMembership});
+   if(!activeLiveSession)activeLiveSession=await createLiveSession({sceneState:{...studio.exportLiveState(),items:[],cloudProducts:[],liveMaterials:[]},cameraState:{timestamp:0,waiting:true},membership:cloudMembership});
   }
   if(!silent)await openLiveShareDialog();
  }catch(error){recordRuntimeError('live-link-failed',error);if(!silent)toast('آماده‌سازی لینک نمایش انجام نشد.');}
@@ -580,7 +576,7 @@ async function publishApprovedLiveScene(request){
  const packet=state=>liveApproval.packet(state);
  await Promise.all([publishLiveScene(row.id,packet({...sender.exportLiveState(),timestamp:Date.now()})),publishLiveCamera(row.id,packet(sender.cameraSnapshot()))]);
  if(!sender.session||studio!==sender)throw Error('نشست AR پایان یافته است.');
- activeLiveSession={id:row.id,expiresAt:row.expires_at};lastLiveCameraSent=0;lastLiveTransformsSent=0;lastLiveCameraPersist=0;liveSharingPaused=false;sender.onFrame=liveRuntimeFrame;
+ activeLiveSession={id:row.id,expiresAt:row.expires_at};lastLiveCameraSent=0;lastLiveTransformsSent=0;lastLiveSceneKey=null;pendingLiveScene=null;liveSharingPaused=false;sender.onFrame=liveRuntimeFrame;
  recordRuntime('live-initial-state-published',sender.renderer);
 }
 async function ensureLivePublisher(){await liveApproval.poll();}
@@ -603,7 +599,7 @@ async function endLiveShare(silent=false){
   toast('پایان نمایش ثبت نشد؛ دوباره تلاش کن. لینک تا پایان زمان اعتبار فعال می‌ماند.');
   return false;
  }
- activeLiveSession=null;clearTimeout(liveSceneTimer);liveSceneTimer=null;
+ activeLiveSession=null;clearTimeout(liveSceneTimer);liveSceneTimer=null;pendingLiveScene=null;lastLiveSceneKey=null;
  autoShareAttempted=false;
  if(studio)studio.onFrame=studio.session?liveRuntimeFrame:null;
  const dialog=$('#liveShareDialog');if(dialog?.open)dialog.close();

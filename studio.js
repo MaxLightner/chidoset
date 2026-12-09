@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=0.19.4';
-import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList} from './cloud-product-registry.js';
+import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
 import {ArchitectureLayer} from './architecture.js?v=0.18.20';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=0.18.13';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
@@ -18,7 +18,7 @@ import {SpatialState,CATALOG,pairAngle,wrappedAngle} from './spatial.js?v=0.16.1
 import {FloorScanner,floorCandidates} from './surfaces.js?v=0.19.5';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.15.0';
 import {rendererPolicy} from './renderer-policy.js';
-import {EnvironmentEffects} from './effects.js?v=0.18.20';
+import {EnvironmentEffects} from './effects.js?v=20261209live';
 import {AnchorStabilizer,transformPoint} from './anchor-rig.js?v=0.5.4';
 import {ARDebugView} from './ar-debug.js?v=0.5.4';
 import {buildLayout} from './layout-templates.js?v=0.5.4';
@@ -610,7 +610,7 @@ void main(){
 
  exportLiveState(){
   this.floorFrame.updateMatrixWorld(true);
-  return {...this.exportState(),floorPose:this.floorFrame.matrixWorld.toArray()};
+  const state=this.exportState();return {...state,liveMaterials:exportLiveMaterials(state.items),floorPose:this.floorFrame.matrixWorld.toArray()};
  }
  restoreLiveState(state){
   this.restoreState(state);
@@ -624,7 +624,7 @@ void main(){
  // on each position/material update would flash models and redownload assets.
  syncLiveState(state){
   if(!state||!Array.isArray(state.items))return false;
-  registerCloudProducts(state.cloudProducts||[]);
+  registerLiveMaterials(state.liveMaterials);registerCloudProducts(state.cloudProducts||[]);
   const current=new Map(this.items.map(mesh=>[mesh.userData.id,mesh]));
   for(const mesh of [...this.items]){
    const incoming=state.items.find(item=>item.id===mesh.userData.id);
@@ -637,7 +637,7 @@ void main(){
    let mesh=current.get(item.id);
    if(!mesh){
     try{
-     mesh=this.add(item.index,new THREE.Vector3(...item.position),{size:sourceSizeForAsset(item.size||getCloudProduct(item.index)?.size_m||CATALOG[item.index]?.size||[1,1,1],{cloud:!!getCloudProduct(item.index),legacyCloud:state.cloudAssetSizeContract!=='authored-v1',storedScale:state.furnitureScaleFactor||1}),seats:item.seats,silentSelect:true,cushionPreset:item.cushionPreset,lampOn:item.lampOn,fabric:item.fabric,materialStyles:item.materialStyles});
+     mesh=this.add(item.index,new THREE.Vector3(...item.position),{size:sourceSizeForAsset(item.size||getCloudProduct(item.index)?.size_m||CATALOG[item.index]?.size||[1,1,1],{cloud:!!getCloudProduct(item.index),legacyCloud:state.cloudAssetSizeContract!=='authored-v1',storedScale:state.furnitureScaleFactor||1}),seats:item.seats,silentSelect:true,cushionPreset:item.cushionPreset,lampOn:item.lampOn,fabric:item.fabric,materialStyles:item.materialStyles,materialSlotStyles:item.materialSlotStyles});
     }catch(error){this.onHint?.(error.message||'مدل جدید در دسترس نیست.');continue;}
     mesh.userData.id=item.id;
     current.set(item.id,mesh);
@@ -651,6 +651,7 @@ void main(){
      void this.setMaterialStyle(role,nextStyles[role]||null,mesh).catch(error=>this.onHint?.(error.message||'تکسچر دریافت نشد.'));
     }
     if(item.fabric&&oldFabric!==item.fabric)this.setSofaFabric(item.fabric,mesh,{preserveRoles:!!nextStyles.fabric});
+    this.syncLiveMaterialSlots(mesh,item.materialSlotStyles||{});
    }
    mesh.position.fromArray(item.position);
    if(Number.isFinite(item.rotation))mesh.rotation.y=item.rotation;
@@ -681,6 +682,16 @@ void main(){
   this.root.visible=true; // The monitor has no real-world depth/visibility mask.
   this.select(null);this.setGuides();
   return true;
+ }
+ syncLiveMaterialSlots(mesh,styles={}){
+  const next={};for(const [index,style] of Object.entries(styles||{})){const n=Number(index);if(Number.isInteger(n)&&n>=0&&n<=63&&typeof style?.source==='string'&&style.source.length<=90000)next[n]={source:style.source};}
+  if(mesh.userData.imported&&!mesh.userData.modelLoaded){mesh.userData.materialSlotStyles=next;mesh.userData.liveSlotTargets=null;return;}
+  const prior=mesh.userData.liveSlotTargets||mesh.userData.materialSlotStyles||{};
+  mesh.userData.liveSlotTargets=next;
+  for(const index of new Set([...Object.keys(prior),...Object.keys(next)])){
+   if(prior[index]?.source===next[index]?.source)continue;
+   void this.setMaterialSlotStyle(Number(index),next[index]||null,mesh).then(ok=>{if(!ok&&mesh.userData.liveSlotTargets===next)mesh.userData.liveSlotTargets=null;}).catch(error=>{if(mesh.userData.liveSlotTargets===next)mesh.userData.liveSlotTargets=null;this.onHint?.(error.message||'تکسچر اسلات دریافت نشد.');});
+  }
  }
  cameraSnapshot(){
   this.floorFrame.updateMatrixWorld(true);const camera=this.activeCamera();camera.updateMatrixWorld(true);
@@ -1101,7 +1112,8 @@ safeObjectMotion(mesh,desired){
    xrCamera?.layers.enable(3);
    for(const eye of xrCamera?.cameras||[])eye.layers.enable(3);
   }
-  this.effects.updateCameraLight?.(this.renderer.xr.isPresenting?this.renderer.xr.getCamera():this.camera,this.root);this.renderer.render(this.scene,this.camera);
+  this.onBeforeRender?.(time,frame);
+  this.effects.updateCameraLight?.(this.activeCamera(),this.root);this.renderer.render(this.scene,this.camera);
   try{this.onFrame?.(time,frame);}catch(error){console.warn('Chido live frame callback failed',error);}
   if(this.wideView?.active&&this.tracking){
    try{this.wideView.draw();}catch(error){

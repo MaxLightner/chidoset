@@ -20,6 +20,7 @@ export class LiveApprovalHost{
    if(this.broadcasts.has(row.id))continue;
    const topic=approvedLiveTopic(row.id,this.clientId);if(!topic)continue;
    const channel=supabase.channel(topic),entry={channel,connected:false};this.broadcasts.set(row.id,entry);
+   channel.on('broadcast',{event:'request-state'},()=>{if(!entry.connected||this.broadcasts.get(row.id)!==entry)return;const studio=this.getStudio();if(!studio?.session)return;const state=this.packet({...studio.exportLiveState(),timestamp:Date.now()});if(JSON.stringify(state).length<180000)void channel.send({type:'broadcast',event:'scene',payload:state}).catch(()=>{});void channel.send({type:'broadcast',event:'pose',payload:this.packet(studio.cameraSnapshot())}).catch(()=>{});});
    channel.subscribe(status=>{entry.connected=status==='SUBSCRIBED';});
   }
  }

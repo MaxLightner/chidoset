@@ -13,11 +13,12 @@ function monitorFixture(){
   syncSpatial(){},setGuides(){},select(){},changed(){},
   add(index,position,options){
    const mesh=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial());
-   mesh.userData={id:++this.serial,index,product:{size:options.size||[1,1,1]},fabric:options.fabric||'dark',materialStyles:options.materialStyles||{}};
+   mesh.userData={id:++this.serial,index,product:{size:options.size||[1,1,1]},fabric:options.fabric||'dark',materialStyles:options.materialStyles||{},materialSlotStyles:options.materialSlotStyles||{}};
    mesh.position.copy(position);this.root.add(mesh);this.items.push(mesh);adds.push(mesh);return mesh;
   },
   disposeObject(mesh){removes.push(mesh);mesh.userData.disposed=true;},
-  setMaterialStyle(role,style,mesh){styles.push({role,style,id:mesh.userData.id});mesh.userData.materialStyles[role]=style||undefined;return Promise.resolve(true);}
+  setMaterialStyle(role,style,mesh){styles.push({role,style,id:mesh.userData.id});mesh.userData.materialStyles[role]=style||undefined;return Promise.resolve(true);},
+  setMaterialSlotStyle(index,style,mesh){styles.push({index,style,id:mesh.userData.id});if(style)mesh.userData.materialSlotStyles[index]=style;else delete mesh.userData.materialSlotStyles[index];return Promise.resolve(true);}
  });
  return {studio,adds,removes,styles};
 }
@@ -55,4 +56,12 @@ test('persistent GLB cache uses a stable asset key without retaining signed toke
  assert.equal(modelCacheKey(first),modelCacheKey(renewed));
  assert.notEqual(modelCacheKey(first),modelCacheKey(first.replace('sofa.glb','chair.glb')));
  assert.ok(!modelCacheKey(first).includes('token'));
+});
+
+test('live slot changes and reset update existing model without replacement',()=>{
+ const {studio,adds,styles}=monitorFixture();studio.syncLiveState(state([{...item(7),materialSlotStyles:{2:{source:'wood:oak'}}}]));
+ assert.equal(studio.items[0].userData.materialSlotStyles[2].source,'wood:oak');const mesh=studio.items[0];
+ studio.syncLiveState(state([{...item(7),materialSlotStyles:{2:{source:'wood:walnut'}}}]));
+ studio.syncLiveState(state([{...item(7),materialSlotStyles:{}}]));
+ assert.equal(studio.items[0],mesh);assert.equal(adds.length,1);assert.deepEqual(styles.map(s=>s.style?.source||null),['wood:walnut',null]);
 });

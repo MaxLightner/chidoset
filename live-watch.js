@@ -2,7 +2,7 @@ import {supabase,withLiveTimeout} from './chido-cloud.js?v=0.16.10';
 import {requestLiveView,readLiveViewRequest,changeLiveViewRequest} from './live-approval.js?v=0.16.10';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
-import {LiveViewCamera} from './live-view-camera.js?v=0.16.4';
+import {LiveViewCamera} from './live-view-camera.js?v=20261209live';
 import {approvedLiveTopic} from './live-broadcast.js?v=0.16.3';
 export class ApprovedLiveWatch{
  constructor(studio,{onState=()=>{},onCamera=()=>{}}={}){
@@ -25,13 +25,13 @@ export class ApprovedLiveWatch{
    .on('broadcast',{event:'pose'},message=>this.applyCamera(message.payload))
    .on('broadcast',{event:'transforms'},message=>this.applyTransforms(message.payload))
    .on('broadcast',{event:'scene'},message=>this.applyScene(message.payload))
-   .subscribe();
+   .subscribe(status=>{if(status==='SUBSCRIBED'&&this.fastTopic===topic){this.fastChannel.send({type:'broadcast',event:'request-state',payload:{}}).catch(()=>{});}});
  }
  async start(sessionId,userId){
   this.wanted=true;if(this.starting)return;
   if(this.sessionId===sessionId&&this.request&&!['ended','rejected'].includes(this.request.status)){void this.refresh();return;}
   const old=this.request;if(old)void changeLiveViewRequest(old.id,{status:'ended'}).catch(()=>{});
-  this.starting=true;const epoch=++this.epoch;this.sessionId=sessionId;this.userId=userId;this.request=null;this.lastKey=null;this.camera=null;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.sceneRevision=(this.sceneRevision||0)+1;this.studio.clear();this.standby();
+  this.starting=true;const epoch=++this.epoch;this.sessionId=sessionId;this.userId=userId;this.request=null;this.lastKey=null;this.camera=null;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.lastServerSync=0;this.lastTransforms=null;this.sceneRevision=(this.sceneRevision||0)+1;this.studio.clear();this.standby();
   if(this.channel){void supabase.removeChannel(this.channel);this.channel=null;}
   if(this.fastChannel){void supabase.removeChannel(this.fastChannel);this.fastChannel=null;this.fastTopic=null;}
   this.emit('requesting','در حال ثبت درخواست نمایش','محیط سفید آماده است؛ در حال ارتباط با سامانه…');
@@ -58,13 +58,13 @@ export class ApprovedLiveWatch{
    if(request.status==='ended'){this.studio.clear();this.emit('ended','نمایش پایان یافت','می‌توانی درخواست تازه‌ای بفرستی.');return;}
    this.connectFastChannel(request);
    if(!this.camera||!this.lastKey)this.emit('loading','نمایش در AR تأیید شد','در حال دریافت صحنه و مدل‌ها…');
-   if(this.camera&&this.lastKey&&Date.now()-(this.lastServerSync||0)<10000)return;
+   if(this.camera&&this.lastKey&&Date.now()-(this.lastServerSync||0)<10000){this.progress();return;}
    const [scene,camera]=await Promise.all([
     withLiveTimeout(supabase.from('live_session_scenes').select('scene_state').eq('session_id',this.sessionId).single()),
     withLiveTimeout(supabase.from('live_session_cameras').select('camera_state').eq('session_id',this.sessionId).single())
    ]);
    if(epoch!==this.epoch)return;if(scene.error)throw scene.error;if(camera.error)throw camera.error;
-   this.lastServerSync=Date.now();this.applyScene(scene.data.scene_state);this.applyCamera(camera.data.camera_state);
+   this.lastServerSync=Date.now();this.applyScene(scene.data.scene_state);if(!this.camera)this.applyCamera(camera.data.camera_state,false);this.progress();
   }catch(error){recordRuntimeError('watch-read-failed',error);this.emit('error','دریافت اطلاعات نمایش انجام نشد','ارتباط با سامانه را بررسی کن یا دوباره تلاش کن.');}
   finally{this.busy=false;}
  }
@@ -72,25 +72,25 @@ export class ApprovedLiveWatch{
   if(!state||this.request?.status!=='approved'||state.publisherClientId!==this.request.host_client_id)return;
   if(Number(state.timestamp||0)<this.lastSceneTimestamp)return;
   // Floor tracking can move continuously; it must not destroy/reload the same models.
-  const key=JSON.stringify({items:state.items,cloudProducts:state.cloudProducts,architecture:state.architecture,whiteFloor:state.whiteFloor});
+  const key=JSON.stringify({items:state.items,cloudProducts:state.cloudProducts,liveMaterials:state.liveMaterials,architecture:state.architecture,whiteFloor:state.whiteFloor});
   if(key===this.lastKey){
    this.lastSceneTimestamp=Math.max(this.lastSceneTimestamp||0,Number(state.timestamp||0));
    if(state.spatial){this.studio.model.restore(state.spatial);this.studio.syncSpatial();}
-   if(Array.isArray(state.floorPose)&&state.floorPose.length===16&&state.floorPose.every(Number.isFinite)){const frame=this.studio.floorFrame;frame.matrix.fromArray(state.floorPose).decompose(frame.position,frame.quaternion,frame.scale);frame.updateMatrixWorld(true);}
+   if(Number(state.timestamp||0)>=Number(this.camera?.timestamp||0)&&Array.isArray(state.floorPose)&&state.floorPose.length===16&&state.floorPose.every(Number.isFinite)){const frame=this.studio.floorFrame;frame.matrix.fromArray(state.floorPose).decompose(frame.position,frame.quaternion,frame.scale);frame.updateMatrixWorld(true);}
    this.studio.root.visible=true;
    return;
   }
   this.lastSceneTimestamp=Number(state.timestamp||0);this.lastKey=key;const revision=(this.sceneRevision||0)+1;this.sceneRevision=revision;
-  this.studio.syncLiveState(state);this.studio.setPhotoMode(true);this.studio.scene.background?.set('#ffffff');this.loadStarted=Date.now();
+  this.studio.syncLiveState(Number(state.timestamp||0)<Number(this.camera?.timestamp||0)?{...state,floorPose:this.camera.floorPose}:state);this.studio.setPhotoMode(true);this.studio.scene.background?.set('#ffffff');this.loadStarted=Date.now();
   if(this.lastTransforms&&Number(this.lastTransforms.timestamp)>=Number(state.timestamp||0))this.applyTransforms(this.lastTransforms,true);
   void Promise.allSettled(this.studio.items.map(item=>item.userData.loadPromise).filter(Boolean)).then(()=>{if(this.sceneRevision===revision&&this.wanted)this.progress();});
   this.progress();
  }
- applyCamera(state){
+ applyCamera(state,live=true){
   if(this.request?.status!=='approved'||!state||state.publisherClientId!==this.request.host_client_id)return;
   if(this.camera&&Number(state.timestamp)<Number(this.camera.timestamp))return;
   if(!this.viewerCamera.setPose(state))return;
-  this.camera=state;this.onCamera(state);this.progress();
+  this.camera=state;if(live)this.lastLivePoseAt=Date.now();this.onCamera(state);this.progress();
  }
  applyTransforms(state,replay=false){
   if(this.request?.status!=='approved'||!state||state.publisherClientId!==this.request.host_client_id||!Array.isArray(state.items))return;
@@ -111,12 +111,12 @@ export class ApprovedLiveWatch{
   const items=this.studio.items.filter(item=>item.userData.imported),failed=items.filter(item=>item.userData.loadError),loaded=items.filter(item=>item.userData.modelLoaded).length,total=items.length;
   if(failed.length){this.emit('model-error','بعضی مدل‌ها بارگذاری نشدند','با «تلاش دوباره» دریافت مدل‌ها را تکرار کن.',{loaded,total});return;}
   if(loaded<total){this.emit('loading','در حال بارگذاری مدل‌ها',loaded+' از '+total+' مدل آماده است.',{loaded,total});return;}
-  if(!this.camera||Date.now()-Number(this.camera.timestamp)>12000){this.emit('camera','تأیید دریافت شد؛ منتظر نمای تازهٔ AR هستیم','هنوز زاویهٔ دید تازه‌ای از فرستنده دریافت نشده است.',{loaded,total});return;}
+  if(!this.camera||!this.lastLivePoseAt||Date.now()-this.lastLivePoseAt>4000){this.emit('camera','تأیید دریافت شد؛ منتظر نمای تازهٔ AR هستیم','هنوز زاویهٔ دید تازه‌ای از فرستنده دریافت نشده است.',{loaded,total});return;}
   if(this.camera.tracking===false||this.camera.placed===false){this.emit('scanning','اتصال برقرار است؛ مدل‌ها آماده‌اند','فرستنده در حال اسکن یا بازیابی ردیابی محیط است.',{loaded,total});return;}
   this.emit('connected','نمایش زنده برقرار است',total?'همهٔ مدل‌ها بارگذاری شدند.':'اتصال برقرار است؛ صحنهٔ فرستنده خالی است.',{loaded,total});
  }
  async retry(){
-  if(this.request?.status==='approved'&&this.camera&&Date.now()-Number(this.camera.timestamp)<12000){this.lastKey=null;void this.refresh();return;}
+  if(this.request?.status==='approved'&&this.camera&&Date.now()-this.lastLivePoseAt<4000){this.lastKey=null;void this.refresh();return;}
   const {sessionId,userId}=this;this.request&&await changeLiveViewRequest(this.request.id,{status:'ended'}).catch(()=>{});this.request=null;await this.start(sessionId,userId);
  }
  stop(){this.wanted=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;const row=this.request;this.request=null;this.sessionId=null;this.lastKey=null;this.camera=null;this.lastTransforms=null;this.studio.clear();this.standby();const closing=row?changeLiveViewRequest(row.id,{status:'ended'}).catch(()=>{}):Promise.resolve();if(this.channel)void supabase.removeChannel(this.channel);this.channel=null;if(this.fastChannel)void supabase.removeChannel(this.fastChannel);this.fastChannel=null;this.fastTopic=null;this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، یک درخواست تازه بفرست.');return closing;}

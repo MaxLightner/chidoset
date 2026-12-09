@@ -18,19 +18,20 @@ function fixture(){
  return {studio,add};
 }
 
-test('browser camera uses tablet position and rotation, but an independent wider lens',()=>{
+test('browser camera preserves tracked direction and fits products with a more natural lens',()=>{
  const {studio,add}=fixture();add(1,-4,-3);add(2,5,2);
  const controller=new LiveViewCamera(studio);
  const pose={position:[0,1.55,0],quaternion:[0,1,0,0],sceneVisible:false,aspect:.52,projectionMatrix:new Array(16).fill(0)};
  assert.equal(controller.setPose(pose),true);
- assert.deepEqual(studio.camera.position.toArray(),pose.position);
+ assert.ok(studio.camera.position.distanceTo(new THREE.Vector3(...pose.position))>0);
  assert.deepEqual(studio.camera.quaternion.toArray(),pose.quaternion);
- assert.equal(studio.camera.fov,92);
+ assert.equal(studio.camera.fov,60);
  assert.equal(studio.root.visible,true);
  assert.equal(studio.scene.children.length,1,'no third-person tablet marker');
- assert.equal(controller.setFov(105),105);
- assert.equal(studio.camera.fov,105);
- assert.deepEqual(studio.camera.position.toArray(),pose.position);
+ assert.equal(controller.setFov(85),85);
+ assert.equal(studio.camera.fov,85);
+ controller.tick(performance.now());
+ for(const mesh of studio.items){mesh.updateWorldMatrix(true,false);for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5]){const p=new THREE.Vector3(x,y,z).applyMatrix4(mesh.matrixWorld).project(studio.camera);assert.ok(Math.abs(p.x)<=1&&Math.abs(p.y)<=1);}}
  controller.dispose();
 });
 
@@ -55,7 +56,9 @@ test('tablet pose broadcasts frequently without reinitializing the viewer frameb
  const guest=readFileSync(new URL('../guest.js',import.meta.url),'utf8'),seller=readFileSync(new URL('../live-viewer.js',import.meta.url),'utf8');
  assert.match(app,/liveApproval\.broadcastPose\(state\)/);
  assert.match(app,/liveApproval\.broadcastTransforms/);
- assert.match(app,/lastLiveCameraPersist>=1800/);
+ assert.match(app,/cameraInterval=1000\/25,transformInterval=1000\/15/);
+ assert.doesNotMatch(app,/lastLiveCameraPersist/);
+ assert.match(watch,/event:'request-state'/);
  assert.match(watch,/\.on\('broadcast',\{event:'pose'\}/);
  assert.match(watch,/\.on\('broadcast',\{event:'transforms'\}/);
  assert.doesNotMatch(guest,/onCamera:state=>\{[^}]*resize\(/);
