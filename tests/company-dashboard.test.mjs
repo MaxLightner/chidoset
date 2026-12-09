@@ -29,3 +29,10 @@ test('groups agents and quota into one panel',()=>{
  assert.match(html,/maryam11/);
  assert.match(html,/۱ از ۳/);
 });
+
+test('billing shows only current offers and no sandbox purchase actions',()=>{
+ const html=dashboardHtml('billing',base,'');
+ for(const name of ['طرح آغاز','طرح سالانه','طرح سازمانی','۱۲٬۰۰۰٬۰۰۰','۵٬۰۰۰٬۰۰۰'])assert.ok(html.includes(name));
+ assert.doesNotMatch(html,/test-payment|سه‌ماهه|شش‌ماهه|بلندمدت|زرین‌پال/);
+ assert.match(html,/data-new="renew"/);
+});

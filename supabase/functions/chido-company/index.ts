@@ -45,8 +45,10 @@ async function sandboxVerify(req:Request,m:any){
 }
 async function capacity(companyId:string){
  const subscriptions=checked(await admin.from('subscriptions').select('plan_code,status,starts_at,ends_at').eq('company_id',companyId).order('starts_at',{ascending:false}).limit(20));
- const current=subscriptions.find((s:any)=>['trial','active'].includes(s.status)&&Date.parse(s.ends_at)>Date.now());
+ const now=Date.now(); const current=subscriptions.find((s:any)=>['trial','active'].includes(s.status)&&Date.parse(s.starts_at)<=now&&Date.parse(s.ends_at)>now);
  const code=String(current?.plan_code||'trial').toLowerCase();
+ const purchased=/^(start|annual|organization)-v2-([1-9][0-9]{0,2})$/.exec(code);
+ if(purchased){const agents=purchased[1]==='start'?1:Number(purchased[2]);return {max_agents:agents,max_branches:Math.max(purchased[1]==='start'?5:20,agents)};}
  const agents=/annual|year|yearly|lifetime|10year|12m|1y/.test(code)?20:/half|6month|6month|6m|semi/.test(code)?10:3;
  return {max_agents:agents,max_branches:agents===3?5:agents};
 }
@@ -160,7 +162,7 @@ Deno.serve(async req=>{
   if(req.method==='POST'&&path.endsWith('/showroom/login'))return await showroomLogin(req);
   const m=await member(req);
   if(req.method==='GET'&&path.endsWith('/snapshot'))return response({data:await snapshot(m),server_time:new Date().toISOString()});
-  if(req.method==='POST'&&path.endsWith('/sandbox-payment/start'))return await sandboxStart(req,m);
+  if(req.method==='POST'&&path.endsWith('/sandbox-payment/start'))return response({error:'پرداخت آزمایشی برای طرح‌های همکاری غیرفعال است.'},410);
   if(req.method==='POST'&&path.endsWith('/sandbox-payment/verify'))return await sandboxVerify(req,m);
   if(req.method==='POST'&&path.endsWith('/write'))return await write(req,m);
   return response({error:'مسیر درخواست معتبر نیست.'},404);

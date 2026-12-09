@@ -1,0 +1,11 @@
+import {requestCompanyAccess} from '../chido-cloud.js?v=0.16.10';
+import {PLANS} from '../subscription-plans.mjs?v=20261209c';
+import {estimate,normalizeCount,PRODUCT_RATES} from './estimate-domain.mjs?v=20261209c';
+const form=document.getElementById('collaboration-form'),select=document.getElementById('request-plan'),quote=document.getElementById('request-quote'),status=document.getElementById('request-status'),q=new URLSearchParams(location.search),fmt=n=>Number(n).toLocaleString('fa-IR'),names={modern:'مبلمان مدرن',classic:'مبلمان کلاسیک',bedroom:'سرویس خواب',office:'مبلمان اداری',dining:'ناهارخوری'};
+select.replaceChildren(new Option('درخواست مشاوره / هنوز انتخاب نکرده‌ام','consult'),...PLANS.map(p=>new Option(p.title,p.id)));
+select.value=['start','annual','organization'].includes(q.get('plan'))?q.get('plan'):'consult';
+const quantities=Object.fromEntries(Object.keys(PRODUCT_RATES).map(k=>[k,normalizeCount(q.get(k))])),d=estimate(q.get('users'),quantities);
+function summary(){if(select.value==='annual'&&q.has('users'))return ['برآورد سال اول: '+fmt(d.total)+' تومان','اشتراک سالانه '+fmt(d.licenses)+' لایسنس: '+fmt(d.license)+' تومان',...Object.keys(quantities).filter(k=>quantities[k]>0).map(k=>names[k]+': '+fmt(quantities[k])+' ست'),'مدل‌سازی یک‌باره: '+fmt(d.models)+' تومان'].join('\n');return select.value==='start'?'یک ماه، یک محصول؛ ۵ میلیون تومان':select.value==='annual'?'اشتراک سالانه؛ ۱۲ میلیون تومان لایسنس اول، ۲٫۴ میلیون تومان هر لایسنس اضافه.':select.value==='organization'?'شرایط و هزینه پس از بررسی نیاز مجموعه تعیین می‌شود.':'';}
+function render(){const text=summary();quote.hidden=!text;quote.textContent=text;}
+select.addEventListener('change',render);render();
+form.addEventListener('submit',async e=>{e.preventDefault();const btn=e.submitter;if(btn.disabled)return;btn.disabled=true;status.textContent='در حال ارسال…';try{const data=Object.fromEntries(new FormData(form));const title=PLANS.find(p=>p.id===data.plan)?.title||'مشاوره';await requestCompanyAccess({...data,message:['درخواست همکاری از وب‌سایت چیدو','طرح: '+title,summary(),data.message].filter(Boolean).join('\n')});form.hidden=true;document.getElementById('request-success').hidden=false;}catch(e){status.textContent=e.message||'ارسال درخواست انجام نشد. دوباره تلاش کنید.';btn.disabled=false;}});

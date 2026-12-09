@@ -372,8 +372,8 @@ function renderLegal(which) {
 function route() {
   closeModal();
   const path = location.hash.replace(/^#\/?/, '').split('?')[0] || '';
-  if (path === 'signup') { location.replace(CHIDO_CONFIG.workspaceUrl); return; }
-  if (path === 'dashboard') { location.replace(CHIDO_CONFIG.centralUrl); return; }
+  if (path === 'signup') { location.replace('./request.html'); return; }
+  if (path === 'dashboard') { location.replace('../company.html'); return; }
   const page = path.startsWith('shop') ? 'shop' : path.startsWith('demo-dashboard') ? 'dashboard' : path.startsWith('signup') ? 'signup' : ['terms','privacy'].includes(path) ? 'legal' : 'home';
   $$('.page').forEach(el => { el.hidden = el.id !== `${page}-page`; el.classList.toggle('active-page', !el.hidden); });
   $$('.desktop-nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === page || (page === 'legal' && a.dataset.nav === 'terms')));
@@ -383,7 +383,8 @@ function route() {
   if (page === 'dashboard') renderDashboard();
   if (page === 'legal') renderLegal(path);
   if (page === 'home') { currentProgress = 0; updateStory(); }
-  if (lastActiveRoute !== page) window.scrollTo({ top: 0, behavior: 'instant' });
+  if (path==='estimate') requestAnimationFrame(()=>document.getElementById('estimate')?.scrollIntoView({block:'start'}));
+  else if (lastActiveRoute !== page || path==='') window.scrollTo({ top: 0, behavior: 'instant' });
   lastActiveRoute = page;
   watchReveals();
   createProductImages();
