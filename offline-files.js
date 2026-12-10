@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261210-sets1';
+export const STATIC_VERSION='20261210-sets2';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",

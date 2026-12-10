@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js';
+import {MAX_SCENE_ITEMS,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=0.19.4';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
@@ -421,7 +421,7 @@ void main(){
   this.changed();return true;
  }
  duplicateSelected(){
-  if(!this.selected||this.items.length>=24)return null;
+  if(!this.selected||this.items.length>=MAX_SCENE_ITEMS)return null;
   const source=this.selected,p=source.position.clone().add(new THREE.Vector3(Math.max(.43,source.userData.product.size[0]*.28),0,.18));
   if(isFloorSolid(source.userData.index)){
    const spot=nearestFreeFootprint(footprint(source.userData.product.size,p.x,p.z,source.rotation.y),this.collisionObstacles(),2.4);
@@ -432,6 +432,7 @@ void main(){
   copy.rotation.y=source.rotation.y;copy.material.color.copy(source.material.color);if(source.userData.tint)this.tintItem(copy,source.userData.tint);
   if(source.userData.rugStyle)applyRugStyle(copy,source.userData.rugStyle);
   copy.userData.capacity=source.userData.capacity;copy.userData.tableId=source.userData.tableId;
+  if(source.userData.setInstanceId){copy.userData.setInstanceId=source.userData.setInstanceId;copy.userData.setId=source.userData.setId;const prefix=source.userData.index+':';const used=new Set(this.items.filter(m=>m!==copy&&m.userData.setInstanceId===source.userData.setInstanceId).map(m=>m.userData.setSlot));let n=1;while(used.has(prefix+n))n++;copy.userData.setSlot=prefix+n;}
   if(isSofa(source.userData.index))installSofaCushions(copy,source.userData.cushionPreset);
   if(isLamp(source.userData.index))this.initializeLamp(copy,source.userData.lampOn);
   this.select(copy);return copy;
