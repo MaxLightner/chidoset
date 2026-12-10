@@ -5,6 +5,8 @@ import {liveSession} from './live-approval.js?v=0.16.10';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261210kalite';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
 import {rememberAccount,accountName} from './auth-storage.js';
+import {validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js';
+import {restoreCatalog,mountOfflineTools} from './offline-ui.js';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -23,11 +25,11 @@ import {LiveMiniMap} from './minimap.js?v=0.18.21';
 import {defaultRoomPlan} from './room-plan.js?v=0.18.13';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=20261210kalite';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=20261210offline1';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
 let catalogRefreshAt=0;let refreshingCatalog=null;
-function refreshCatalogIfNeeded(force=false){if(!cloudMembership||(!force&&Date.now()-catalogRefreshAt<30000))return Promise.resolve();if(!refreshingCatalog)refreshingCatalog=loadUnifiedCatalogV3().then(()=>{catalogRefreshAt=Date.now();}).catch(error=>console.warn('Catalog refresh failed',error)).finally(()=>{refreshingCatalog=null;});return refreshingCatalog;}
+function refreshCatalogIfNeeded(force=false){if(navigator.onLine===false||offlineAccess||!cloudMembership||(!force&&Date.now()-catalogRefreshAt<30000))return Promise.resolve();if(!refreshingCatalog)refreshingCatalog=loadUnifiedCatalogV3().then(()=>{catalogRefreshAt=Date.now();}).catch(error=>console.warn('Catalog refresh failed',error)).finally(()=>{refreshingCatalog=null;});return refreshingCatalog;}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCatalogIfNeeded(true);});
 const studioOwner=()=>cloudMembership?cloudMembership.company_id+':'+cloudMembership.user.id:'';
 const $=s=>document.querySelector(s),app=$('#app'),fa=n=>n.toLocaleString('fa-IR');
@@ -52,6 +54,7 @@ const themes=[
  {name:'سبز زیتونی',colors:['#909c84','#d4c6b4','#adba9d','#b6a793']}
 ];
 let themeIndex=0,styleChoice='مینیمال',previewEnabled=false,peopleCount=5;
+let offlineAccess=false;
 let cloudMembership=null,cloudSets=[],demoLibrary=[],activeCloudSetId=null,activeCloudLayout=null,activeCloudColorway=null,activeLiveSession=null;
 let liveSceneTimer=null,lastLiveSceneSent=0,liveSceneBusy=false,liveSceneDirty=false,lastLiveCameraSent=0,lastLiveTransformsSent=0,lastLiveSceneKey=null,pendingLiveScene=null;
 let autoShareAttempted=false,liveShareStarting=false;
@@ -275,6 +278,19 @@ function openLayoutForScanning(kind,record=null){
  location.hash='studio';
 }
 let membershipCheckedAt=0;
+async function appMembership(){
+ const offline=async()=>{const member=await readOfflineMembership();if(!member)return null;const r=await validRecord(undefined,getDevice());if(!r)return null;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;offlineAccess=true;return member;};
+ if(navigator.onLine===false)return offline();
+ try{
+  const member=await getMembership({offlineAware:true});
+  const old=await readRecord().catch(()=>null);
+  if(old&&(!member||ownerKey(member)!==old.owner))await clearOffline();
+  offlineAccess=false;return member;
+ }catch(error){if(error?.name==='AuthRetryableFetchError'||error?.status===0||error?.status>=500||/fetch|network|timeout/i.test(error?.message||''))return offline();throw error;}
+}
+window.addEventListener('online',()=>{membershipCheckedAt=0;});
+window.addEventListener('offline',()=>{membershipCheckedAt=0;});
+
 function updateAccountHeader(){
  const identity=$('#appIdentity'),member=cloudMembership;
  identity.hidden=!member;
@@ -284,22 +300,22 @@ function updateAccountHeader(){
  $('#companyLink').hidden=member?.role!=='company_admin';
  document.body.dataset.signedIn=String(!!member);
 }
-$('#appSignOut').onclick=async()=>{if(studio?.session)return;const {error}=await supabase.auth.signOut();if(error){toast('خروج انجام نشد. دوباره تلاش کن.');return;}clearRecovery(cloudMembership);if(studio){const departing=studio;studio=null;departing.destroy();}studioCache.drop();cloudMembership=null;membershipCheckedAt=0;appSessionLogged=false;sceneMemory=null;clearDraft();location.hash='welcome';void render();};
+$('#appSignOut').onclick=async()=>{if(studio?.session)return;await clearOffline();const {error}=await supabase.auth.signOut({scope:'local'});if(error&&navigator.onLine!==false){toast('خروج انجام نشد. دوباره تلاش کن.');return;}localStorage.removeItem('chido-auth-v1');sessionStorage.removeItem('chido-auth-v1');offlineAccess=false;clearRecovery(cloudMembership);if(studio){const departing=studio;studio=null;departing.destroy();}studioCache.drop();cloudMembership=null;membershipCheckedAt=0;appSessionLogged=false;sceneMemory=null;clearDraft();location.hash='welcome';void render();};
 async function render({reuseCatalog=false}={}){const version=++routeVersion;let route=location.hash.slice(1)||'welcome';
  recordRuntime('route-start',studio?.renderer,['welcome','studio','spaces','layouts','entry','gallery','invoice'].includes(route)?route:'other');
  if(studio?.session){if(location.hash!=='#studio')history.replaceState(null,'',location.pathname+location.search+'#studio');return;}
  if(route==='access'){route='welcome';history.replaceState(null,'',location.pathname+location.search+'#welcome');}
  document.body.dataset.route=route;
-  if(!reuseCatalog&&(!cloudMembership||Date.now()-membershipCheckedAt>60000)){
+  if(!reuseCatalog&&(!cloudMembership||Date.now()-membershipCheckedAt>60000||navigator.onLine===false)){
    if(route==='welcome'&&!cloudMembership){
     // The login screen must render even when the account service is unreachable.
-    void getMembership().then(member=>{
+    void appMembership().then(member=>{
      if(version!==routeVersion)return;
      membershipCheckedAt=Date.now();
      if(member){cloudMembership=member;return render({reuseCatalog:true});}
     }).catch(error=>console.warn('Chido account check failed',error));
    }else{
-    try{cloudMembership=await getMembership();membershipCheckedAt=Date.now();}catch(error){console.warn('Chido account check failed',error);}
+    try{cloudMembership=await appMembership();membershipCheckedAt=Date.now();}catch(error){console.warn('Chido account check failed',error);}
    }
   }
  if(version!==routeVersion)return;
@@ -307,8 +323,8 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  updateAccountHeader();
  if(!cloudMembership&&route!=='welcome'){location.hash='welcome';return;}
  if(cloudMembership){
-  if(!appSessionLogged){appSessionLogged=true;void logActivity(cloudMembership,'app_opened',{role:cloudMembership.role});}
-  if(cloudMembership.role==='branch'&&Date.now()-lastHeartbeatAt>60000){lastHeartbeatAt=Date.now();void updateDeviceHeartbeat(cloudMembership);}
+  if(!offlineAccess&&navigator.onLine!==false&&!appSessionLogged){appSessionLogged=true;void logActivity(cloudMembership,'app_opened',{role:cloudMembership.role});}
+  if(!offlineAccess&&navigator.onLine!==false&&cloudMembership.role==='branch'&&Date.now()-lastHeartbeatAt>60000){lastHeartbeatAt=Date.now();void updateDeviceHeartbeat(cloudMembership);}
  }
  closeChidoMenu();minimap.collapse();unmountVirtualViewport();$('#overlay').hidden=true;
  if(studio){
@@ -322,10 +338,11 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  if(route==='welcome'){
   app.innerHTML=`<section class="welcome-screen"><div class="welcome-title"><h1>CHIDO</h1><p>خانه را جور دیگری ببینید</p></div><img class="welcome-photo" src="assets/welcome.webp?v=0.16.10" width="853" height="1280" fetchpriority="high" alt="صندلی کرم و گلدان در فضایی آرام">${cloudMembership?`<div class="welcome-bottom"><button class="primary" id="welcome">ورود به نمایشگاه <span>→</span></button><button class="quick-ar" id="quickAR">ادامه چیدمان ↗</button><button class="quick-ar quick-empty" id="startEmpty">＋ ایجاد صحنه خالی</button><button class="quick-ar" id="startRoomDesigner">▣ طراحی اتاق (نقشه دوبعدی)</button></div>`:`<form id="accountLoginForm" class="entry-login"><h2>ورود به اپ چیدو</h2><label for="accountUsername">نام کاربری</label><input id="accountUsername" name="username" autocomplete="username" dir="ltr" required maxlength="254"><label for="accountPassword">رمز عبور</label><input id="accountPassword" name="password" type="password" autocomplete="current-password" dir="ltr" required maxlength="128"><label class="remember-line"><input id="appRemember" type="checkbox" checked> مرا به خاطر بسپار</label><button class="primary" type="submit">ورود به اپلیکیشن</button><p id="accessMessage" role="status" aria-live="polite"></p></form>`}</section>`;
   recordRuntime('home-dom-ready');
+  mountOfflineTools(document.querySelector('.welcome-screen'),cloudMembership,{onReady:r=>{const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;},onMessage:toast});
   if(!cloudMembership){
    $('#accountUsername').value=accountName('chido-auth-v1');
    $('#appRemember').checked=localStorage.getItem('chido-auth-v1-remember')!=='no';
-   $('#accountLoginForm').onsubmit=async event=>{event.preventDefault();const button=event.submitter,message=$('#accessMessage');button.disabled=true;message.textContent='در حال ورود…';try{const username=$('#accountUsername').value,result=await accountLogin(username,$('#accountPassword').value);if(result.role==='central')throw Error('حساب مدیر مرکزی از «ورود به سایت» وارد می‌شود.');rememberAccount('chido-auth-v1',$('#appRemember').checked,username);const {error}=await supabase.auth.setSession(result.session);if(error)throw error;cloudMembership=await getMembership();if(!cloudMembership)throw Error('دسترسی مجموعه فعال نیست.');membershipCheckedAt=Date.now();await updateDeviceHeartbeat(cloudMembership);await render();}catch(error){if(message.isConnected)message.textContent=error.message||'ورود انجام نشد.';}finally{button.disabled=false;}};
+   $('#accountLoginForm').onsubmit=async event=>{event.preventDefault();const button=event.submitter,message=$('#accessMessage');button.disabled=true;message.textContent='در حال ورود…';try{const username=$('#accountUsername').value,result=await accountLogin(username,$('#accountPassword').value);if(result.role==='central')throw Error('حساب مدیر مرکزی از «ورود به سایت» وارد می‌شود.');rememberAccount('chido-auth-v1',$('#appRemember').checked,username);const {error}=await supabase.auth.setSession(result.session);if(error)throw error;cloudMembership=await appMembership();if(!cloudMembership)throw Error('دسترسی مجموعه فعال نیست.');membershipCheckedAt=Date.now();await updateDeviceHeartbeat(cloudMembership);await render();}catch(error){if(message.isConnected)message.textContent=error.message||'ورود انجام نشد.';}finally{button.disabled=false;}};
   }else{
    $('#welcome').onclick=()=>{location.hash='spaces';};
    const draft=readRecovery(cloudMembership);
@@ -338,9 +355,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  }
  if(route==='spaces'){
   const rooms=[['living','پذیرایی','برای کنار هم بودن'],['dining','ناهارخوری','دور یک میز، کنار هم'],['dining','آشپزخانه','میز غذاخوری و دورهمی'],['bedroom','اتاق خواب','گوشه‌ای برای آرامش'],['office','فضای کار','جایی برای ایده‌های تازه']];
-  try{cloudSets=await loadCompanySets(cloudMembership.company_id);demoLibrary=await loadDemoLibrary(cloudMembership);}catch(error){console.warn('Chido company catalog unavailable',error);cloudSets=[];demoLibrary=[];toast('دریافت کتابخانه مدل‌ها انجام نشد.');}
-  // The unified catalog adds published products independently of legacy official sets.
-  try{await loadUnifiedCatalogV3();}catch(error){console.warn('Unified CHIDO catalog unavailable; legacy assets remain active',error);}
+  try{await refreshCloudSets();}catch(error){console.warn('Catalog unavailable',error);toast('دریافت کتابخانه مدل‌ها انجام نشد.');}
   if(version!==routeVersion)return;
   if(activeCloudSetId&&!cloudSets.some(item=>item.id===activeCloudSetId))activeCloudSetId=null;
   const activeSet=cloudSets.find(item=>item.id===activeCloudSetId)||null;
@@ -611,6 +626,7 @@ async function endLiveShare(silent=false){
 }
 async function refreshCloudSets(){
  if(!cloudMembership)return;
+ if(offlineAccess||navigator.onLine===false){const r=await validRecord(undefined,getDevice());if(!r||r.owner!==ownerKey(cloudMembership))throw Error('مجوز آفلاین نیاز به تمدید دارد.');const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;return;}
  cloudSets=await loadCompanySets(cloudMembership.company_id);
  demoLibrary=await loadDemoLibrary(cloudMembership);
  try{await loadUnifiedCatalogV3();}catch(error){console.warn('Unified catalog refresh failed',error);}
@@ -618,6 +634,7 @@ async function refreshCloudSets(){
 }
 function showArSheet(mode){
  if(!studio||!studio.placed)return;
+ if((offlineAccess||navigator.onLine===false)&&['save','request-layout'].includes(mode)){toast('انتشار رسمی و ارسال درخواست به اینترنت نیاز دارد؛ چیدمان فعلی روی دستگاه محفوظ است.');return;}
  if(arSheetMode===mode){closeArSheet();return;}
  closeArSheet();$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;arSheetMode=mode;
  const body=$('#arSheetContent'),title=$('#arSheetTitle');body.innerHTML='';
