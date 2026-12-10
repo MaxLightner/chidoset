@@ -24,16 +24,20 @@ jobs:
           python-version: '3.12'
       - name: Install PDF renderer
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 poppler-utils
-          pip install weasyprint==68.0 beautifulsoup4 pypdf
+          pip install weasyprint==68.0 beautifulsoup4 pypdf pypdfium2
+          python -c "import weasyprint; print(weasyprint.__version__)"
       - name: Generate and verify A4 PDF
         run: |
           python scripts/generate-contract-pdf.py
-          pdfinfo website/contract.pdf
-          pdffonts website/contract.pdf
-          mkdir -p /tmp/contract-preview
-          pdftoppm -r 110 -png website/contract.pdf /tmp/contract-preview/page
+          python - <<'PY'
+          import pypdfium2 as pdfium
+          from pathlib import Path
+          out=Path('/tmp/contract-preview')
+          out.mkdir(exist_ok=True)
+          doc=pdfium.PdfDocument('website/contract.pdf')
+          for i,page in enumerate(doc):
+              page.render(scale=1.5).to_pil().save(out/f'page-{i+1}.png')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: contract-A4-preview
