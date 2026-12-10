@@ -1,0 +1,19 @@
+@font-face{font-family:Vazirmatn;src:url("vendor/vazirmatn-arabic-wght-normal.woff2");font-weight:100 900}
+@page{size:A4 portrait;margin:16mm 17mm 17mm;@top-right{content:"راماچ سیستم | چیدو";font:9pt Vazirmatn;color:#53665f;vertical-align:bottom;padding-bottom:2mm}@top-left{content:"CHIDO SET";font:9pt sans-serif;color:#53665f;vertical-align:bottom;padding-bottom:2mm}@bottom-right{content:"قرارداد خدمات چیدو • نسخه پیشنهادی ۱۴۰۵";font:8pt Vazirmatn;color:#53665f;border-top:.4pt solid #c4d1c9;padding-top:2mm;vertical-align:top}@bottom-left{content:counter(page) " / " counter(pages);font:9pt sans-serif;color:#53665f;border-top:.4pt solid #c4d1c9;padding-top:2mm;vertical-align:top}}
+*{box-sizing:border-box}
+html{direction:rtl}
+body{margin:0;font-family:Vazirmatn,sans-serif;font-size:10.8pt;line-height:1.75;color:#25342e;text-align:right}
+.sheet{border-top:2pt solid #24594e;padding-top:4mm}
+.sheet+.sheet{break-before:page}
+h1{font-size:21pt;font-weight:750;margin:0 0 2mm;line-height:1.5;color:#24594e}
+.pitch-kicker{display:none}
+h2{font-size:12.5pt;line-height:1.55;font-weight:750;color:#24594e;margin:3.5mm 0 1mm;break-after:avoid}
+p{margin:0 0 1.6mm;text-align:justify;orphans:3;widows:3}
+table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10pt;line-height:1.5;margin:1.5mm 0 2mm;break-inside:avoid}
+th,td{text-align:right;padding:1.2mm 2.5mm;border-bottom:.5pt solid #cbd7cf;vertical-align:middle}
+th{font-weight:700;color:#24594e;background:#edf3ee}
+tr:nth-child(even) td{background:#f7f9f7}
+table th:first-child,table td:first-child{width:53%}
+table th:not(:first-child),table td:not(:first-child){text-align:center}
+tr{break-inside:avoid}
+.sheet:nth-child(2) h2:first-child{margin-top:0}

@@ -1,0 +1,52 @@
+name: Generate A4 contract PDF
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - website/contract.html
+      - scripts/generate-contract-pdf.py
+      - scripts/contract-print.css
+      - .github/workflows/contract-pdf.yml
+permissions:
+  contents: write
+concurrency:
+  group: chido-contract-pdf
+  cancel-in-progress: true
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PDF renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 poppler-utils
+          pip install weasyprint==68.0 beautifulsoup4 pypdf
+      - name: Generate and verify A4 PDF
+        run: |
+          python scripts/generate-contract-pdf.py
+          pdfinfo website/contract.pdf
+          pdffonts website/contract.pdf
+          mkdir -p /tmp/contract-preview
+          pdftoppm -r 110 -png website/contract.pdf /tmp/contract-preview/page
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contract-A4-preview
+          path: |
+            website/contract.pdf
+            /tmp/contract-preview/*.png
+      - name: Publish PDF to website
+        run: |
+          git config user.name "chido-contract-pdf"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add website/contract.pdf
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate current A4 contract PDF"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
