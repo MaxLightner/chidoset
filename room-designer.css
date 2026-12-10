@@ -888,3 +888,127 @@
     max-width: calc(100vw - var(--ar-left) - var(--ar-right) - min(440px, 58vw) - 8px) !important;
   }
 }
+
+
+/* Phone-only compact AR chrome. Keep the existing planner and its handlers;
+   reuse the dock's plan button instead of a floating, overlapping preview. */
+@media (max-width: 650px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  #overlay.floor-ready:not(.cad-active):has(#arDock:not([hidden])) #arMiniMap:not(.expanded):not([hidden]) {
+    display: none !important;
+    pointer-events: none !important;
+  }
+  #overlay.floor-ready #arDock:not([hidden]) .ar-compact-plan-tool {
+    display: flex !important;
+  }
+  #overlay.floor-ready #arDock:not([hidden]) {
+    left: calc(5px + env(safe-area-inset-left, 0px)) !important;
+    right: calc(5px + env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 54px !important;
+    flex-direction: row !important;
+    gap: 2px !important;
+    padding: 3px !important;
+    margin: 0 !important;
+    border-radius: 12px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    transform: none !important;
+    box-sizing: border-box !important;
+  }
+  #overlay.floor-ready #arDock:not([hidden]) button {
+    flex: 1 0 44px !important;
+    width: auto !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 2px 1px !important;
+    font-size: 19px !important;
+    line-height: 1.1 !important;
+    border-radius: 8px !important;
+  }
+  #overlay.floor-ready #arDock:not([hidden]) button span {
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+  }
+  #overlay.floor-ready #arDock:not([hidden]) .ar-compact-plan-tool {
+    font-size: 21px !important;
+  }
+  #overlay.floor-ready .ar-bottom.compact {
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 3px 4px !important;
+    max-width: calc(100vw - 18px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    border-radius: 10px !important;
+  }
+  #overlay.floor-ready #arBottomActions:not([hidden]) {
+    gap: 3px !important;
+    flex-wrap: nowrap !important;
+  }
+  #overlay.floor-ready #arBottomActions:not([hidden]) button {
+    flex: 0 0 auto !important;
+    min-height: 38px !important;
+    padding: 5px 8px !important;
+    font-size: 12px !important;
+    border-radius: 8px !important;
+  }
+  #overlay #objectQuick:not([hidden]) {
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    padding: 3px !important;
+    gap: 2px !important;
+    border-radius: 11px !important;
+  }
+  #overlay #objectQuick .quick-object-actions {
+    gap: 2px !important;
+    overflow-y: auto !important;
+    scrollbar-width: none;
+    max-height: inherit;
+  }
+  #overlay #objectQuick .quick-material-buttons { gap: 2px !important; }
+  #overlay #objectQuick .quick-object-actions > button,
+  #overlay #objectQuick .quick-material-buttons > button {
+    min-height: 44px !important;
+    padding: 3px 1px !important;
+    gap: 1px !important;
+    font-size: 19px !important;
+    border-radius: 8px !important;
+  }
+  #overlay #objectQuick .quick-object-actions > button > span,
+  #overlay #objectQuick .quick-material-buttons > button > span {
+    font-size: 19px !important;
+    line-height: 1 !important;
+  }
+  #overlay #objectQuick .quick-object-actions > button > small,
+  #overlay #objectQuick .quick-material-buttons > button > small {
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+  }
+  #overlay .ar-top { padding: 4px 5px !important; gap: 3px !important; }
+  #overlay .ar-top .ar-nav-actions { gap: 3px !important; }
+  #overlay .ar-top button { min-height: 36px !important; padding: 5px 6px !important; font-size: 11px !important; }
+  #overlay .ar-top .wide-view-panel select { min-height: 36px !important; }
+  #overlay.floor-ready:not([data-ui-orientation="landscape"]) .ar-tool-sheet {
+    bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: min(60dvh, calc(100dvh - 180px)) !important;
+    padding: 9px !important;
+  }
+  #overlay .ar-tool-sheet .ar-sheet-head strong { font-size: 15px !important; }
+  #overlay .ar-tool-sheet .ar-sheet-head { min-height: 32px !important; }
+  #overlay .ar-tool-sheet .ar-category-tabs button { font-size: 12px !important; padding: 5px 7px !important; min-height: 38px !important; }
+  #overlay .ar-tool-sheet .catalog-tile { min-height: 66px !important; padding: 4px 3px !important; }
+  #overlay .ar-tool-sheet .catalog-tile .catalog-name { font-size: 11px !important; }
+  #overlay .ar-tool-sheet .catalog-preview { height: 42px !important; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  #overlay[data-ui-orientation="landscape"] {
+    --ar-bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
+  }
+  #overlay[data-ui-orientation="landscape"].floor-ready:has(#arToolSheet:not([hidden])) .ar-bottom.compact {
+    max-width: calc(100vw - var(--ar-left) - var(--ar-right) - min(440px, 58vw) - 8px) !important;
+  }
+}
