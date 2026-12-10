@@ -45,7 +45,7 @@ export class Studio{
   this.renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();this.contextLost=true;recordRuntime('context-lost',this.renderer);this.renderer.setAnimationLoop(null);if(this.session)void endXRSession(this.session).catch(()=>{});this.onHint?.('نمای گرافیکی موقتاً قطع شد؛ در حال بازیابی است.');});
   this.renderer.domElement.addEventListener('webglcontextrestored',()=>{this.contextLost=false;recordRuntime('context-restored',this.renderer);if(!this.suspended)this.renderer.setAnimationLoop((time,frame)=>this.frame(time,frame));});
   this.effects=new EnvironmentEffects(this.scene,this.renderer);
-  this.virtualMode=false;this.virtualTarget=new THREE.Vector3(0,.35,0);this.virtualFloor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xd9d5ca,roughness:.92}));this.virtualFloor.rotation.x=-Math.PI/2;this.virtualFloor.position.y=-.015;this.virtualFloor.visible=false;this.virtualFloor.receiveShadow=true;this.scene.add(this.virtualFloor);
+  this.virtualMode=false;this.virtualTarget=new THREE.Vector3(0,.35,0);this.virtualFloor=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.MeshStandardMaterial({color:0xc8c8be,roughness:.92}));this.virtualFloor.rotation.x=-Math.PI/2;this.virtualFloor.position.y=-.015;this.virtualFloor.visible=false;this.virtualFloor.receiveShadow=true;this.scene.add(this.virtualFloor);this.virtualGrid=new THREE.GridHelper(24,48,0x8d9b92,0xb5bdb2);this.virtualGrid.position.y=.002;this.virtualGrid.material.transparent=true;this.virtualGrid.material.opacity=.55;this.virtualGrid.visible=false;this.scene.add(this.virtualGrid);
   this.floorFrame=new THREE.Group();this.scene.add(this.floorFrame);this.root=new THREE.Group();this.floorFrame.add(this.root);
    this.architecture=new ArchitectureLayer(this.root,()=>{if(this.architecture?.data.floor.length&&this.whiteFloor)this.whiteFloor.visible=false;this.changed();});this.architecture.attachRenderer(this.renderer,this.scene);
   this.whiteFloor=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide}));
@@ -245,15 +245,16 @@ void main(){
  enterVirtual(){
   if(this.session||this.renderer.xr.isPresenting)return false;
   this.virtualMode=true;this.roomPendingPlacement=false;this.model.origin.set(0,0,0);this.model.anchorYaw=0;this.model.heightOffset=0;this.model.locked=true;this.tracking=true;this.root.visible=true;this.scanMarkers.visible=false;this.revealStart=null;this.roomVisible=true;
-  this.scene.background=new THREE.Color('#eeeee3');this.virtualFloor.visible=true;this.architecture?.setReflectionAllowed(true);
+  this.scene.background=new THREE.Color('#e8ebe6');this.virtualFloor.visible=true;this.virtualGrid.visible=true;this.architecture?.setReflectionAllowed(true);
   if(this.architecture?.group)this.architecture.group.visible=true;
   this.flushRoomGeometry();this.syncSpatial();this.cancelGesture();this.setGuides();this.floorNet.visible=false;
   this.virtualTarget.copy(this.model.layoutOffset).add(new THREE.Vector3(0,.35,0));
-  const extent=this.roomPlan?Math.max(this.roomPlan.width||6,this.roomPlan.depth||6):Math.max(4,...this.items.map(m=>Math.hypot(m.position.x,m.position.z)*2+2));
+  const extent=this.roomPlan?Math.max(this.roomPlan.w||6,this.roomPlan.d||6):Math.max(4,...this.items.map(m=>Math.hypot(m.position.x,m.position.z)*2+2));
   this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3(.72,.62,.92).multiplyScalar(Math.min(18,extent)));
-  this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.resize();return true;
+  this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.resize();this.drawVirtualFrame();return true;
  }
- leaveVirtual(){this.virtualMode=false;this.virtualFloor.visible=false;this.cancelGesture();}
+ drawVirtualFrame(){if(!this.virtualMode||this.contextLost||this.renderer.xr.isPresenting)return;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;this.renderer.render(this.scene,this.camera);}
+ leaveVirtual(){this.virtualMode=false;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
  orbitVirtual(dx,dy,zoom=1,pan=false){
   if(!this.virtualMode)return;
   const offset=this.camera.position.clone().sub(this.virtualTarget);
@@ -1124,7 +1125,7 @@ safeObjectMotion(mesh,desired){
    const report={fps:this.fps,objects:this.items.length,visible:this.root.visible&&pose?this.items.length:0,placed:this.model.locked,hit:this.scanner.ready&&!viewSettling,scanHits:this.scanHits,validHits:this.scanner.validHits,inlierHits:this.scanner.inlierHits,scanDrop:this.scanDrop,scanDistance:this.scanDistance,tracking:!!pose,anchor:this.anchorState,light:this.effects.lightState,depth:this.effects.depthState,photo:this.photoMode,...this.measurement()};const state=JSON.stringify(report);if(state!==this.lastReportState){this.onReport?.(report);this.lastReportState=state;}
   }
   if(this.interactive&&this.model.locked){
-   if(this.virtualMode)this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;
+   if(this.virtualMode){this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
    this.updatePlacementMarker(time);
    if(!this.roomPlan&&this.selected?.userData.edges){
     this.selected.userData.edges.material.opacity=.38+.10*Math.sin(time*.0035);
@@ -1162,7 +1163,7 @@ safeObjectMotion(mesh,desired){
  suspend(){recordRuntime('renderer-suspended',this.renderer);this.suspended=true;this.renderer.setAnimationLoop(null);this.resizeObserver.disconnect();this.events.abort();this.renderer.domElement.remove();}
  resume(host){this.exitToHome=false;this.host=host;host.prepend(this.renderer.domElement);this.events=new AbortController();const opts={signal:this.events.signal};this.attachInput(host,opts);const surface=document.querySelector('#arSurface');if(surface)this.attachInput(surface,opts);this.resizeObserver.observe(host);this.suspended=false;this.resize();recordRuntime('renderer-resumed',this.renderer);if(!this.contextLost)this.renderer.setAnimationLoop((time,frame)=>this.frame(time,frame));}
  pause(){clearTimeout(this.sessionEndTimer);this.sessionEndTimer=null;this.suspended=true;this.renderer.setAnimationLoop(null);this.resizeObserver.disconnect();this.events.abort();this.xrExitBinding?.dispose();for(const item of this.items)item.traverse(node=>node.userData.disposed=true);this.renderer.domElement.remove();}
- destroy(){if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.pause();this.effects?.dispose();this.architecture?.dispose();this.wideView?.dispose();this.wideView=null;this.resizeObserver.disconnect();this.events.abort();this.renderer.setAnimationLoop(null);this.dropAnchor();this.clear();this.disposeObject(this.ruler);this.disposeObject(this.artFloorHandle);this.scanCrosses[0]?.geometry.dispose();for(const m of this.scanCrosses)m.material.dispose();this.debugView.dispose();this.measureTool?.dispose();this.placementMarker.geometry.dispose();this.placementMarker.material.dispose();this.floorNet.geometry.dispose();this.floorNet.material.dispose();this.virtualFloor.geometry.dispose();this.virtualFloor.material.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
+ destroy(){if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.pause();this.effects?.dispose();this.architecture?.dispose();this.wideView?.dispose();this.wideView=null;this.resizeObserver.disconnect();this.events.abort();this.renderer.setAnimationLoop(null);this.dropAnchor();this.clear();this.disposeObject(this.ruler);this.disposeObject(this.artFloorHandle);this.scanCrosses[0]?.geometry.dispose();for(const m of this.scanCrosses)m.material.dispose();this.debugView.dispose();this.measureTool?.dispose();this.placementMarker.geometry.dispose();this.placementMarker.material.dispose();this.floorNet.geometry.dispose();this.floorNet.material.dispose();this.virtualFloor.geometry.dispose();this.virtualFloor.material.dispose();this.virtualGrid.geometry.dispose();this.virtualGrid.material.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
 
 
