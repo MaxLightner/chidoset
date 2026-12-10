@@ -156,7 +156,7 @@ void main(){
    if(item.userData.selectionHalo)item.userData.selectionHalo.visible=false;
    if(item.material?.emissive&&!isLamp(item.userData.index))item.material.emissiveIntensity=0;
   }
-  if(this.session&&!previouslyPlaced){this.roomPendingPlacement=true;this.root.visible=false;}
+  if(this.session&&!previouslyPlaced){this.roomPendingPlacement=true;this.root.visible=false;}else if(this.virtualMode){this.roomPendingPlacement=false;this.root.visible=true;this.roomVisible=true;if(this.architecture?.group)this.architecture.group.visible=true;}
   // Keep CAD dragging responsive; build the single shared 3D scene after edits settle.
   this.roomGeometryDirty=true;
   if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);
@@ -244,25 +244,31 @@ void main(){
  get interactive(){return !!(this.session||this.virtualMode);}
  enterVirtual(){
   if(this.session||this.renderer.xr.isPresenting)return false;
-  this.virtualMode=true;this.roomPendingPlacement=false;this.model.origin.set(0,0,0);this.model.anchorYaw=0;this.model.heightOffset=0;this.model.locked=true;this.tracking=true;this.root.visible=true;this.scanMarkers.visible=false;this.revealStart=null;this.roomVisible=true;
+  this.virtualMode=true;this.externalCameraState=null;this.exitToHome=false;this.renderer.xr.enabled=false;this.wideView?.disable();this.wideMode='ar';this.camera.matrixAutoUpdate=true;this.camera.fov=55;this.camera.zoom=1;this.camera.near=.02;this.camera.far=150;this.camera.updateProjectionMatrix();this.roomPendingPlacement=false;this.model.origin.set(0,0,0);this.model.anchorYaw=0;this.model.heightOffset=0;this.model.locked=true;this.tracking=true;this.root.visible=true;this.scanMarkers.visible=false;this.revealStart=null;this.roomVisible=true;
   this.scene.background=new THREE.Color('#e8ebe6');this.virtualFloor.visible=true;this.virtualGrid.visible=true;this.architecture?.setReflectionAllowed(true);
   if(this.architecture?.group)this.architecture.group.visible=true;
   this.flushRoomGeometry();this.syncSpatial();this.cancelGesture();this.setGuides();this.floorNet.visible=false;
-  this.virtualTarget.copy(this.model.layoutOffset).add(new THREE.Vector3(0,.35,0));
-  const extent=this.roomPlan?Math.max(this.roomPlan.w||6,this.roomPlan.d||6):Math.max(4,...this.items.map(m=>Math.hypot(m.position.x,m.position.z)*2+2));
-  this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3(.72,.62,.92).multiplyScalar(Math.min(18,extent)));
-  this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.resize();this.drawVirtualFrame();return true;
+  this.resize();this.fitVirtual();this.renderer.setAnimationLoop((time,frame)=>this.frame(time,frame));this.drawVirtualFrame();return true;
+ }
+ fitVirtual(){
+  if(!this.virtualMode)return;
+  this.root.updateWorldMatrix(true,true);
+  const bounds=new THREE.Box3();for(const item of this.items)if(item.visible)bounds.expandByObject(item);
+  if(this.roomVisible&&this.architecture?.group&&this.architecture.data.floor.length)bounds.expandByObject(this.architecture.group);
+  let radius=2;if(bounds.isEmpty()){this.virtualTarget.copy(this.model.layoutOffset);this.virtualTarget.y=.35;}else{const sphere=bounds.getBoundingSphere(new THREE.Sphere());this.virtualTarget.copy(sphere.center);radius=Math.max(1,sphere.radius);}
+  const half=THREE.MathUtils.degToRad(this.camera.fov/2),lim=Math.min(half,Math.atan(Math.tan(half)*Math.max(.15,this.camera.aspect)));const distance=Math.max(3,radius/Math.sin(lim)*1.12);
+  this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3(.72,.85,.92).normalize().multiplyScalar(distance));this.camera.far=Math.max(150,distance*4);this.camera.updateProjectionMatrix();this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.drawVirtualFrame();
  }
  drawVirtualFrame(){if(!this.virtualMode||this.contextLost||this.renderer.xr.isPresenting)return;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;this.renderer.render(this.scene,this.camera);}
- leaveVirtual(){this.virtualMode=false;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
+ leaveVirtual(){this.virtualMode=false;this.renderer.xr.enabled=true;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
  orbitVirtual(dx,dy,zoom=1,pan=false){
   if(!this.virtualMode)return;
   const offset=this.camera.position.clone().sub(this.virtualTarget);
   if(pan){const scale=offset.length()/Math.max(1,this.host.clientHeight)*1.5;const right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion);forward.y=0;forward.normalize();right.y=0;right.normalize();this.virtualTarget.addScaledVector(right,-dx*scale).addScaledVector(forward,dy*scale);}
   const spherical=new THREE.Spherical().setFromVector3(offset);
   if(!pan){spherical.theta-=dx*.006;spherical.phi=THREE.MathUtils.clamp(spherical.phi+dy*.006,.08,Math.PI*.49);}
-  spherical.radius=THREE.MathUtils.clamp(spherical.radius*zoom,.8,32);
-  this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3().setFromSpherical(spherical));this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);
+  spherical.radius=THREE.MathUtils.clamp(spherical.radius*zoom,.35,Math.max(80,this.camera.far*.7));
+  this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3().setFromSpherical(spherical));this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.drawVirtualFrame();
  }
  updateArtFloorHandle(){if(!this.artFloorHandle)return;const mesh=this.selected;if(!mesh||!isWallArt(mesh.userData.index)||this.photoMode){this.artFloorHandle.visible=false;return;}this.artFloorHandle.visible=true;this.artFloorHandle.position.set(mesh.position.x,0,mesh.position.z);this.artFloorHandle.rotation.y=mesh.rotation.y;const link=this.artFloorHandle.getObjectByName('art-floor-link');const h=Math.max(.12,mesh.position.y);link.scale.y=h;link.position.y=h/2;}
  hitArtHandle(e,target){if(!this.artFloorHandle.visible)return false;const rect=target.getBoundingClientRect(),point=this.artFloorHandle.getWorldPosition(new THREE.Vector3()).project(this.activeCamera());if(point.z< -1||point.z>1)return false;return Math.hypot(rect.left+(point.x+1)*rect.width/2-e.clientX,rect.top+(1-point.y)*rect.height/2-e.clientY)<52;}
@@ -280,7 +286,7 @@ void main(){
  setMeasureHandler(fn){this.onMeasure=fn;}
  setDebugVisible(value){this.debugView.setVisible(value);}
  debugExport(){return this.debugView.exportLog();}
- resize(){if(this.session||this.suspended||this.exitToHome)return;const w=this.host.clientWidth,h=this.host.clientHeight;if(w<2||h<2)return;this.camera.aspect=w/Math.max(h,1);this.camera.updateProjectionMatrix();if(this.externalCameraState)this.applyExternalCameraState(this.externalCameraState);this.renderer.setSize(w,h);}
+ resize(){if(this.session||this.suspended||this.exitToHome)return;const w=this.host.clientWidth,h=this.host.clientHeight;if(w<2||h<2)return;this.camera.aspect=w/Math.max(h,1);this.camera.updateProjectionMatrix();if(this.externalCameraState&&!this.virtualMode)this.applyExternalCameraState(this.externalCameraState);this.renderer.setSize(w,h);}
  makeLabel(text){const canvas=document.createElement('canvas');let context=canvas.getContext('2d');context.font='42px Tahoma, sans-serif';canvas.width=Math.ceil(Math.max(90,context.measureText(text).width+44));canvas.height=100;context=canvas.getContext('2d');context.fillStyle='#fff9e9ee';context.beginPath();context.roundRect(2,2,canvas.width-4,96,16);context.fill();context.font='42px Tahoma, sans-serif';context.textAlign='center';context.textBaseline='middle';context.fillStyle='#423c31';context.fillText(text,canvas.width/2,50);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));sprite.scale.set(canvas.width/500,.2,1);sprite.renderOrder=8;sprite.userData.text=text;return sprite;}
  setLabel(sprite,text){if(sprite.userData.text===text)return;const previous=sprite.material.map;const replacement=this.makeLabel(text);sprite.material.map=replacement.material.map;sprite.material.needsUpdate=true;sprite.userData.text=text;previous.dispose();replacement.material.dispose();}
  makeHandle(name,color){const mesh=new THREE.Mesh(new THREE.SphereGeometry(.055,20,16),new THREE.MeshBasicMaterial({color,depthTest:false}));mesh.renderOrder=6;mesh.userData.handle=name;const label=this.makeLabel(name);label.scale.set(.27,.085,1);label.position.y=.19;mesh.add(label);return mesh;}
@@ -1125,7 +1131,7 @@ safeObjectMotion(mesh,desired){
    const report={fps:this.fps,objects:this.items.length,visible:this.root.visible&&pose?this.items.length:0,placed:this.model.locked,hit:this.scanner.ready&&!viewSettling,scanHits:this.scanHits,validHits:this.scanner.validHits,inlierHits:this.scanner.inlierHits,scanDrop:this.scanDrop,scanDistance:this.scanDistance,tracking:!!pose,anchor:this.anchorState,light:this.effects.lightState,depth:this.effects.depthState,photo:this.photoMode,...this.measurement()};const state=JSON.stringify(report);if(state!==this.lastReportState){this.onReport?.(report);this.lastReportState=state;}
   }
   if(this.interactive&&this.model.locked){
-   if(this.virtualMode){this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
+   if(this.virtualMode){this.root.visible=true;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
    this.updatePlacementMarker(time);
    if(!this.roomPlan&&this.selected?.userData.edges){
     this.selected.userData.edges.material.opacity=.38+.10*Math.sin(time*.0035);
