@@ -1,5 +1,5 @@
 """Generate the public, handwriting-ready A4 contract from current website clauses.
-Private personal identifiers are intentionally not stored in the public repository.
+First-party details supplied and approved by the contract owner for publication.
 """
 from pathlib import Path
 from bs4 import BeautifulSoup
@@ -36,7 +36,7 @@ def td(label,value='',span=1):
 def row(*cells):return '<tr>'+''.join(cells)+'</tr>'
 def table(*rows):return '<table class="fields">'+''.join(rows)+'</table>'
 fields=table(row(td('تاریخ انعقاد','____ / ____ / ____'),td('شماره قرارداد')))
-fields+='<h2>مشخصات طرف اول | ارائه‌دهنده خدمات چیدو</h2>'+table(row(td('نام و نام خانوادگی','محمد محمدزاده'),td('شماره ملی')),row(td('شماره تماس'),td('نشانی')))
+fields+='<h2>مشخصات طرف اول | ارائه‌دهنده خدمات چیدو</h2>'+table(row(td('نام و نام خانوادگی','محمد محمدزاده'),td('شماره ملی','<bdi dir="ltr">0945225709</bdi>')),row(td('شماره تماس','<bdi dir="ltr">09152061541</bdi>'),td('نشانی','معلم ۴۶، پلاک ۱۹')))
 fields+='<h2>مشخصات طرف دوم | مجموعه / نمایشگاه</h2>'+table(row(td('نام نمایشگاه / مجموعه'),td('نام مدیر یا نماینده')),row(td('شماره ملی'),td('شماره تماس')),row(td('نشانی','',2)),row(td('تعداد شعب'),td('سمت نماینده / مدیر')))
 fields+='<h2>جزئیات توافق و اشتراک</h2>'+table(row(td('نوع طرح / شرح اشتراک'),td('مدت اشتراک')),row(td('تعداد کاربران / لایسنس'),td('شعب مشمول قرارداد')),row(td('تاریخ فعال‌سازی'),td('مبلغ اشتراک (تومان)')))
 fields+='<h2>سفارش مدل‌سازی و خدمات</h2><table class="products"><tr><th>شرح محصول / خدمت</th><th>تعداد</th><th>مبلغ (تومان)</th><th>زمان تحویل</th></tr>'+''.join('<tr><td></td><td></td><td></td><td></td></tr>' for _ in range(4))+'</table>'
