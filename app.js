@@ -121,7 +121,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 $('#fullscreen').onclick=full;document.addEventListener('fullscreenchange',()=>$('#fullscreen').textContent=document.fullscreenElement?'خروج از تمام‌صفحه ↙':'تمام‌صفحه ⛶');
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261210virtual3');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261210virtual4');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -998,6 +998,7 @@ function mountVirtualViewport(){
  return true;
 }
 function unmountVirtualViewport(){
+ const tools=$('#virtualCameraTools');if(tools){tools.hidden=true;tools.style.display='none';}
  document.body.classList.remove('virtual-workspace-active');$('#overlay').classList.remove('virtual-mode');
  const host=$('#viewport');
  if(host?.classList.contains('virtual-workspace')){
@@ -1014,6 +1015,8 @@ function enterVirtualMode(){
  if(!mountVirtualViewport())return;
  $('#overlay').classList.remove('room-design-offline','cad-active','photography');$('#overlay').classList.add('virtual-mode','floor-ready');$('#overlay').hidden=false;
  if(!studio.enterVirtual()){unmountVirtualViewport();return;}
+ const surface=$('#arSurface');if(surface){surface.style.touchAction='none';surface.style.pointerEvents='auto';}
+ let cameraTools=$('#virtualCameraTools');if(!cameraTools){cameraTools=document.createElement('div');cameraTools.id='virtualCameraTools';cameraTools.style.cssText='position:absolute;right:12px;bottom:calc(95px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:5px;pointer-events:auto;direction:ltr';for(const [label,action] of [['+',()=>studio?.orbitVirtual(0,0,.8)],['−',()=>studio?.orbitVirtual(0,0,1.25)],['⌂',()=>studio?.fitVirtual()]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='width:44px;height:44px;border:1px solid #a8b3aa;border-radius:10px;background:#f4f0e5;color:#284c40;font-size:23px';b.onclick=action;cameraTools.append(b);}$('#overlay').append(cameraTools);}cameraTools.hidden=false;cameraTools.style.display='flex';
  $('#scanReadiness').hidden=true;$('#confirmFloor').hidden=true;$('#arDock').hidden=false;$('#arDock').classList.add('ready');$('#arBottomActions').hidden=false;$('#arMiniMap').hidden=false;$('#arEditControls').hidden=true;$('#arSettings').hidden=true;
  $('#roomPlaceActions').hidden=true;$('#abCalibrationSheet').hidden=true;$('#abInline').hidden=true;calibrationPrompted=true;
  $('#arStatus').textContent='نمایش سه‌بعدی';$('#switchToVirtual').hidden=true;$('#menuVirtual').hidden=true;$('#resetAR').textContent='اسکن کف ↻';$('#chidoMenuContinue').textContent='ادامه چیدمان';$('#chidoMenuHome').textContent='بازگشت به صفحه اصلی';
@@ -1107,7 +1110,7 @@ function closeRoomPlanner(){
 }
 function showDesignedRoom3D(){
  if(!studio?.roomPlan){toast('ابتدا ابعاد اتاق را ثبت کن.');return;}
- if(!studio.session){if(studio.virtualMode){closeRoomPlanner();studio.flushRoomGeometry();updateRoomArControls();minimap.render();}else enterVirtualMode();return;}
+ if(!studio.session){if(studio.virtualMode){closeRoomPlanner();studio.flushRoomGeometry();studio.setDesignedRoomVisible(true);studio.fitVirtual();updateRoomArControls();minimap.render();}else enterVirtualMode();return;}
  closeRoomPlanner();
  if(!studio.placed){toast('اسکن کف را انجام بده و «تثبیت کف» را بزن؛ نشست AR باز می‌ماند.');return;}
  if(studio.roomPendingPlacement){
