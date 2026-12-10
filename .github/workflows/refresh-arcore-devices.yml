@@ -1,0 +1,33 @@
+name: Refresh ARCore device list
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/refresh-arcore-devices.py
+      - .github/workflows/refresh-arcore-devices.yml
+  schedule:
+    - cron: '27 5 * * 1'
+permissions:
+  contents: write
+concurrency:
+  group: arcore-device-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and validate official Android list
+        run: python3 scripts/refresh-arcore-devices.py
+      - name: Commit refreshed public dataset
+        run: |
+          git config user.name "chido-device-refresh"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add website/arcore-devices.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh official Google ARCore Android device list"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

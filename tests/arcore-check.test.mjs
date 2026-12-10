@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {lookupDevice} from '../website/arcore-check.mjs';
+const devices=[{brand:'Samsung',name:'Galaxy S24 Ultra',aliases:['SM-S928B']},{brand:'Samsung',name:'Galaxy S24'},{brand:'Google',name:'Pixel 8'}];
+test('ARCore lookup confirms exact names and aliases, not partial names',()=>{assert.equal(lookupDevice(devices,'samsung GALAXY s24 ultra').state,'yes');assert.equal(lookupDevice(devices,'SM-S928B').state,'yes');assert.equal(lookupDevice(devices,'Galaxy S24').state,'yes');assert.equal(lookupDevice(devices,'Galaxy').state,'idle');assert.equal(lookupDevice(devices,'iPhone 16').state,'no');assert.equal(lookupDevice(devices,'').state,'idle')});

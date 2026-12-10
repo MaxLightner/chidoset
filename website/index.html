@@ -13,7 +13,7 @@
   <script type="importmap">
     {"imports":{"three":"./vendor/three.module.js"}}
   </script>
-  <link rel="stylesheet" href="./pitch.css?v=20261209ux3" />
+  <link rel="stylesheet" href="./pitch.css?v=20261210arcore" />
 </head>
 <body>
   <div class="noise" aria-hidden="true"></div>
@@ -130,7 +130,7 @@
   </div>
   <p class="estimate-disclaimer">حق اشتراک برای یک سال است؛ هزینه مدل‌سازی فقط هنگام ساخت محصولات دریافت می‌شود. این مبلغ برآورد اولیه است. تخفیف افتتاحیه فقط برای یک ماه از شروع رسمی جشنواره معتبر است؛ مدل‌سازی بدون تخفیف.</p>
 </div></div></section>
-  <section class="pitch-section pitch-final"><div class="pitch-wrap pitch-final-inner"><div><span class="pitch-kicker">قدم اول با چیدو</span><h2>آماده‌اید با یک محصول شروع کنید؟</h2><p>درخواست دسترسی مجموعه را ثبت کنید تا مسیر همکاری مشخص شود.</p></div><div style="display:grid;gap:10px"><a class="pitch-btn pitch-primary" href="./contract.html">شروع همکاری <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a><a class="pitch-btn pitch-secondary pitch-consult" href="./consult.html">درخواست مشاوره</a></div></div></section>
+  <section class="pitch-section pitch-final"><div class="pitch-wrap pitch-final-inner"><div><span class="pitch-kicker">قدم اول با چیدو</span><h2>آماده‌اید با یک محصول شروع کنید؟</h2><p>درخواست دسترسی مجموعه را ثبت کنید تا مسیر همکاری مشخص شود.</p><form class="device-check" id="arcore-check" role="search" aria-label="بررسی سازگاری دستگاه اندروید با ARCore"><div class="device-check-row"><input id="arcore-model" type="search" autocomplete="off" spellcheck="false" maxlength="100" placeholder="بررسی سازگاری گوشی اندروید" aria-label="نام یا مدل گوشی اندروید" list="arcore-suggestions"><datalist id="arcore-suggestions"></datalist><button type="submit" aria-label="جست‌وجوی دستگاه در فهرست گوگل" title="بررسی سازگاری"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5" stroke-linecap="round"/></svg></button><span id="arcore-status" class="device-check-status" data-state="idle" role="img" aria-label="هنوز بررسی نشده"><svg class="device-idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6m0-8v.1" stroke-linecap="round"/></svg><svg class="device-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="device-no" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/></svg></span></div><small id="arcore-message" class="device-check-message" aria-live="polite"></small></form></div><div style="display:grid;gap:10px"><a class="pitch-btn pitch-primary" href="./contract.html">شروع همکاری <svg class="pitch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a><a class="pitch-btn pitch-secondary pitch-consult" href="./consult.html">درخواست مشاوره</a></div></div></section>
 </main>
 
   <main id="shop-page" class="page" hidden>
@@ -161,5 +161,6 @@
   <script src="./navigation.js?v=20261209c" defer></script>
   <script type="module" src="./app.js?v=20261209c"></script>
 <script type="module" src="./estimate.js?v=20261209e"></script>
+<script type="module" src="./arcore-check.mjs?v=1"></script>
 </body>
 </html>
