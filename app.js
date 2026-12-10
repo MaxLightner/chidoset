@@ -2,7 +2,7 @@ import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes}
 import {LiveApprovalHost} from './live-approval-host.js?v=20261209live';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {liveSession} from './live-approval.js?v=0.16.10';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=0.19.4';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261210kalite';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
@@ -23,7 +23,7 @@ import {LiveMiniMap} from './minimap.js?v=0.18.21';
 import {defaultRoomPlan} from './room-plan.js?v=0.18.13';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=0.19.4';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=20261210kalite';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
 let catalogRefreshAt=0;let refreshingCatalog=null;

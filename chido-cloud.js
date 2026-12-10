@@ -430,7 +430,7 @@ void supabase.auth.getSession().then(({data})=>telemetrySession(data.session));
 const assetPath = value => typeof value === 'string' ? value.replace(/^storage:\/\/chido-assets\//,'') : '';
 const bundledAsset = path => /^assets\/(chido|library)\//.test(path);
 const visibleSwatches = family => (family.material_swatches||[]).filter(sw=>sw.active!==false&&!sw.deleted_at);
-const familyFields = 'id,code,name,kind,scope,owner_company_id,group_name,manufacturer,normal_path,roughness_path,tile_cm,roughness_factor,metalness_factor,sheen_factor,normal_scale,content_hash,palette_path,palette_hash,palette_count,palette_bounds,kalite_revision,updated_at,material_swatches(code,name,hex_color,albedo_path,thumb_path,legacy_albedo_path,legacy_thumb_path,legacy_source,file_hash,active,sort_order,deleted_at),material_json_path,material_json_hash';
+const familyFields = 'id,code,name,kind,scope,owner_company_id,group_name,manufacturer,normal_path,roughness_path,tile_cm,roughness_factor,metalness_factor,sheen_factor,normal_scale,content_hash,palette_path,palette_hash,palette_count,palette_bounds,kalite_revision,updated_at,material_swatches(code,name,hex_color,albedo_path,thumb_path,legacy_albedo_path,legacy_thumb_path,legacy_source,file_hash,active,sort_order,deleted_at),material_json_path,material_json_hash,show_all_companies';
 
 async function signCatalogAssets(values, {strict=false}={}) {
   const paths=[...new Set(values.map(assetPath).filter(path=>path&&!bundledAsset(path)&&!path.includes('://')))];
@@ -458,7 +458,7 @@ export function refreshCloudMaterialsV3(){
     if(l.error)throw l.error;
     const allowed=new Set((l.data||[]).map(link=>link.family_id));
     const families=(f.data||[]).filter(family=>family.scope==='shared'
-      ? allowed.has(family.id)
+      ? (family.show_all_companies===true || allowed.has(family.id))
       : family.scope==='company'&&family.owner_company_id===membership.company_id);
     const resolve=await signCatalogAssets(families.flatMap(family=>[
       family.palette_path,family.normal_path,family.roughness_path,family.material_json_path,
