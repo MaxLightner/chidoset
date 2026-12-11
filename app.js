@@ -397,7 +397,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  if(route==='detail'){app.innerHTML=`<section class="page detail-page"><a class="back" href="#spaces">بازگشت ←</a><img class="detail-photo" src="assets/living.webp" alt="چیدمان مبلمان کرم در فضای نشیمن"><div class="dots"><i></i><i></i><i></i></div><h1>${layout==='social'?'چیدمان صمیمی':layout==='light'?'چیدمان سبک و روشن':'چیدمان کلاسیک ۱'}</h1><p>یک ایده برای ${space}؛ با ترکیبی از حجم‌های متنوع و رنگ‌های طبیعی.</p><p class="prototype-note">در پیش‌نمایش، مدل‌های منتشرشدهٔ مجموعه بارگذاری می‌شوند.</p><button id="continueLayout" class="primary">ادامهٔ چیدمان و ویرایش <span>→</span></button></section>`;$('#continueLayout').onclick=()=>location.hash='studio';return;}
  if(route==='entry'){history.replaceState(null,'',location.pathname+location.search+'#studio');return render({reuseCatalog:true});}
  if(route==='studio'){app.innerHTML=`<section class="ar-launch">
- <div id="viewport" class="viewport ar-launch-stage"><div class="launch-placeholder launch-minimal" role="status"><span>CHIDO · AR</span><small>برای شروع دوربین، دکمه ورود را بزن.</small></div></div>
+ <div id="viewport" class="viewport ar-launch-stage"></div>
  <section id="launchLoading" class="launch-loading" role="status"><strong id="launchStage">در حال بارگذاری ابزارهای چیدو…</strong><progress id="launchProgress" value="0" max="3"></progress><small>۱. موتور سه‌بعدی · ۲. ابزارها و صحنه · ۳. نشست واقعیت افزوده</small></section>
   <div class="launch-actions"><button id="startAR" class="primary" disabled>در حال بررسی واقعیت افزوده…</button><div class="launch-alternatives"><a href="#spaces">تغییر چیدمان</a><button id="preview3D" disabled>ورود به نمایش سه‌بعدی</button><button id="openRoomPlannerBefore">▣ طراحی اتاق</button></div></div>
  </section>`;
@@ -1056,7 +1056,6 @@ function mountVirtualViewport(){
  host.classList.remove('ar-launch-stage');host.classList.add('show-preview','virtual-workspace');
  document.body.insertBefore(host,overlay);
  document.body.classList.add('virtual-workspace-active');
- host.querySelector('.launch-placeholder')?.style.setProperty('display','none','important');
  for(const el of document.querySelectorAll('.launch-actions,#launchLoading'))el.style.setProperty('display','none','important');
  return true;
 }
@@ -1067,7 +1066,6 @@ function unmountVirtualViewport(){
  if(host?.classList.contains('virtual-workspace')){
   host.classList.remove('virtual-workspace','show-preview');host.classList.add('ar-launch-stage');
   const section=document.querySelector('#app .ar-launch');if(section)section.prepend(host);else host.remove();
-  host.querySelector('.launch-placeholder')?.style.removeProperty('display');
  }
  for(const el of document.querySelectorAll('.launch-actions,#launchLoading'))el.style.removeProperty('display');
 }
