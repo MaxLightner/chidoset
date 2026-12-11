@@ -88,7 +88,8 @@ function toJpegBlob(canvas){
 // Must be invoked synchronously inside the active XR animation frame.
 // Only JPEG encoding may continue asynchronously after the frame.
 export function captureInternalAR({session,binding,frame,referenceSpace,renderer,scene,ratio='4:3'}){
- if(!CAMERA_RATIOS[ratio])throw new InternalCaptureUnavailable('نسبت تصویر نامعتبر است.');
+ const outputRatio=typeof ratio==='number'?ratio:CAMERA_RATIOS[ratio];
+ if(!Number.isFinite(outputRatio)||outputRatio<=0||outputRatio>10||outputRatio<.1)throw new InternalCaptureUnavailable('نسبت تصویر نامعتبر است.');
  if(!canCaptureCamera(session,binding))throw new InternalCaptureUnavailable('کپچر داخلی دوربین در این مرورگر فعال نیست. از Chrome سازگار با WebXR Raw Camera Access استفاده کن.');
  const pose=frame.getViewerPose(referenceSpace);
  const view=pose?.views?.find(v=>v.camera);
@@ -99,9 +100,9 @@ export function captureInternalAR({session,binding,frame,referenceSpace,renderer
  const overlay=renderObjectPixels(renderer,scene,view,rw,rh);
  const backgroundCanvas=pixelsToCanvas(pixels,width,height);
  const overlayCanvas=pixelsToCanvas(overlay,rw,rh);
- const region=cropRect(width,height,CAMERA_RATIOS[ratio]);
+ const region=cropRect(width,height,outputRatio);
  const outputWidth=Math.min(1440,Math.max(1,Math.round(region.sw)));
- const outputHeight=Math.max(1,Math.round(outputWidth/CAMERA_RATIOS[ratio]));
+ const outputHeight=Math.max(1,Math.round(outputWidth/outputRatio));
  const output=document.createElement('canvas');output.width=outputWidth;output.height=outputHeight;
  const ctx=output.getContext('2d',{alpha:false});
  if(!ctx)throw new InternalCaptureUnavailable('ساخت عکس در مرورگر ممکن نشد.');
