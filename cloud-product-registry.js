@@ -73,6 +73,9 @@ export function registerCloudProducts(records=[],{unified=false}={}) {
     const index=Number(p.catalog_index);
     if(!Number.isInteger(index)||index<0||typeof p.name!=='string')continue;
     const category=categories.includes(p.category)?p.category:categories.includes(p.metadata?.category)?p.metadata.category:'decor';
+    // Explicit Studio placement wins over old name-based accessory guesses.
+    const placement=p.metadata?.chido_placement_kind,accessory=p.metadata?.accessory_category;
+    const metadata={category,...(placement==='set'?{chido_placement_kind:'set'}:placement==='accessory'&&['rug','lamp','vase','sculpture'].includes(accessory)?{chido_placement_kind:'accessory',accessory_category:accessory}:{})};
     const prior=products.get(index);
     const sourceSignedAt=Number(p.signed_at);
     if(prior&&Number.isFinite(sourceSignedAt)&&Number(prior.signed_at)>sourceSignedAt)continue;
@@ -81,7 +84,7 @@ export function registerCloudProducts(records=[],{unified=false}={}) {
     const status=p.status||(p.active===false?'archived':'live');
     if(unified && index>=22 && index<=32 && status==='live') liveLegacyIndexes.add(index);
     catalogInfo.set(index,{catalog_index:index,product_code:p.product_code||null,
-      name:p.name.slice(0,160),thumbnail_url:thumbnail,metadata:{category},status});
+      name:p.name.slice(0,160),thumbnail_url:thumbnail,metadata,status});
     // Legacy bundled GLBs are still loaded by imported-models.js.
     if(p.status==='archived'||p.active===false){products.delete(index);if(p.product_code)productsByCode.delete(p.product_code);continue;}
     const raw=p.asset_url||'';
@@ -90,7 +93,7 @@ export function registerCloudProducts(records=[],{unified=false}={}) {
     const size=Array.isArray(p.size_m)&&p.size_m.length===3&&p.size_m.every(n=>Number.isFinite(Number(n))&&Number(n)>.004&&Number(n)<=20)?p.size_m.map(Number):[2,.85,.9];
     const entry={catalog_index:index,product_code:p.product_code||null,name:p.name.slice(0,160),size_m:size,
       asset_url:assetUrl,asset_path:p.live_glb_path||p.asset_path||'',glb_hash:p.glb_hash||'',
-      thumbnail_url:thumbnail,metadata:{category},authoredScale:!!(p.live_glb_path||p.authoredScale||String(p.asset_path||'').startsWith('storage://chido-assets/models/')),signed_at:Number.isFinite(sourceSignedAt)&&sourceSignedAt>0&&sourceSignedAt<=Date.now()+60000?sourceSignedAt:Date.now()};
+      thumbnail_url:thumbnail,metadata,authoredScale:!!(p.live_glb_path||p.authoredScale||String(p.asset_path||'').startsWith('storage://chido-assets/models/')),signed_at:Number.isFinite(sourceSignedAt)&&sourceSignedAt>0&&sourceSignedAt<=Date.now()+60000?sourceSignedAt:Date.now()};
     products.set(index,entry);if(p.product_code)productsByCode.set(p.product_code,entry);
   }
 }
