@@ -1,13 +1,15 @@
-import {STATIC_VERSION,STATIC_FILES} from './offline-files.js';
+import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from './offline-files.js';
 import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js';
 const CACHE='chido-app-'+STATIC_VERSION,root=new URL('./',self.location.href),files=new Set(STATIC_FILES.map(p=>new URL(p,root).pathname));
 const canonical=u=>new URL(u.pathname,u.origin).href;
 // Stage a complete version; never overwrite the previous working app on a failed download.
-async function fetchStatic(path,url){
+async function fetchStatic(path,url,previous=null){
  let failure;
  for(let attempt=0;attempt<3;attempt++){
   try{
-   const res=await fetch(url.href,{cache:'reload',signal:AbortSignal.timeout(30000)});
+   const etag=previous?.headers.get('ETag');
+   const res=await fetch(url.href,{cache:'no-store',headers:etag?{'If-None-Match':etag}:{},signal:AbortSignal.timeout(30000)});
+   if(res.status===304&&previous)return previous;
    if(!res.ok)throw Error('HTTP '+res.status+' for '+path);
    if(!path.endsWith('.html')&&/text\/html/i.test(res.headers.get('Content-Type')||''))throw Error('Unexpected HTML for '+path);
    return res;
@@ -16,13 +18,22 @@ async function fetchStatic(path,url){
  throw failure;
 }
 async function fill(){
- const cache=await caches.open(CACHE),paths=[...STATIC_FILES];let done=0;
- const report=async()=>{try{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const client of windows)client.postMessage({type:'CHIDO_UPDATE_PROGRESS',version:STATIC_VERSION,done,total:STATIC_FILES.length});}catch{}};
- // A complete cache for this release may already be active. Never overwrite it.
+ const cache=await caches.open(CACHE),paths=[...STATIC_FILES];
  const existing=new Set((await cache.keys()).map(k=>k.url));
- if(paths.every(p=>existing.has(new URL(p,root).href))){done=paths.length;await report();return;}
- // Wait for all writes before discarding an incomplete staged release.
- const results=await Promise.allSettled(Array.from({length:6},async()=>{while(paths.length){const path=paths.shift(),url=new URL(path,root);const res=await fetchStatic(path,url);await cache.put(url.href,res);done++;if(done%4===0||done===STATIC_FILES.length)await report();}}));
+ if(paths.every(p=>existing.has(new URL(p,root).href)))return;
+ // Copy known unchanged files from a completed predecessor without any network request.
+ // Other releases use conditional requests where the server supplies an ETag.
+ const oldNames=(await caches.keys()).filter(n=>n.startsWith('chido-app-')&&n!==CACHE);
+ const known=STATIC_DELTA?.target===STATIC_VERSION?STATIC_DELTA.bases:{};
+ const oldName=oldNames.find(n=>Object.hasOwn(known,n.slice('chido-app-'.length)))||oldNames.at(-1);
+ const prior=oldName?await caches.open(oldName):null;
+ const changed=oldName&&Object.hasOwn(known,oldName.slice('chido-app-'.length))?new Set(known[oldName.slice('chido-app-'.length)]):null;
+ const results=await Promise.allSettled(Array.from({length:8},async()=>{while(paths.length){
+  const path=paths.shift(),url=new URL(path,root),old=prior?await prior.match(url.href):null;
+  // New/changed files must come from the server; only a declared unchanged file may be copied blindly.
+  const res=old&&changed&&!changed.has(path)?old:await fetchStatic(path,url,changed?null:old);
+  await cache.put(url.href,res);
+ }}));
  const failed=results.find(result=>result.status==='rejected');
  if(failed){await caches.delete(CACHE);throw failed.reason;}
 }
