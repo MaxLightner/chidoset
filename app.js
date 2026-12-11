@@ -15,7 +15,7 @@ import {endXRSession} from './xr-end.js';
 import {accountLogin} from './account-login.js';
 import {explainXR,requestARSession} from './xr.js?v=0.18.12';
 import {photos,savePhoto,removePhoto} from './storage.js?v=0.12.2';
-import {CAMERA_RATIOS,CAMERA_PHOTO_KIND,isCameraPhoto,effectiveCameraRatio} from './camera-capture.js?v=0.5.4';
+import {CAMERA_PHOTO_KIND,isCameraPhoto} from './camera-capture.js?v=0.5.4';
 import {RUG_STYLES,rugPreviewDataUrl} from './rug-textures.js?v=0.5.4';
 import {allowedCapacities,layoutOptions,buildLayout,layoutSummary,layoutPreviewSvg} from './layout-templates.js?v=0.5.4';
 import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwriteCustomLayout,removeCustomLayout} from './layout-storage.js?v=0.5.4';
