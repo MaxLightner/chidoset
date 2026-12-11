@@ -25,17 +25,36 @@ async function fill(){
 self.addEventListener('install',e=>e.waitUntil(fill()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE)await caches.delete(name);await self.clients.claim();})()));
 self.addEventListener('message',e=>{if(e.data?.type==='CHIDO_ACTIVATE_UPDATE'){e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const appWindows=windows.filter(c=>new URL(c.url).pathname===new URL('index.html',root).pathname);if(appWindows.length>1){e.ports[0]?.postMessage({ok:false});return;}e.ports[0]?.postMessage({ok:true});await self.skipWaiting();})());return;}if(e.data?.type==='CHIDO_OFFLINE_STATUS'){e.waitUntil((async()=>{const c=await caches.open(CACHE),keys=await c.keys();e.ports[0]?.postMessage({ready:STATIC_FILES.every(p=>keys.some(k=>k.url===new URL(p,root).href)),version:STATIC_VERSION});})());}});
+// Network-first: the prepared, complete release is the offline fallback.
+// Do not write fresh network responses into the staged release cache.
+async function networkFirst(req, fallback, {htmlAllowed=true,timeout=6500}={}){
+ let response;
+ try{
+  response=await fetch(req,{cache:'no-cache',signal:AbortSignal.timeout(timeout)});
+  if(response.ok&&(htmlAllowed||!/text\/html/i.test(response.headers.get('Content-Type')||'')))return response;
+  // A real access denial or missing asset must not be hidden by an offline copy.
+  if(!response.ok&&response.status<500&&response.status!==408&&response.status!==429)return response;
+ }catch{}
+ const cached=await fallback().catch(()=>null);
+ return cached||response||new Response('Offline asset unavailable',{status:503});
+}
 self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET')return;const u=new URL(req.url);
- if(u.origin===root.origin&&req.mode==='navigate'&&(u.pathname===root.pathname||u.pathname===new URL('index.html',root).pathname)){
-  event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(new URL('index.html',root).href))||new Response('CHIDO requires its initial online setup.',{status:503});})());return;
+ // The marketing website at / and /website/ must always go directly to its host.
+ // The installed PWA starts at /index.html; never substitute it for the marketing site.
+ if(u.origin===root.origin&&req.mode==='navigate'){
+  if(u.pathname!==new URL('index.html',root).pathname)return;
+  event.respondWith(networkFirst(req,async()=> (await caches.open(CACHE)).match(new URL('index.html',root).href)));return;
  }
  if(u.origin===root.origin&&files.has(u.pathname)){
-  event.respondWith((async()=>{const c=await caches.open(CACHE);const stored=await c.match(canonical(u));if(stored)return stored;try{const res=await fetch(req);if(res.ok)return res;}catch{}return (await c.match(canonical(u)))||new Response('Offline asset unavailable',{status:503});})());return;
+  event.respondWith(networkFirst(req,async()=> (await caches.open(CACHE)).match(canonical(u)),{htmlAllowed:u.pathname.endsWith('.html')}));return;
  }
- const identity=assetIdentity(u.href);if(identity){event.respondWith((async()=>{
-  // Never cache auth, database, API responses, or arbitrary signed objects. Only explicitly prepared assets.
-  const r=await validRecord();if(r?.assetKeys?.includes(identity)){const c=await caches.open(r.cacheName),hit=await c.match(privateCacheKey(identity,root.origin));if(hit)return hit;}
-  return fetch(req);
+ const identity=assetIdentity(u.href);
+ if(identity){event.respondWith((async()=>{
+  // Never cache auth, database, API responses, or arbitrary signed objects.
+  // Only a valid, explicitly prepared offline grant can authorize cached private assets.
+  const r=await validRecord().catch(()=>null);
+  if(!r?.assetKeys?.includes(identity))return fetch(req);
+  return networkFirst(req,async()=> (await caches.open(r.cacheName)).match(privateCacheKey(identity,root.origin)),{htmlAllowed:false,timeout:10000});
  })());}
 });
