@@ -8,7 +8,7 @@ if (['chidoset.ir', 'www.chidoset.ir'].includes(location.hostname) && location.p
   location.replace('/website/' + location.search + location.hash);
 }
 </script>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f2eb"><meta name="description" content="چیدو؛ مبلمان را پیش از انتخاب، در خانهٔ خود ببینید."><title>چیدو — خانه، به سلیقهٔ تو</title><link rel="manifest" href="./chido.webmanifest"><link rel="apple-touch-icon" href="./chido-icon-192.png"><link rel="stylesheet" href="style.css?v=20261211presets5"><link rel="stylesheet" href="cloud.css?v=0.12.2"><link rel="stylesheet" href="material-panel.css?v=0.19.3"><link rel="stylesheet" href="room-designer.css?v=20261211showroom2"></head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f2eb"><meta name="description" content="چیدو؛ مبلمان را پیش از انتخاب، در خانهٔ خود ببینید."><title>چیدو — خانه، به سلیقهٔ تو</title><link rel="manifest" href="./chido.webmanifest"><link rel="apple-touch-icon" href="./chido-icon-192.png"><link rel="stylesheet" href="style.css?v=20261211polish6"><link rel="stylesheet" href="cloud.css?v=20261211polish6"><link rel="stylesheet" href="material-panel.css?v=20261211polish6"><link rel="stylesheet" href="room-designer.css?v=20261211polish6"></head>
 <body><script type="module" src="runtime-init.js?v=0.16.1"></script>
 
 <header><a class="brand" href="#welcome" aria-label="خانه چیدو">CHIDO</a><nav><a href="#gallery">گالری من <span id="galleryCount">۰</span></a><a id="companyLink" href="company.html" hidden>داشبورد مجموعه</a><a href="website/">سایت چیدو</a></nav><div class="app-account-bar"><span id="appIdentity" hidden></span><button id="appSignOut" type="button" hidden>خروج از حساب</button></div></header>
@@ -116,26 +116,26 @@ if (['chidoset.ir', 'www.chidoset.ir'].includes(location.hostname) && location.p
     <div class="map-title"><strong>طراحی اتاق · چیدو</strong><button type="button" data-plan-templates title="فهرست تمپلیت‌های چیدمان">▤ تمپلیت‌ها</button><button type="button" data-map-expand aria-label="بازکردن نقشه دوبعدی">▣</button></div>
      <div class="room-design-toolbar" role="toolbar" aria-label="ابزار طراحی اتاق">
       <div class="room-design-row room-design-row-main">
-       <label title="طول اتاق به متر"><span>طول اتاق</span><input data-room-width type="text" inputmode="none" readonly min="3.5" max="14" step="0.1" value="6.8"><span>متر</span></label>
-       <label title="عرض اتاق به متر"><span>عرض اتاق</span><input data-room-depth type="text" inputmode="none" readonly min="3.5" max="14" step="0.1" value="5.8"><span>متر</span></label>
+       <label title="طول اتاق به متر"><span>طول</span><input data-room-width type="text" inputmode="none" readonly min="3.5" max="14" step="0.1" value="6.8"></label>
+       <label title="عرض اتاق به متر"><span>عرض</span><input data-room-depth type="text" inputmode="none" readonly min="3.5" max="14" step="0.1" value="5.8"></label>
        <button type="button" data-plan-create class="primary" title="اعمال ابعاد اتاق">ثبت ابعاد</button>
-       <button type="button" data-plan-fit title="نمایش کل نقشه">⊡</button><button type="button" data-plan-3d class="plan-to-3d" title="بازگشت به AR با جانمایی قبلی" aria-label="بازگشت به سه‌بعدی بدون جایگذاری مجدد">◈ سه‌بعدی</button>
+       <button type="button" data-plan-fit title="نمایش کل نقشه">⊡</button>
       </div>
       <div class="room-design-row room-design-row-mode" role="group" aria-label="حالت ساخت محیط">
        <button type="button" data-room-mode="room" class="active">اتاق کامل</button>
        <button type="button" data-room-mode="floor">فقط کف</button>
        <button type="button" data-room-mode="walls">فقط دیوار</button>
-       <button type="button" data-plan-undo aria-label="واگرد" title="Undo">↶</button><button type="button" data-plan-redo aria-label="ازنو" title="Redo">↷</button><button type="button" data-plan-finish-drawing hidden>اتمام ترسیم</button>
+       <button type="button" data-plan-undo aria-label="واگرد" title="Undo">↶</button><button type="button" data-plan-redo aria-label="ازنو" title="Redo">↷</button><button type="button" data-plan-3d class="plan-to-3d" title="بازگشت به AR با جانمایی قبلی" aria-label="بازگشت به سه‌بعدی بدون جایگذاری مجدد">◈ سه‌بعدی</button><button type="button" data-plan-finish-drawing hidden>اتمام ترسیم</button>
       </div>
       <div class="room-design-row room-design-row-actions">
        <select hidden data-plan-model aria-label="مدل مبلمان برای افزودن"><option value="0">مبل سه‌نفره</option></select>
        <button type="button" hidden data-plan-add title="افزودن مبلمان">＋ مبل</button>
-       <button type="button" data-plan-delete title="حذف یا بازگرداندن انتخاب">× حذف</button>
+       
        <button type="button" data-plan-floor title="رنگ و متریال کف">کف</button>
        <button type="button" data-plan-wall title="رنگ و متریال دیوار">دیوار</button>
        
       </div>
-      <div class="room-design-row room-design-row-architecture" aria-label="در و پنجره و اجزای دیوار">
+      <div class="room-design-row room-design-row-architecture" aria-label="در و پنجره و اجزای دیوار"><button type="button" data-plan-delete title="حذف یا بازگرداندن انتخاب">× حذف</button>
        <button type="button" data-plan-tool="select" title="انتخاب" aria-label="انتخاب" class="active"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M28 12L36 48L45 37L56 36Z"/><path d="M55 14h16M63 6v16"/></svg><span>انتخاب</span></button>
        <button type="button" data-plan-tool="win_tall_1" title="پنجره قدی ۱م" aria-label="پنجره قدی ۱م"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="33" y="8" width="30" height="48"/><path d="M48 9v46M35 18h26M35 49h26"/></svg><span>پنجره قدی ۱م</span></button>
        <button type="button" data-plan-tool="win_tall_25" title="پنجره قدی ۲٫۵م" aria-label="پنجره قدی ۲٫۵م"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="8" width="70" height="48"/><path d="M36 9v46M60 9v46M15 48h66"/></svg><span>پنجره قدی ۲٫۵م</span></button>
@@ -208,5 +208,5 @@ if (['chidoset.ir', 'www.chidoset.ir'].includes(location.hostname) && location.p
 <section id="whiteFloorDialog" class="white-floor-prompt" role="dialog" aria-label="تأیید کف سفید" hidden><h2>کف سفید اضافه شود؟</h2><p>می‌خواهی پس از تثبیت کف، یک سطح سفید با شفافیت ۷۰٪ روی آن قرار بگیرد؟</p><div class="floor-dialog-actions"><button type="button" id="whiteFloorNo">خیر، بدون کف</button><button type="button" id="whiteFloorYes" class="primary">بله، کف سفید</button></div></section>
 <dialog id="modeSheet"><button id="closeMode" class="sheet-close" aria-label="بستن">×</button><h2>چطور می‌خواهید ادامه دهید؟</h2><button class="mode-option" id="chooseAR"><span>واقعیت افزوده (AR)<small>قرار دادن باکس‌ها در فضای واقعی خانه</small></span><span class="mode-icon">♧</span></button><button class="mode-option" id="chooseSimple"><span>مدل ساده<small>بدون دوربین، روی پیش‌زمینهٔ ساده</small></span><span class="mode-icon">◇</span></button><p id="modeSupport">در حال بررسی سازگاری…</p></dialog>
 <dialog id="arError"><button id="closeARError" class="sheet-close" aria-label="بستن خطای AR">×</button><h2>چرا AR شروع نشد؟</h2><p id="arErrorMessage"></p><ol><li>لینک را از منوی سه‌نقطه با «باز کردن در Chrome» در تب اصلی مرورگر باز کن.</li><li>Chrome و Google Play Services for AR را از فروشگاه رسمی به‌روز کن و مجوز دوربین سایت را بررسی کن.</li></ol><details open><summary>جزئیات خطا برای بررسی</summary><pre id="arErrorDetails" dir="ltr"></pre></details><button id="continueVirtualError" class="primary">ادامه در نمایش سه‌بعدی</button><button id="basicAR" class="primary">تلاش مجدد با تنظیمات سبک‌تر</button><p>برای نمایش ابزارهای اسکن و تأیید کف، مرورگر باید از DOM Overlay پشتیبانی کند. حالت سبک‌تر هم این قابلیت را نیاز دارد.</p><button id="copyARError">کپی گزارش خطا</button></dialog>
-<script src="app-bootstrap.js?v=20261211presets5" defer></script></body></html>
+<script src="app-bootstrap.js?v=20261211polish6" defer></script></body></html>
 
