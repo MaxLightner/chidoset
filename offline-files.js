@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261211-presets5';
+export const STATIC_VERSION='20261211-polish6';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
