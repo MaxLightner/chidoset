@@ -14,7 +14,7 @@ function validGLB(bytes){
 }
 export async function loadModelBytes(url,onProgress=()=>{}){
  let cache=null,cacheKey=null;
- try{if(globalThis.caches&&new URL(url,globalThis.location?.href).origin===globalThis.location?.origin){cache=await caches.open(CACHE_NAME);cacheKey=modelCacheKey(url);}}
+ try{if(globalThis.caches){cache=await caches.open(CACHE_NAME);cacheKey=modelCacheKey(url);}}
  catch(error){console.warn('GLB persistent cache unavailable',error);}
  if(cache){
   try{
@@ -70,7 +70,7 @@ export async function loadTextureBlob(url,hash=''){
   const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
   if(hash)u.searchParams.set('v',hash);
   let cache=null,key='';
-  try{if(globalThis.caches&&u.origin===globalThis.location?.origin){cache=await caches.open(TEXTURE_CACHE_NAME);key=textureCacheKey(url,hash);}}
+  try{if(globalThis.caches){cache=await caches.open(TEXTURE_CACHE_NAME);key=textureCacheKey(url,hash);}}
   catch(error){console.warn('CHIDO texture cache unavailable',error);}
   if(cache){try{const hit=await cache.match(key);if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
   const response=await fetch(u.href,{mode:'cors',cache:'force-cache'});

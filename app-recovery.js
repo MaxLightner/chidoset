@@ -1,6 +1,6 @@
-// Recovery is private to the active company and user. Remembered accounts can recover after closing the app.
+// Recovery is separate from saving an official layout. Sellers keep it in this tab only.
 const key=member=>member?.company_id&&member?.user?.id?`chido:recovery:v2:${member.company_id}:${member.user.id}`:null;
-const storage=member=>globalThis.localStorage?.getItem('chido-auth-v1-remember')==='no'?globalThis.sessionStorage:globalThis.localStorage;
+const storage=member=>member.role==='branch'?globalThis.sessionStorage:globalThis.localStorage;
 export function readRecovery(member){try{const k=key(member),value=k&&JSON.parse(storage(member).getItem(k)||'null');return value?.scene?.spatial&&Array.isArray(value.scene.items)&&value.scene.items.length<=64?value:null;}catch{return null;}}
 export function saveRecovery(member,record){const k=key(member);if(k&&record?.scene)storage(member).setItem(k,JSON.stringify({...record,updatedAt:Date.now()}));}
 export function clearRecovery(member){const k=key(member);if(k)storage(member).removeItem(k);}
