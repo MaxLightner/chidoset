@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261211-showroom-ui3';
+export const STATIC_VERSION='20261211-gallery4';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
