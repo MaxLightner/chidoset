@@ -110,7 +110,7 @@ export class ArchitectureLayer {
  }
  deleteSelected(){
   const selected=this.selectedRef;if(!selected)return false;
-  if(selected.kind==='floor')this.data.floor=[];
+  if(selected.kind==='floor')return false;
   else if(selected.kind==='wall'){
    this.data.walls=this.data.walls.filter(w=>w.id!==selected.id);
    this.data.windows=this.data.windows.filter(w=>w.hostId!==selected.id);
