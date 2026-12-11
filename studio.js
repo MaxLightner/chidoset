@@ -266,12 +266,12 @@ void main(){
  leaveVirtual(){this.updateRoomCutaway(true);this.virtualMode=false;this.renderer.xr.enabled=true;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
  orbitVirtual(dx,dy,zoom=1,pan=false){
   if(!this.virtualMode)return;
-  const offset=this.camera.position.clone().sub(this.virtualTarget);
+  const offset=this.camera.position.clone().sub(this.virtualTarget),before=offset.clone();
   if(pan){const scale=offset.length()/Math.max(1,this.host.clientHeight)*1.5;const right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion);forward.y=0;forward.normalize();right.y=0;right.normalize();this.virtualTarget.addScaledVector(right,-dx*scale).addScaledVector(forward,dy*scale);}
   const spherical=new THREE.Spherical().setFromVector3(offset);
   if(!pan){spherical.theta-=dx*.006;spherical.phi=THREE.MathUtils.clamp(spherical.phi-dy*.006,.08,Math.PI*.49);}
   spherical.radius=THREE.MathUtils.clamp(spherical.radius*zoom,.35,Math.max(80,this.camera.far*.7));
-  this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3().setFromSpherical(spherical));this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.drawVirtualFrame();
+  const next=new THREE.Vector3().setFromSpherical(spherical);this.camera.position.copy(this.virtualTarget).add(next);if(!pan&&before.lengthSq()>.000001&&next.lengthSq()>.000001){const yaw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-dx*.006);const turned=before.clone().applyQuaternion(yaw).normalize(),pitch=new THREE.Quaternion().setFromUnitVectors(turned,next.clone().normalize());this.camera.quaternion.premultiply(yaw).premultiply(pitch).normalize();}this.camera.updateMatrixWorld(true);this.drawVirtualFrame();
  }
  updateArtFloorHandle(){if(!this.artFloorHandle)return;const mesh=this.selected;if(!mesh||!isWallArt(mesh.userData.index)||this.photoMode){this.artFloorHandle.visible=false;return;}this.artFloorHandle.visible=true;this.artFloorHandle.position.set(mesh.position.x,0,mesh.position.z);this.artFloorHandle.rotation.y=mesh.rotation.y;const link=this.artFloorHandle.getObjectByName('art-floor-link');const h=Math.max(.12,mesh.position.y);link.scale.y=h;link.position.y=h/2;}
  hitArtHandle(e,target){if(!this.artFloorHandle.visible)return false;const rect=target.getBoundingClientRect(),point=this.artFloorHandle.getWorldPosition(new THREE.Vector3()).project(this.activeCamera());if(point.z< -1||point.z>1)return false;return Math.hypot(rect.left+(point.x+1)*rect.width/2-e.clientX,rect.top+(1-point.y)*rect.height/2-e.clientY)<52;}
@@ -864,7 +864,7 @@ safeObjectMotion(mesh,desired){
    mesh.position.x=found.x;mesh.position.z=found.z;this.refreshAttachments();return true;
   }
  hitHandle(e,target){const bounds=target.getBoundingClientRect();let best=null,distance=36;for(const h of [this.handleA,this.handleB]){const p=h.getWorldPosition(new THREE.Vector3()).project(this.activeCamera());if(p.z>1||p.z< -1)continue;const d=Math.hypot((p.x+1)*bounds.width/2+bounds.left-e.clientX,(1-p.y)*bounds.height/2+bounds.top-e.clientY);if(d<distance){distance=d;best=h.userData.handle;}}return best;}
- down(e,target){if(this.viewIsSettling())return;if(this.photoMode){this.onPhotoTap?.();return;}
+ down(e,target){if(this.viewIsSettling())return;if(this.photoMode){if(!this.virtualMode){this.onPhotoTap?.();return;}if(this.points.size>=2)return;e.preventDefault();target.setPointerCapture?.(e.pointerId);this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});this.gesture=this.points.size===2?{kind:'camera-pinch'}:{kind:'camera',pan:e.button===1||e.button===2||e.shiftKey};return;}
    if(this.architecture?.mode&&this.model.locked){
     e.preventDefault();const p=this.pointOnFloor(e,target);
     if(p){
@@ -873,7 +873,7 @@ safeObjectMotion(mesh,desired){
     }
     return;
    }
-   const archHandle=this.architecture?.pickHandle(e,target,this.activeCamera());
+   const archHandle=!this.virtualMode&&this.architecture?.pickHandle(e,target,this.activeCamera());
    if(archHandle&&this.model.locked){e.preventDefault();target.setPointerCapture(e.pointerId);this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});this.gesture={kind:'arch-window',handle:archHandle};return;}
   if(this.measureTool.active&&this.model.locked&&(!this.session||this.tracking)){
    e.preventDefault();const p=this.pointOnFloor(e,target);
@@ -883,7 +883,7 @@ safeObjectMotion(mesh,desired){
   if(!this.model.locked||(this.session&&!this.tracking)||this.points.size>=2||(this.points.size===1&&['A','B'].includes(this.gesture?.kind)))return;e.preventDefault();target.setPointerCapture(e.pointerId);this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});
   if(this.points.size===1){
    if(this.virtualMode&&(e.button===1||e.button===2||e.shiftKey)){this.gesture={kind:'camera',pan:true};return;}
-   if(this.roomPlan&&this.architecture?.data?.designedRoom){
+   if(!this.virtualMode&&this.roomPlan&&this.architecture?.data?.designedRoom){
     this.setRay(e,target);
     const tvId=this.architecture.pickTelevision(this.ray);
     if(tvId){
@@ -894,11 +894,11 @@ safeObjectMotion(mesh,desired){
      return;
     }
    }
-   const p=this.pointOnFloor(e,target);if(!p){if(this.virtualMode){this.setRay(e,target);const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(hit)this.select(hit.object);this.gesture={kind:'camera'};return;}this.cancelGesture();return;}
+   const p=this.pointOnFloor(e,target);if(!p){if(this.virtualMode){this.setRay(e,target);const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(hit)this.select(hit.object);this.gesture={kind:'camera',surfaceTap:!hit,x:e.clientX,y:e.clientY};return;}this.cancelGesture();return;}
    if(this.moveLayoutMode){this.gesture={kind:'layout',offset:this.model.layoutOffset.clone().sub(this.floorLocal(p))};return;}
    if(this.selected&&isWallArt(this.selected.userData.index)&&this.hitArtHandle(e,target)){this.gesture={kind:'art-handle',offset:this.selected.position.clone().sub(this.rootLocal(p))};return;}
    const handle=this.ruler.visible?this.hitHandle(e,target):null;if(handle){this.gesture={kind:handle,offset:this.model[handle.toLowerCase()].clone().sub(this.floorLocal(p))};return;}
-   this.setRay(e,target);if(this.architecture?.pickWindow(this.ray)){this.select(null);this.gesture=null;return;}const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(!hit){const picked=this.architecture?.pickSurface(this.ray);if(!this.virtualMode)this.select(null);this.gesture=this.virtualMode?{kind:'camera'}:null;return;}
+   this.setRay(e,target);if(!this.virtualMode&&this.architecture?.pickWindow(this.ray)){this.select(null);this.gesture=null;return;}const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(!hit){if(this.virtualMode){this.gesture={kind:'camera',surfaceTap:true,x:e.clientX,y:e.clientY};return;}this.architecture?.pickSurface(this.ray);this.select(null);this.gesture=null;return;}
    this.select(hit.object);
    if(isWallArt(hit.object.userData.index)){this.gesture=null;this.onHint?.('تابلو را از دستگیره سبز روی کف جابه‌جا کن.');return;}
    // Only *standing* lamps require grabbing the base; tabletop lamps move
@@ -915,9 +915,9 @@ safeObjectMotion(mesh,desired){
  drag(e,target){
   if(this.viewIsSettling())return;
   if(this.architecture?.mode&&this.model.locked&&!this.photoMode){const p=this.pointOnFloor(e,target);if(p)this.architecture.hover(this.rootLocal(p));}
-  if(!this.points.has(e.pointerId)||this.photoMode||(this.session&&!this.tracking))return;e.preventDefault();const previous=this.points.get(e.pointerId);const before=[...this.points.values()];this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});const g=this.gesture;if(!g)return;
+  if(!this.points.has(e.pointerId)||(this.photoMode&&!this.virtualMode)||(this.session&&!this.tracking))return;e.preventDefault();const previous=this.points.get(e.pointerId);const before=[...this.points.values()];this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});const g=this.gesture;if(!g)return;
   if(this.virtualMode&&g.kind==='camera-pinch'&&this.points.size===2){const after=[...this.points.values()],d=(a)=>Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY);this.orbitVirtual((after[0].clientX+after[1].clientX-before[0].clientX-before[1].clientX)/2,(after[0].clientY+after[1].clientY-before[0].clientY-before[1].clientY)/2,Math.max(.85,Math.min(1.18,d(before)/Math.max(1,d(after)))),true);return;}
-  if(this.virtualMode&&g.kind==='camera'){if(this.selected&&!g.pan)this.selected.getWorldPosition(this.virtualTarget);this.orbitVirtual(e.clientX-previous.clientX,e.clientY-previous.clientY,1,g.pan);return;}
+  if(this.virtualMode&&g.kind==='camera'){if(g.surfaceTap){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<7)return;g.surfaceTap=false;}this.orbitVirtual(e.clientX-previous.clientX,e.clientY-previous.clientY,1,g.pan);return;}
   if(this.points.size===2&&this.selected){if(g.kind!=='twist'){this.startTwist(target);return;}const angle=this.twistAngle(target);if(angle!==null){const desired=g.rotation+wrappedAngle(angle-g.start);const delta=desired-this.selected.rotation.y,c=Math.cos(delta),ss=Math.sin(delta);for(const chair of this.linkedChairs(this.selected)){const dx=chair.position.x-this.selected.position.x,dz=chair.position.z-this.selected.position.z;chair.position.x=this.selected.position.x+dx*c+dz*ss;chair.position.z=this.selected.position.z-dx*ss+dz*c;chair.rotation.y+=delta;}this.selected.rotation.y=desired;}this.keepOnFloor(this.selected);this.refreshAttachments();return;}
   if(this.points.size!==1||g.kind==='twist')return;
    if(g.kind==='arch-window'){this.setRay(e,target);this.architecture?.dragHandle(g.handle,this.ray.ray);return;}
@@ -944,7 +944,7 @@ safeObjectMotion(mesh,desired){
   else if(g.kind==='B'){this.model.moveB(this.floorLocal(p).add(g.offset));this.syncSpatial();}
   this.updateArtFloorHandle();this.onLiveChange?.('drag');
  }
- up(e,target){if(!this.points.has(e.pointerId))return;const wasMoving=['object','twist'].includes(this.gesture?.kind);this.points.delete(e.pointerId);if(this.virtualMode&&['camera','camera-pinch'].includes(this.gesture?.kind)){this.gesture=this.points.size?{kind:'camera'}:null;return;}if(this.points.size===1&&this.selected&&!this.moveLayoutMode){const remaining=[...this.points.values()][0],p=this.pointOnFloor(remaining,target);this.gesture=p&&!isWallArt(this.selected.userData.index)?{kind:'object',offset:this.selected.position.clone().sub(this.rootLocal(p))}:null;}else if(!this.points.size){if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;this.changed();}}
+ up(e,target){if(!this.points.has(e.pointerId))return;const wasMoving=['object','twist'].includes(this.gesture?.kind);this.points.delete(e.pointerId);if(this.virtualMode&&['camera','camera-pinch'].includes(this.gesture?.kind)){const g=this.gesture;if(!this.photoMode&&g.surfaceTap&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<7){this.setRay(e,target);const tvId=this.roomPlan&&this.architecture?.pickTelevision(this.ray);if(tvId){this.select(null);this.onTelevisionTap?.(tvId);}else{this.select(null);if(!this.architecture?.pickWindow(this.ray)&&!this.architecture?.pickSurface(this.ray))this.architecture?.clearSurface();}}this.gesture=this.points.size?{kind:'camera'}:null;return;}if(this.points.size===1&&this.selected&&!this.moveLayoutMode){const remaining=[...this.points.values()][0],p=this.pointOnFloor(remaining,target);this.gesture=p&&!isWallArt(this.selected.userData.index)?{kind:'object',offset:this.selected.position.clone().sub(this.rootLocal(p))}:null;}else if(!this.points.size){if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;this.changed();}}
  onARViewportChange(){
   if(!this.session)return;
   this.arViewSettlesAt=performance.now()+280;
