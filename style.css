@@ -1679,3 +1679,14 @@ body[data-route=welcome] .chido-offline-tools{top:max(7px,env(safe-area-inset-to
 .gallery-photo-actions{display:flex;flex-wrap:wrap;gap:6px}
 .gallery-photo-actions button,.gallery-photo-actions a{min-height:36px;border:1px solid #d3d4c9;border-radius:7px;padding:7px 10px;background:#faf9f4;display:inline-flex;align-items:center;font-size:12px}
 .gallery-photo-actions button:first-child{font-weight:700}
+
+/* Management stays inside the same preset sheet, not a floating sidebar. */
+#overlay #arToolSheet.set-preset-sheet .preset-admin,#overlay #arToolSheet.set-preset-sheet .preset-save-form{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 6px;min-width:0}
+#overlay #arToolSheet.set-preset-sheet .preset-save-form[hidden]{display:none!important}
+#overlay #arToolSheet.set-preset-sheet .preset-admin button,#overlay #arToolSheet.set-preset-sheet .preset-save-form button,#overlay #arToolSheet.set-preset-sheet .preset-tabs button{font-size:13px!important;min-height:32px!important;padding:4px 8px!important;white-space:nowrap}
+#overlay #arToolSheet.set-preset-sheet .preset-select-toggle{display:flex;align-items:center;gap:5px;margin:0;padding:4px;font-size:13px!important;white-space:nowrap}
+#overlay #arToolSheet.set-preset-sheet .preset-select-toggle input{width:18px;height:18px;accent-color:#315b46;margin:0}
+#overlay #arToolSheet.set-preset-sheet .preset-save-form input{flex:1 1 120px;min-width:0;max-width:100%;font-size:13px!important;padding:5px 8px;border:1px solid #c8c9bc;border-radius:6px}
+#overlay #arToolSheet.set-preset-sheet .set-preset-strip button{position:relative}
+#overlay #arToolSheet.set-preset-sheet .preset-default-star{position:absolute;top:3px;right:4px;color:#806014;font-style:normal;font-size:16px!important;background:#fff9e8;border-radius:5px;padding:1px 3px;line-height:1.2}
+#overlay #arToolSheet.set-preset-sheet .preset-content{overflow:auto;max-height:49dvh}
