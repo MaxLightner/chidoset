@@ -39,7 +39,7 @@ const $=s=>document.querySelector(s),app=$('#app'),fa=n=>n.toLocaleString('fa-IR
 let studio,Scene,palette,space='پذیرایی',layout='empty',supported=false,routeVersion=0,photoURLs=[],savedItems=[],arReport=null,sceneMemory=null,arStarting=false,lastXRErrorReport='',activeSavedLayoutId=null;
 bindAROrientation($('#overlay'),{onViewportChange:()=>{
  studio?.onARViewportChange();
- if(cameraActive)setCameraRatio();
+
 }});
 const minimap=new LiveMiniMap($('#arMiniMap'),()=>studio,{
  getProducts:()=>[...publishedCatalogIndexes()].filter(i=>i>=0).map(index=>({index,name:getCloudProduct(index)?.name||getCloudProductInfo(index)?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'})),
