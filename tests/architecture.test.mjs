@@ -63,14 +63,14 @@ test('wall preview requires confirmation and cancellation never commits',()=>{
  assert.equal(a.data.walls.length,1,'cancel discards second preview');
  a.dispose();
 });
-test('floor, wall and window surfaces are selectable and deletable',()=>{
+test('floor is selectable but protected; walls remain deletable',()=>{
  const a=new ArchitectureLayer(new THREE.Group(),()=>{});
  a.restore({floor:[{x:0,z:0},{x:3,z:0},{x:3,z:2},{x:0,z:2}],walls:[{id:'wall-1',x1:0,z1:0,x2:3,z2:0,height:3,thickness:.12}],windows:[]});
  const ray=new THREE.Raycaster(new THREE.Vector3(1,2,1),new THREE.Vector3(0,-1,0));
  a.root.updateWorldMatrix(true,true);
  assert.equal(a.pickSurface(ray),true);assert.equal(a.selectedSurface().kind,'floor');
  assert.equal(a.setSelectedFinish('carpet-olive'),true);assert.equal(a.data.floorMaterial,'carpet-olive');
- assert.equal(a.deleteSelected(),true);assert.deepEqual(a.data.floor,[]);
+ assert.equal(a.deleteSelected(),false);assert.equal(a.data.floor.length,4);
  const wallRay=new THREE.Raycaster(new THREE.Vector3(1,1,2),new THREE.Vector3(0,0,-1));
  a.root.updateWorldMatrix(true,true);
  assert.equal(a.pickSurface(wallRay),true);assert.equal(a.selectedSurface().kind,'wall');
