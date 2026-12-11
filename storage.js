@@ -4,4 +4,4 @@ export function db(){if(database)return database;database=new Promise((resolve,r
 async function transact(mode,action){const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('images',mode);const request=action(tx.objectStore('images'));let result;request.onsuccess=()=>result=request.result;tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('ذخیره انجام نشد.'));});}
 export const photos=()=>transact('readonly',s=>s.getAll());
 export const removePhoto=id=>transact('readwrite',s=>s.delete(id));
-export async function savePhoto(blob,kind){const photo=await lightweightPhoto(blob);return transact('readwrite',s=>s.put({id:crypto.randomUUID(),blob:photo,kind,date:Date.now()}));}
+export async function savePhoto(blob,kind,sceneRecord=null,owner=null){const photo=await lightweightPhoto(blob);return transact('readwrite',s=>s.put({id:crypto.randomUUID(),blob:photo,kind,date:Date.now(),owner,sceneRecord:sceneRecord?structuredClone(sceneRecord):null}));}
