@@ -5,11 +5,11 @@ import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudP
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
 let installPrompt=null,preparing=null,registration=null,workerUpdateCheck=0,workerReg=null;
 function checkWorkerUpdate(){
- if(!workerReg||navigator.onLine===false||Date.now()-workerUpdateCheck<15000)return;
+ if(!workerReg||navigator.onLine===false||Date.now()-workerUpdateCheck<300000)return;
  workerUpdateCheck=Date.now();void workerReg.update().catch(()=>{});
 }
 window.addEventListener('online',checkWorkerUpdate);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkWorkerUpdate();});
+
 function trackWorker(reg){
  workerReg=reg;const changed=()=>window.dispatchEvent(new Event('chido-worker-change'));
  reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',changed);changed();});

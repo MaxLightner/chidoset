@@ -25,7 +25,7 @@ async function fill(){
 self.addEventListener('install',e=>e.waitUntil(fill()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE)await caches.delete(name);await self.clients.claim();})()));
 self.addEventListener('message',e=>{if(e.data?.type==='CHIDO_ACTIVATE_UPDATE'){e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const appWindows=windows.filter(c=>new URL(c.url).pathname===new URL('index.html',root).pathname);if(appWindows.length>1){e.ports[0]?.postMessage({ok:false});return;}e.ports[0]?.postMessage({ok:true});await self.skipWaiting();})());return;}if(e.data?.type==='CHIDO_OFFLINE_STATUS'){e.waitUntil((async()=>{const c=await caches.open(CACHE),keys=await c.keys();e.ports[0]?.postMessage({ready:STATIC_FILES.every(p=>keys.some(k=>k.url===new URL(p,root).href)),version:STATIC_VERSION});})());}});
-// Network-first: the prepared, complete release is the offline fallback.
+// The application is a coherent installed release; live data uses the network on demand.
 // Do not write fresh network responses into the staged release cache.
 async function networkFirst(req, fallback, {htmlAllowed=true,timeout=6500}={}){
  let response;
@@ -38,16 +38,22 @@ async function networkFirst(req, fallback, {htmlAllowed=true,timeout=6500}={}){
  const cached=await fallback().catch(()=>null);
  return cached||response||new Response('Offline asset unavailable',{status:503});
 }
+async function releaseFile(req,key,htmlAllowed){
+ // No server request for each JS module/model in a complete version.
+ // Browser SW update lifecycle downloads the next release separately.
+ const cached=await (await caches.open(CACHE)).match(key);
+ return cached||networkFirst(req,async()=>null,{htmlAllowed});
+}
 self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET')return;const u=new URL(req.url);
  // The marketing website at / and /website/ must always go directly to its host.
  // The installed PWA starts at /index.html; never substitute it for the marketing site.
  if(u.origin===root.origin&&req.mode==='navigate'){
   if(u.pathname!==new URL('index.html',root).pathname)return;
-  event.respondWith(networkFirst(req,async()=> (await caches.open(CACHE)).match(new URL('index.html',root).href)));return;
+  event.respondWith(releaseFile(req,new URL('index.html',root).href,true));return;
  }
  if(u.origin===root.origin&&files.has(u.pathname)){
-  event.respondWith(networkFirst(req,async()=> (await caches.open(CACHE)).match(canonical(u)),{htmlAllowed:u.pathname.endsWith('.html')}));return;
+  event.respondWith(releaseFile(req,canonical(u),u.pathname.endsWith('.html')));return;
  }
  const identity=assetIdentity(u.href);
  if(identity){event.respondWith((async()=>{
@@ -55,6 +61,9 @@ self.addEventListener('fetch',event=>{
   // Only a valid, explicitly prepared offline grant can authorize cached private assets.
   const r=await validRecord().catch(()=>null);
   if(!r?.assetKeys?.includes(identity))return fetch(req);
-  return networkFirst(req,async()=> (await caches.open(r.cacheName)).match(privateCacheKey(identity,root.origin)),{htmlAllowed:false,timeout:10000});
+  const cached=await (await caches.open(r.cacheName)).match(privateCacheKey(identity,root.origin));
+  // Versioned private assets can be reused safely under the signed offline lease.
+  if(cached&&u.searchParams.has('v'))return cached;
+  return networkFirst(req,async()=>cached,{htmlAllowed:false,timeout:6500});
  })());}
 });

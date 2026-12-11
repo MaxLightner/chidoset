@@ -3,17 +3,20 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const code=readFileSync(new URL('../chido-sw.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
-function worker(fetcher){
+function worker(fetcher,{hasRelease=true}={}){
  const handlers={}, cached=new Response('offline',{status:200});
  const self={location:{href:'https://chidoset.ir/chido-sw.js'},addEventListener:(n,fn)=>handlers[n]=fn};
- const context={self,STATIC_VERSION:'test',STATIC_FILES:['index.html','app.js'],assetIdentity:u=>u.includes('/private/')?'asset':null,validRecord:async()=>({cacheName:'private',assetKeys:['asset']}),privateCacheKey:k=>k,URL,Response,AbortSignal,fetch:fetcher,caches:{open:async()=>({match:async()=>cached.clone()})}};
+ const context={self,STATIC_VERSION:'test',STATIC_FILES:['index.html','app.js'],assetIdentity:u=>u.includes('/private/')?'asset':null,validRecord:async()=>({cacheName:'private',assetKeys:['asset']}),privateCacheKey:k=>k,URL,Response,AbortSignal,fetch:fetcher,caches:{open:async()=>({match:async key=>hasRelease||key==='asset'?cached.clone():undefined})}};
  vm.runInNewContext(code,context);
  return (url,mode='cors')=>{let result;handlers.fetch({request:{url,mode,method:'GET'},respondWith:p=>{result=p;}});return result;};
 }
-test('app shell and static files prefer a successful network response',async()=>{
- const dispatch=worker(async()=>new Response('online'));
- assert.equal(await (await dispatch('https://chidoset.ir/index.html','navigate')).text(),'online');
- assert.equal(await (await dispatch('https://chidoset.ir/app.js?v=5')).text(),'online');
+test('complete installed release makes no repeated static network requests',async()=>{
+ let calls=0;const dispatch=worker(async()=>{calls++;return new Response('online');});
+ assert.equal(await (await dispatch('https://chidoset.ir/index.html','navigate')).text(),'offline');
+ assert.equal(await (await dispatch('https://chidoset.ir/app.js?v=5')).text(),'offline');
+ assert.equal(calls,0);
+ const missing=worker(async()=>new Response('online'),{hasRelease:false});
+ assert.equal(await (await missing('https://chidoset.ir/index.html','navigate')).text(),'online');
 });
 test('504 and network failures fall back to prepared offline shell',async()=>{
  for(const fetcher of [async()=>new Response('gateway',{status:504}),async()=>{throw Error('offline');}]){
