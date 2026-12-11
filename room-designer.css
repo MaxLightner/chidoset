@@ -1015,3 +1015,5 @@
 
 /* Override landscape CAD sheet dimensions only for the new compact set catalog. */
 #overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet,#overlay.floor-ready:not([data-ui-orientation="landscape"]) #arToolSheet.set-catalog-sheet{top:auto!important;bottom:calc(62px + env(safe-area-inset-bottom,0px))!important;left:8px!important;right:8px!important;width:auto!important;height:25dvh!important;max-height:25dvh!important;padding:4px 6px!important;max-width:860px!important;overflow:hidden!important}#overlay[data-ui-orientation].floor-ready #arToolSheet.set-preset-sheet{top:auto!important;bottom:calc(62px + env(safe-area-inset-bottom,0px))!important;max-height:25dvh!important;padding:5px!important}
+
+#overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet,#overlay.floor-ready:not([data-ui-orientation=landscape]) #arToolSheet.set-catalog-sheet{height:auto!important;max-height:min(480px,72dvh)!important;z-index:250!important}#overlay.cad-active #arToolSheet.set-catalog-sheet{display:flex!important;z-index:300!important}#overlay #arToolSheet.set-catalog-sheet[hidden]{display:none!important}

@@ -80,13 +80,13 @@ export function prepareOffline(member,progress=()=>{}){
 }
 export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}={}){
  const panel=document.createElement('div');panel.className='chido-offline-tools';
- const install=document.createElement('button');install.type='button';install.className='offline-install';install.textContent=installed()?'✓ چیدو نصب شده':'＋ نصب چیدو روی گوشی';install.disabled=installed();panel.append(install);
- install.onclick=async()=>onMessage(await installChido());
+ const install=document.createElement('button');install.type='button';install.className='offline-install';install.textContent='＋ نصب چیدو روی گوشی';panel.append(install);
+ const updateInstall=()=>{install.hidden=installed()||!installPrompt;};updateInstall();window.addEventListener('chido-install-change',updateInstall);install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
  if(member){
   const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='آماده‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);
   const show=record=>{if(!panel.isConnected)return;status.textContent=record?'✓ آماده کار بدون اینترنت تا '+new Date(record.lease.expiresAt).toLocaleDateString('fa-IR'):'هنوز برای کار آفلاین آماده نیست';prepare.textContent=record?'به‌روزرسانی آفلاین':'آماده‌سازی آفلاین';prepare.disabled=navigator.onLine===false;};
-  void offlineStatus(member).then(show);
-  prepare.onclick=async()=>{prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('چیدو برای کار آفلاین آماده شد.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
+  void offlineStatus(member).then(record=>{show(record);if(navigator.onLine!==false&&(!record||record.lease.expiresAt-Date.now()<7*86400000)&&panel.isConnected)prepare.click();});
+  prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('چیدو برای کار آفلاین آماده شد.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
  }
  host.append(panel);
 }

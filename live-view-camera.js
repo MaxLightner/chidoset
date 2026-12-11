@@ -39,7 +39,7 @@ export class LiveViewCamera{
   }return required;
  }
  frameCamera(dt){
-  const camera=this.studio.camera,needed=this.fitOffset();
+  const camera=this.studio.camera,needed=this.fitOffset()*.5;
   this.offset=needed>=this.offset?needed:THREE.MathUtils.lerp(this.offset,needed,1-Math.exp(-dt/150));
   this.back.set(0,0,this.offset).applyQuaternion(this.trackedQuaternion);
   camera.position.copy(this.trackedPosition).add(this.back);camera.quaternion.copy(this.trackedQuaternion);

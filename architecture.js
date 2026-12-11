@@ -354,12 +354,12 @@ export class ArchitectureLayer {
    const plaster=finishMaterial(this.data.wallMaterial);
    const roof=new THREE.Mesh(new THREE.BoxGeometry(width+.6,.12,depth+.6),plaster.clone());
    // Full ceiling geometry casts real shadows. Sofa lighting is handled separately.
-   roof.position.y=height+.06;roof.castShadow=true;roof.receiveShadow=true;this.group.add(roof);
+   roof.userData.roomCeiling=true;roof.position.y=height+.06;roof.castShadow=true;roof.receiveShadow=true;this.group.add(roof);
    // Daytime room: cove is subtle trim, not a nighttime emissive light.
    const cove=new THREE.MeshStandardMaterial({color:0xf8f5ef,emissive:0xffffff,emissiveIntensity:.015,roughness:.93,metalness:0});
    for(const [x,z,w,d] of [[0,-depth/2,width-.15,.045],[0,depth/2,width-.15,.045],[-width/2,0,.045,depth-.15],[width/2,0,.045,depth-.15]]){
     const bar=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.1,w),.018,Math.max(.1,d)),cove.clone());
-    bar.position.set(x,height-.06,z);bar.castShadow=false;bar.receiveShadow=false;this.group.add(bar);
+    bar.userData.roomCeiling=true;bar.position.set(x,height-.06,z);bar.castShadow=false;bar.receiveShadow=false;this.group.add(bar);
    }
    cove.dispose();plaster.dispose();
    // Use the single scene-level IBL/Hemisphere. No room-only ambient or ceiling fill.
