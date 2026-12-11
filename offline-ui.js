@@ -15,16 +15,48 @@ function trackWorker(reg){
  reg.addEventListener('updatefound',()=>{reg.installing?.addEventListener('statechange',changed);changed();});
  changed();checkWorkerUpdate();return reg;
 }
-async function applyWorkerUpdate(){
- const worker=workerReg?.waiting;if(!worker)return;
- if(!confirm('نسخه جدید آماده است. اگر چیدمان باز است ابتدا آن را ذخیره کن. برنامه دوباره باز شود؟'))return;
- const channel=new MessageChannel();
- let timer;
- const reload=()=>{clearTimeout(timer);location.reload();};
- navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});
- timer=setTimeout(()=>{navigator.serviceWorker.removeEventListener('controllerchange',reload);},15000);
- channel.port1.onmessage=e=>{channel.port1.close();if(!e.data?.ok){clearTimeout(timer);navigator.serviceWorker.removeEventListener('controllerchange',reload);alert('ابتدا پنجره‌های دیگر چیدو را ببند.');}};
- worker.postMessage({type:'CHIDO_ACTIVATE_UPDATE'},[channel.port2]);
+// Manual checks bypass the five-minute background throttle. Never clear user data.
+let manualUpdate=null;
+function awaitInstall(reg,progress){
+ const worker=reg.installing;if(!worker)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  let timer;
+  const finish=error=>{clearTimeout(timer);worker.removeEventListener('statechange',changed);error?reject(error):resolve();};
+  const changed=()=>{if(['installed','activated'].includes(worker.state))finish();else if(worker.state==='redundant')finish(Error('دریافت نسخه کامل نشد؛ نسخه فعلی محفوظ است.'));};
+  timer=setTimeout(()=>finish(Error('دریافت هنوز کامل نشده است؛ بعداً دوباره بررسی کنید.')),180000);
+  worker.addEventListener('statechange',changed);progress('در حال دریافت نسخه جدید…');changed();
+ });
+}
+async function applyWorkerUpdate(reg,progress){
+ const worker=reg.waiting;if(!worker)return;
+ if(!confirm('نسخه جدید آماده است. برنامه به‌روزرسانی و دوباره باز شود؟'))return;
+ progress('در حال فعال‌سازی نسخه جدید…');
+ await new Promise((resolve,reject)=>{
+  const channel=new MessageChannel();let timer;
+  const finish=error=>{clearTimeout(timer);channel.port1.close();navigator.serviceWorker.removeEventListener('controllerchange',reload);error?reject(error):resolve();};
+  const reload=()=>{finish();location.reload();};
+  navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});
+  timer=setTimeout(()=>finish(Error('فعال‌سازی هنوز کامل نشده است؛ برنامه را ببندید و دوباره باز کنید.')),20000);
+  channel.port1.onmessage=e=>{if(!e.data?.ok)finish(Error('ابتدا پنجره‌های دیگر چیدو را ببندید.'));};
+  try{worker.postMessage({type:'CHIDO_ACTIVATE_UPDATE'},[channel.port2]);}catch(error){finish(error);}
+ });
+}
+export function updateChido(progress=()=>{}){
+ if(manualUpdate)return manualUpdate;
+ manualUpdate=(async()=>{
+  if(navigator.onLine===false)throw Error('برای به‌روزرسانی برنامه به اینترنت نیاز است.');
+  const reg=await startWorker();
+  const report=e=>{if(e.source!==reg.installing&&e.source!==reg.waiting)return;const d=e.data;if(d?.type==='CHIDO_UPDATE_PROGRESS'&&Number.isFinite(d.done)&&d.total>0)progress('در حال دریافت نسخه جدید: '+Math.floor(100*d.done/d.total).toLocaleString('fa-IR')+'٪');};
+  navigator.serviceWorker.addEventListener('message',report);
+  try{
+   progress('در حال بررسی نسخه جدید…');
+   if(!reg.waiting&&!reg.installing){workerUpdateCheck=Date.now();await reg.update();}
+   if(reg.installing)await awaitInstall(reg,progress);
+   if(reg.waiting){await applyWorkerUpdate(reg,progress);return;}
+   progress('نسخه جدیدی پیدا نشد.');
+  }finally{navigator.serviceWorker.removeEventListener('message',report);}
+ })().finally(()=>{manualUpdate=null;});
+ return manualUpdate;
 }
 const notify=()=>window.dispatchEvent(new Event('chido-install-change'));
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;notify();});
@@ -103,14 +135,19 @@ export function prepareOffline(member,progress=()=>{}){
 export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}={}){
  const panel=document.createElement('div');panel.className='chido-offline-tools';
  const update=document.createElement('button');update.type='button';update.className='offline-install';update.textContent='نسخه جدید آماده است · به‌روزرسانی';panel.append(update);
- const showUpdate=()=>{update.hidden=!workerReg?.waiting;};showUpdate();window.addEventListener('chido-worker-change',showUpdate);update.onclick=()=>void applyWorkerUpdate();
+ const version=document.createElement('small');version.className='offline-version';version.textContent='نسخه '+STATIC_VERSION;panel.append(version);
+ const updateStatus=document.createElement('small');updateStatus.className='offline-update-status';updateStatus.setAttribute('role','status');updateStatus.hidden=true;panel.append(updateStatus);
+ const showUpdate=()=>{update.hidden=!installed()&&!workerReg?.waiting;update.textContent=workerReg?.waiting?'نسخه جدید آماده است · به‌روزرسانی':'به‌روزرسانی برنامه';version.hidden=update.hidden;};
+ const listeners=new AbortController();const observer=new MutationObserver(()=>{if(!panel.isConnected){listeners.abort();observer.disconnect();}});
+ showUpdate();window.addEventListener('chido-worker-change',showUpdate,{signal:listeners.signal});window.addEventListener('chido-install-change',showUpdate,{signal:listeners.signal});
+ update.onclick=async()=>{if(update.disabled)return;update.disabled=true;updateStatus.hidden=false;const progress=message=>{if(panel.isConnected)updateStatus.textContent=message;};try{await updateChido(progress);}catch(error){progress(error.message||'به‌روزرسانی انجام نشد.');}finally{update.disabled=false;showUpdate();}};
  const install=document.createElement('button');install.type='button';install.className='offline-install';install.textContent='＋ نصب چیدو روی گوشی';panel.append(install);
- const updateInstall=()=>{install.hidden=installed()||!installPrompt;};updateInstall();window.addEventListener('chido-install-change',updateInstall);install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
+ const updateInstall=()=>{install.hidden=installed()||!installPrompt;};updateInstall();window.addEventListener('chido-install-change',updateInstall,{signal:listeners.signal});install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
  if(member){
   const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='آماده‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);
   const show=record=>{if(!panel.isConnected)return;status.textContent=record?'✓ آماده کار بدون اینترنت تا '+new Date(record.lease.expiresAt).toLocaleDateString('fa-IR'):'هنوز برای کار آفلاین آماده نیست';prepare.textContent=record?'به‌روزرسانی آفلاین':'آماده‌سازی آفلاین';prepare.disabled=navigator.onLine===false;};
   void offlineStatus(member).then(record=>{show(record);if(navigator.onLine!==false&&(!record||record.lease.expiresAt-Date.now()<7*86400000)&&panel.isConnected)prepare.click();});
   prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('چیدو برای کار آفلاین آماده شد.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
  }
- host.append(panel);if(installed()&&!member)panel.hidden=true;
+ host.append(panel);observer.observe(document.body,{childList:true,subtree:true});
 }
