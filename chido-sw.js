@@ -16,9 +16,13 @@ async function fetchStatic(path,url){
  throw failure;
 }
 async function fill(){
- const cache=await caches.open(CACHE),paths=[...STATIC_FILES];
- // Wait for all in-flight writes before deciding whether the staged cache is complete.
- const results=await Promise.allSettled(Array.from({length:6},async()=>{while(paths.length){const path=paths.shift(),url=new URL(path,root);const res=await fetchStatic(path,url);await cache.put(url.href,res);}}));
+ const cache=await caches.open(CACHE),paths=[...STATIC_FILES];let done=0;
+ const report=async()=>{try{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const client of windows)client.postMessage({type:'CHIDO_UPDATE_PROGRESS',version:STATIC_VERSION,done,total:STATIC_FILES.length});}catch{}};
+ // A complete cache for this release may already be active. Never overwrite it.
+ const existing=new Set((await cache.keys()).map(k=>k.url));
+ if(paths.every(p=>existing.has(new URL(p,root).href))){done=paths.length;await report();return;}
+ // Wait for all writes before discarding an incomplete staged release.
+ const results=await Promise.allSettled(Array.from({length:6},async()=>{while(paths.length){const path=paths.shift(),url=new URL(path,root);const res=await fetchStatic(path,url);await cache.put(url.href,res);done++;if(done%4===0||done===STATIC_FILES.length)await report();}}));
  const failed=results.find(result=>result.status==='rejected');
  if(failed){await caches.delete(CACHE);throw failed.reason;}
 }
