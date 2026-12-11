@@ -1,1 +1,1 @@
-export {Studio,palette} from './studio.js?v=20261211showroom1';
+export {Studio,palette} from './studio.js?v=20261211showroom2';

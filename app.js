@@ -1,8 +1,8 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {LiveApprovalHost} from './live-approval-host.js?v=20261211showroom1';
+import {LiveApprovalHost} from './live-approval-host.js?v=20261211showroom2';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {liveSession} from './live-approval.js?v=0.16.10';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261210kalite';
+import {liveSession} from './live-approval.js?v=20261211showroom2';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261211showroom2';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe} from './set-instances.js';
@@ -22,11 +22,11 @@ import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwr
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
 import {savedPlanSvg} from './saved-plan.js?v=0.16.16';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=0.18.21';
-import {defaultRoomPlan} from './room-plan.js?v=0.18.13';
+import {LiveMiniMap} from './minimap.js?v=20261211showroom2';
+import {defaultRoomPlan} from './room-plan.js?v=20261211showroom2';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive,getCloudMaterialSwatch} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=20261210offline1';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
 let catalogRefreshAt=0;let refreshingCatalog=null;
@@ -42,7 +42,7 @@ bindAROrientation($('#overlay'),{onViewportChange:()=>{
 const minimap=new LiveMiniMap($('#arMiniMap'),()=>studio,{
  getProducts:()=>[...publishedCatalogIndexes()].filter(i=>i>=0).map(index=>({index,name:getCloudProduct(index)?.name||getCloudProductInfo(index)?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'})),
  onToast:toast,onAdd:()=>showArSheet('add'),onOpen:openRoomPlanner,on3D:showDesignedRoom3D,onStartAR:startScanFromRoom,onTemplates:toggleRoomTemplates,
- onClose:()=>{if(!studio?.interactive){$('#overlay').classList.remove('room-design-offline');$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}},
+ onClose:()=>{closeArSheet();if(!studio?.interactive){$('#overlay').classList.remove('room-design-offline');$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}},
  onFloor:()=>cycleRoomFinish('floor'),onWall:()=>cycleRoomFinish('wall')
 });
 let roomDesignOnLaunch=false,roomWaitingForFloor=false,activeQuickMaterialSlot=null,quickMaterialsForId=null,lastQuickMaterialKey='',photoUnavailableTimer=null;
@@ -125,7 +125,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261211showroom1');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261211showroom2');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -283,14 +283,15 @@ async function appMembership(){
  const offline=async()=>{const member=await readOfflineMembership();if(!member)return null;const r=await validRecord(undefined,getDevice());if(!r)return null;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;offlineAccess=true;return member;};
  if(navigator.onLine===false)return offline();
  try{
+  const cached=await validRecord(undefined,getDevice());const raw=localStorage.getItem('chido-auth-v1')||sessionStorage.getItem('chido-auth-v1');if(cached&&!raw)return offline();
   const member=await getMembership({offlineAware:true});
   const old=await readRecord().catch(()=>null);
   if(old&&member&&ownerKey(member)!==old.owner)await clearOffline();
-  if(!member){const cached=await validRecord(undefined,getDevice());if(cached&&old?.owner===cached.owner){const session=await supabase.auth.getSession();if(!session.data?.session&&navigator.onLine===false)return offline();}await clearOffline();}
+  if(!member){await clearOffline();}
   offlineAccess=false;return member;
  }catch(error){if(error?.name==='AuthRetryableFetchError'||error?.status===0||error?.status>=500||/fetch|network|timeout/i.test(error?.message||''))return offline();throw error;}
 }
-window.addEventListener('online',()=>{membershipCheckedAt=0;});
+window.addEventListener('online',()=>{membershipCheckedAt=0;if(!studio?.interactive)void render();});
 window.addEventListener('offline',()=>{membershipCheckedAt=0;});
 
 function updateAccountHeader(){
@@ -647,8 +648,8 @@ function renderSetCatalog(body,title,mode){
   const loose=[...allowed].filter(i=>!grouped.has(i)&&i!==5&&tab[2].includes(categoryForIndex(i))&&!libraryHidden(i));
   holder.innerHTML=sets.map((set,i)=>'<section class="set-catalog-row"><div class="set-row-title"><strong>'+escSet(set.name)+'</strong><button type="button" data-whole-set="'+i+'">＋ کل ست</button></div><div class="set-product-strip">'+[...new Set(set.products.map(p=>Number(p.catalog_index)))].filter(i=>allowed.has(i)).map(setTile).join('')+'</div></section>').join('')+(loose.length?'<section class="set-catalog-row"><div class="set-row-title"><strong>محصولات مستقل</strong></div><div class="set-product-strip">'+loose.map(setTile).join('')+'</div></section>':'')||'<p class="set-empty">محصولی در این دسته منتشر نشده است.</p>';
   body.querySelectorAll('[data-set-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.setTab===setCatalogTab));
-  holder.querySelectorAll('[data-set-product]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.setProduct);if(studio.items.length>=MAX_SCENE_ITEMS){toast('ظرفیت صحنه تکمیل شده است.');return;}if(!publishedCatalogIndexes().has(index))return;try{const m=studio.addAtMarker(index,{center:studio.virtualMode||minimap.expanded});if(!m){toast('فضای کافی نیست.');return;}toast('محصول اضافه شد.');}catch(error){toast(error.message||'افزودن محصول انجام نشد.');}});
-  holder.querySelectorAll('[data-whole-set]').forEach(b=>b.onclick=()=>{try{insertSet(studio,sets[Number(b.dataset.wholeSet)],publishedCatalogIndexes());closeArSheet();updateSetTools();toast('کل ست اضافه شد.');}catch(error){toast(error.message||'افزودن ست انجام نشد.');}});
+  holder.querySelectorAll('[data-set-product]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.setProduct);if(studio.items.length>=MAX_SCENE_ITEMS){toast('ظرفیت صحنه تکمیل شده است.');return;}if(!publishedCatalogIndexes().has(index))return;try{if(minimap.expanded)minimap.checkpoint();const m=studio.addAtMarker(index,{center:studio.virtualMode||minimap.expanded});if(!m){toast('فضای کافی نیست.');return;}toast('محصول اضافه شد.');}catch(error){toast(error.message||'افزودن محصول انجام نشد.');}});
+  holder.querySelectorAll('[data-whole-set]').forEach(b=>b.onclick=()=>{try{if(minimap.expanded)minimap.checkpoint();insertSet(studio,sets[Number(b.dataset.wholeSet)],publishedCatalogIndexes());closeArSheet();updateSetTools();toast('کل ست اضافه شد.');}catch(error){toast(error.message||'افزودن ست انجام نشد.');}});
  }
  body.querySelectorAll('[data-set-tab]').forEach(b=>b.onclick=()=>{setCatalogTab=b.dataset.setTab;holder.scrollTop=0;populate();});populate();
 }
@@ -670,6 +671,7 @@ function showSetSave(){
  const save=async color=>{const name=$('#setPresetName').value.trim();if(!name){toast('نام را وارد کن.');return;}try{if(color)await saveOfficialColorway({setId:set.id,name,materialMap:setColorState(studio,instance)});else await saveOfficialLayout({setId:set.id,name,room:space,templateKind:'empty',capacity:instance.members.length,sceneState:setLayoutState(studio,instance,{makeDefault:$('#setDefaultLayout').checked})});await refreshCloudSets();closeArSheet();toast('ذخیره رسمی انجام شد.');}catch(error){toast(error.message||'ذخیره رسمی ناموفق بود.');}};
  $('#saveSetLayout').onclick=()=>save(false);$('#saveSetColor').onclick=()=>save(true);
 }
+$('#cadAddCatalog').onclick=()=>showArSheet('add');
 $('#setInstanceLayouts').onclick=()=>showArSheet('set-layouts');
 $('#setInstanceColors').onclick=()=>showArSheet('set-colors');
 $('#setInstanceSave').onclick=showSetSave;

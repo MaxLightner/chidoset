@@ -464,6 +464,7 @@ export class ArchitectureLayer {
    }
    wallMat.dispose();
   }
+  for(const column of this.data.columns||[]){const material=finishMaterial(this.data.wallMaterial);const mesh=new THREE.Mesh(new THREE.BoxGeometry(.4,3,.4),material);mesh.position.set(column.x,1.5,column.z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.columnId=column.id;this.group.add(mesh);}
   frameMat.dispose();
   const guideMat=new THREE.LineBasicMaterial({color:0x42ad8e,depthTest:false});
   const pts=this.mode==='floor'?this.draft:this.mode==='wall'&&this.wallStart?[this.wallStart]:[];

@@ -14,7 +14,7 @@ export const ROOM_WALLS=['north','south','west','east'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const number=(x)=>Number.isFinite(Number(x))?Number(x):NaN;
 const cm=n=>Math.round(n*100)/100;
-export function defaultRoomPlan(){return {version:1,w:6.8,d:5.8,elements:[],hiddenWalls:[],tvChannel:'nature',tvOn:true,consoleFinish:'walnut',roomLook:{daylight:1,ibl:.42,plasterDetail:1},structureMode:'room'};}
+export function defaultRoomPlan(){return {version:1,w:6.8,d:5.8,elements:[],columns:[],hiddenWalls:[],tvChannel:'nature',tvOn:true,consoleFinish:'walnut',roomLook:{daylight:1,ibl:.42,plasterDetail:1},structureMode:'room'};}
 export function wallLength(plan,wall){return wall==='north'||wall==='south'?plan.w:plan.d;}
 export function wallAnchor(plan,wall,u){
  const x0=-plan.w/2,z0=-plan.d/2;
@@ -64,6 +64,8 @@ export function normalizeRoomPlan(raw){
   if(!canPlaceRoomElement(plan,el,plan.elements).valid)return null;
   plan.elements.push(el);
  }
+ const columns=raw.columns??[];if(!Array.isArray(columns)||columns.length>48||columns.some(c=>!c||typeof c.id!=='string'||c.id.length>90||!Number.isFinite(c.x)||!Number.isFinite(c.z)||Math.abs(c.x)>w/2-.2+.001||Math.abs(c.z)>d/2-.2+.001)||new Set(columns.map(c=>c.id)).size!==columns.length)return null;
+ plan.columns=columns.map(c=>({id:c.id,x:cm(c.x),z:cm(c.z)}));
  const goodPoint=p=>p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))&&Math.abs(Number(p.x))<=w/2+.01&&Math.abs(Number(p.z))<=d/2+.01;
  if(raw.floorPolygon!==undefined){
   if(!Array.isArray(raw.floorPolygon)||raw.floorPolygon.length<3||raw.floorPolygon.length>40||!raw.floorPolygon.every(goodPoint))return null;
@@ -113,7 +115,7 @@ export function roomPlanToArchitecture(plan,previous={}){
   windows.push({id:el.id,hostId:'room-'+el.wall,along:el.u,width:s.width,
    height:s.height,sill:s.sill,kind:s.kind,wall:el.wall});
  }
- return {floor,walls,windows,features,structureMode:plan.structureMode||'room',designedRoom:true,roomLook:plan.roomLook||{daylight:1,ibl:.42,plasterDetail:1},tvSettings:{channel:plan.tvChannel||'nature',on:plan.tvOn!==false,consoleFinish:plan.consoleFinish||'walnut'},
+ return {floor,walls,windows,features,columns:structuredClone(plan.columns||[]),structureMode:plan.structureMode||'room',designedRoom:true,roomLook:plan.roomLook||{daylight:1,ibl:.42,plasterDetail:1},tvSettings:{channel:plan.tvChannel||'nature',on:plan.tvOn!==false,consoleFinish:plan.consoleFinish||'walnut'},
   floorMaterial:previous.designedRoom?(previous.floorMaterial||'parquet-oak'):'parquet-oak',
   wallMaterial:previous.designedRoom?(previous.wallMaterial||'gemini-wall-warm'):'gemini-wall-warm'};
 }
@@ -145,13 +147,14 @@ export function constrainFurnitureToRoom(plan,parts,target,margin=.10){
 // remain walls to floor-standing furniture, even if their glass is transparent.
 export function roomWallCollisionFootprints(plan,{thickness=.24}={}){
  if(!plan||!Number.isFinite(plan.w)||!Number.isFinite(plan.d))return [];
- if(plan.structureMode==='floor')return [];
- if(plan.structureMode==='walls')return (plan.wallSegments||[]).map((w,i)=>{
+ const columns=(plan.columns||[]).map(c=>({x:c.x,z:c.z,angle:0,hx:.2,hz:.2,kind:'column',height:3}));
+ if(plan.structureMode==='floor')return columns;
+ if(plan.structureMode==='walls')return columns.concat((plan.wallSegments||[]).map((w,i)=>{
   const dx=w.x2-w.x1,dz=w.z2-w.z1;
   return {x:(w.x1+w.x2)/2,z:(w.z1+w.z2)/2,angle:Math.atan2(dz,dx),
    hx:Math.hypot(dx,dz)/2,hz:thickness/2,wall:'free-'+i,kind:'wall',height:3,visible:false};
- });
- const colliders=[],hidden=new Set(plan.hiddenWalls||[]);
+ }));
+ const colliders=[...columns],hidden=new Set(plan.hiddenWalls||[]);
  const walls=[
   ['north',plan.w,-plan.d/2,0],
   ['south',plan.w,plan.d/2,0],

@@ -1,7 +1,7 @@
 // Full-screen room editor built on Chido's existing Studio and live furniture scene.
 // The 2D canvas only edits spatial/architecture data. No second 3D engine.
 import * as THREE from './vendor/three.module.js';
-import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor} from './room-plan.js?v=0.18.14';
+import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor} from './room-plan.js?v=20261211showroom2';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toFixed(2);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -11,7 +11,7 @@ export class LiveMiniMap{
   this.panel=panel;this.getStudio=getStudio;this.options=options;this.svg=panel.querySelector('#arMiniSvg');
   this.expanded=false;this.tool='select';this.selectedArch=null;this.selectedWall=null;
   this.zoom=1;this.panX=0;this.panZ=0;this.viewport=null;this.viewportLock=null;
-  this.pointers=new Map();this.gesture=null;
+  this.pointers=new Map();this.gesture=null;this.undoStack=[];this.redoStack=[];this.historyOwner=null;
   this.angleInput=panel.querySelector('[data-map-angle]');
   this.drawingPoints=[];
   panel.querySelector('[data-plan-finish-drawing]').onclick=()=>this.finishDrawing();
@@ -27,7 +27,7 @@ export class LiveMiniMap{
    if(this.expanded||event.target.closest('button,input,select,[data-map-expand]'))return;
    if(this.options.onOpen)this.options.onOpen();else this.setExpanded(true);
   });
-  panel.querySelector('[data-map-add]').onclick=()=>this.addFurniture();
+  panel.querySelector('[data-map-add]').onclick=()=>this.options.onAdd?.();
   panel.querySelector('[data-map-remove]').onclick=()=>this.removeSelected();
   panel.querySelector('[data-map-left]').onclick=()=>{const studio=getStudio();if(studio?.selected)studio.rotate(studio.selected.rotation.y*180/Math.PI-45);};
   panel.querySelector('[data-map-right]').onclick=()=>{const studio=getStudio();if(studio?.selected)studio.rotate(studio.selected.rotation.y*180/Math.PI+45);};
@@ -72,7 +72,10 @@ export class LiveMiniMap{
    this.tool=this.tool===btn.dataset.planTool?'select':btn.dataset.planTool;
    this.selectedArch=null;this.selectedWall=null;this.updateTools();
   });
-  panel.querySelector('[data-plan-add]').onclick=()=>this.addFurniture();
+  panel.querySelector('[data-plan-add]').onclick=()=>this.options.onAdd?.();
+  panel.querySelector('[data-plan-undo]').onclick=()=>this.historyStep(false);
+  panel.querySelector('[data-plan-redo]').onclick=()=>this.historyStep(true);
+  panel.addEventListener('click',e=>{if(e.target.closest('[data-room-mode],[data-plan-create],[data-plan-delete],[data-plan-floor],[data-plan-wall],[data-map-remove],[data-plan-finish-drawing]'))this.checkpoint();},true);
   panel.querySelector('[data-plan-delete]').onclick=()=>this.removeSelected();
   panel.querySelector('[data-plan-zoom-in]').onclick=()=>this.zoomBy(1.25);
   panel.querySelector('[data-plan-zoom-out]').onclick=()=>this.zoomBy(.8);
@@ -95,6 +98,9 @@ export class LiveMiniMap{
    if((e.key==='Delete'||e.key==='Backspace')&&this.expanded&&e.target.tagName!=='INPUT'){e.preventDefault();this.removeSelected();}
   });
  }
+ checkpoint(){const s=this.getStudio();if(!s||!this.expanded)return;const state=s.exportState();if(this.historyOwner!==s){this.historyOwner=s;this.undoStack=[];this.redoStack=[];}const key=JSON.stringify(state);if(this.undoStack.at(-1)?.key===key)return;this.undoStack.push({state,key});if(this.undoStack.length>24)this.undoStack.shift();this.redoStack=[];this.updateHistoryButtons();}
+ updateHistoryButtons(){this.panel.querySelector('[data-plan-undo]').disabled=!this.undoStack.length;this.panel.querySelector('[data-plan-redo]').disabled=!this.redoStack.length;}
+ historyStep(redo){const s=this.getStudio();if(!s)return;const from=redo?this.redoStack:this.undoStack,to=redo?this.undoStack:this.redoStack;let next=from.pop();const state=s.exportState(),key=JSON.stringify(state);while(next&&next.key===key)next=from.pop();if(!next){this.updateHistoryButtons();return;}to.push({state,key});s.clear();s.restoreState(next.state);s.flushRoomGeometry();this.selectedArch=null;this.selectedWall=null;this.syncRoomFields();this.render();this.updateHistoryButtons();}
  updateTools(){
   const finish=this.panel.querySelector('[data-plan-finish-drawing]');
   finish.hidden=!['draw-floor','draw-wall'].includes(this.tool);
@@ -149,7 +155,7 @@ export class LiveMiniMap{
   this._previousExpanded=this.expanded;
   this.pointers.clear();this.gesture=null;
   if(!this.expanded&&this.numberPad)this.numberPad.hidden=true;
-  if(this.expanded){this.syncRoomFields();this.updateTools();this.fit();}
+  if(this.expanded){if(this.historyOwner!==this.getStudio()){this.historyOwner=this.getStudio();this.undoStack=[];this.redoStack=[];}this.updateHistoryButtons();this.syncRoomFields();this.updateTools();this.fit();}
   else{this.render();if(wasExpanded&&this.options.onClose)this.options.onClose();}
  }
  collapse(){this.setExpanded(false);}
@@ -237,7 +243,7 @@ export class LiveMiniMap{
  removeSelected(){
   const s=this.getStudio();if(!s)return;
   if(this.selectedArch&&s.roomPlan){
-   const plan={...s.roomPlan,elements:s.roomPlan.elements.filter(e=>e.id!==this.selectedArch)};
+   const plan={...s.roomPlan,elements:s.roomPlan.elements.filter(e=>e.id!==this.selectedArch),columns:(s.roomPlan.columns||[]).filter(e=>e.id!==this.selectedArch)};
    s.setRoomPlan(plan);this.selectedArch=null;this.render();return;
   }
   if(this.selectedWall&&s.roomPlan){
@@ -277,6 +283,8 @@ export class LiveMiniMap{
   if(this.pointers.size>2)return;
   const s=this.getStudio(),point=this.point(e);
   if(!s||!point)return;
+  this.checkpoint();
+  if(this.tool==='column'){const plan=s.roomPlan||defaultRoomPlan(),x=Math.round(point.x*100)/100,z=Math.round(point.z*100)/100;if(Math.abs(x)>plan.w/2-.2||Math.abs(z)>plan.d/2-.2){this.options.onToast?.('ستون باید داخل محدوده اتاق باشد.');return;}if((plan.columns||[]).some(c=>Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4)){this.options.onToast?.('محل ستون اشغال است.');return;}const col={id:'column-'+crypto.randomUUID(),x,z};if(s.setRoomPlan({...plan,columns:[...(plan.columns||[]),col]})){s.select(null);this.selectedArch=col.id;this.selectedWall=null;this.render();}return;}
   if(this.tool==='draw-floor'||this.tool==='draw-wall'){
    const plan=s.roomPlan||defaultRoomPlan();
    if(Math.abs(point.x)>plan.w/2||Math.abs(point.z)>plan.d/2){
@@ -301,7 +309,7 @@ export class LiveMiniMap{
    this.render();return;
   }
   const arch=e.target.closest('[data-plan-el]');
-  if(s.roomPlan){
+  if(s.roomPlan){const column=(s.roomPlan.columns||[]).find(c=>c.id===arch?.dataset.planEl);if(column){s.select(null);this.selectedArch=column.id;this.selectedWall=null;this.gesture={type:'column',id:column.id,dx:column.x-point.x,dz:column.z-point.z};this.render();return;}
    const el=(arch?s.roomPlan.elements.find(x=>x.id===arch.dataset.planEl):null)||this.roomElementAt(point,s.roomPlan);
    if(el){s.select(null);this.selectedArch=el.id;this.selectedWall=null;this.gesture={type:'architecture',id:el.id,startX:e.clientX,startY:e.clientY,moved:false};this.render();return;}
   }
@@ -385,6 +393,7 @@ export class LiveMiniMap{
    }
    if(s.roomPlan)s.moveRoomFurniture(g.id,x,z);
    else s.moveObjectFromPlan(g.id,x,z);
+  }else if(g.type==='column'&&s.roomPlan){const plan=s.roomPlan,col=plan.columns?.find(c=>c.id===g.id);if(!col)return;const x=clamp(Math.round((p.x+g.dx)*100)/100,-plan.w/2+.2,plan.w/2-.2),z=clamp(Math.round((p.z+g.dz)*100)/100,-plan.d/2+.2,plan.d/2-.2);if((plan.columns||[]).some(c=>c.id!==col.id&&Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4))return;s.setRoomPlan({...plan,columns:plan.columns.map(c=>c.id===col.id?{...c,x,z}:c)});this.render();
   }else if(g.type==='architecture'&&s.roomPlan){
    if(Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>8)g.moved=true;
    if(!g.moved)return;
@@ -476,6 +485,7 @@ export class LiveMiniMap{
     '<path d="M'+x+' '+(z-45)+'h'+plan.w*100+'" stroke="#778a83" stroke-width="1.5"/>'+
     '<text x="0" y="'+(z-60)+'" font-size="19" fill="#495b55" text-anchor="middle">'+num(plan.w)+' m</text>'+
     '<text x="'+(x-48)+'" y="0" font-size="19" fill="#495b55" text-anchor="middle" transform="rotate(-90 '+(x-48)+' 0)">'+num(plan.d)+' m</text>';
+   for(const column of plan.columns||[]){const selected=this.selectedArch===column.id;architecture+='<g data-plan-el="'+esc(column.id)+'" style="cursor:grab"><rect x="'+(column.x*100-20)+'" y="'+(column.z*100-20)+'" width="40" height="40" fill="#b3b3ac" stroke="'+(selected?'#24886b':'#59635e')+'" stroke-width="'+(selected?5:3)+'"/><text x="'+column.x*100+'" y="'+(column.z*100+5)+'" text-anchor="middle" font-size="12" pointer-events="none">ستون</text></g>';}
    for(const element of plan.elements){
     const spec=ROOM_SPECS[element.type],anchor=wallAnchor(plan,element.wall,element.u);
     const vertical=element.wall==='east'||element.wall==='west',length=spec.width*100;
@@ -508,7 +518,7 @@ export class LiveMiniMap{
   const angle=selected?Math.round(Math.atan2(Math.sin(selected.rotation.y),Math.cos(selected.rotation.y))*180/Math.PI):0;
   this.angleInput.value=String(angle);this.angleInput.disabled=!selected;
   for(const key of ['[data-map-left]','[data-map-right]'])this.panel.querySelector(key).disabled=!selected;
-  const arch=plan?.elements.find(el=>el.id===this.selectedArch);
+  const arch=plan?.elements.find(el=>el.id===this.selectedArch)||plan?.columns?.find(el=>el.id===this.selectedArch);
   this.panel.querySelector('[data-map-remove]').disabled=!selected&&!arch&&!this.selectedWall;
   const deleteBtn=this.panel.querySelector('[data-plan-delete]');
   deleteBtn.disabled=!selected&&!arch&&!this.selectedWall;

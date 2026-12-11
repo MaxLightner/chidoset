@@ -36,7 +36,7 @@ function validTargets(studio,targets,group){
 export function insertSet(studio,set,allowed){
  const recipe=setRecipe(set);if(!recipe.length||recipe.some(x=>!allowed.has(x.index)))throw Error('مدل‌های این ست کامل در دسترس نیستند.');
  if(studio.items.length+recipe.length>MAX_SCENE_ITEMS)throw Error('ظرفیت این صحنه '+MAX_SCENE_ITEMS+' قطعه است.');
- const id=crypto.randomUUID(),old=studio.selected,created=[],ids=new Map(),origin=studio.placementPoint?.clone()||new THREE.Vector3();
+ const id=crypto.randomUUID(),old=studio.selected,created=[],ids=new Map(),origin=studio.virtualMode||!studio.session?new THREE.Vector3():studio.placementPoint?.clone()||new THREE.Vector3();
  try{
   for(const item of recipe){const m=studio.add(item.index,new THREE.Vector3(...item.position),{silentSelect:true,fabric:item.fabric,materialStyles:item.materialStyles,materialSlotStyles:item.materialSlotStyles,seats:item.seats,cushionPreset:item.cushionPreset,lampOn:item.lampOn});m.userData.setInstanceId=id;m.userData.setId=set.id;m.userData.setSlot=item.slot;m.rotation.y=item.rotation;m.position.x=item.position[0];m.position.z=item.position[2];if(item.tint)studio.tintItem(m,item.tint);if(item.id!=null)ids.set(item.id,m);created.push({mesh:m,item});}
   for(const {mesh,item} of created){if(item.attachment&&ids.has(item.attachment.id))mesh.userData.attachment={...item.attachment,id:ids.get(item.attachment.id).userData.id};if(ids.has(item.tableId))mesh.userData.tableId=ids.get(item.tableId).userData.id;}

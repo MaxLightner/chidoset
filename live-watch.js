@@ -1,8 +1,8 @@
-import {supabase,withLiveTimeout} from './chido-cloud.js?v=0.16.10';
+import {supabase,withLiveTimeout} from './chido-cloud.js';
 import {requestLiveView,readLiveViewRequest,changeLiveViewRequest} from './live-approval.js?v=0.16.10';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
-import {LiveViewCamera} from './live-view-camera.js?v=20261209live';
+import {LiveViewCamera} from './live-view-camera.js?v=20261211showroom2';
 import {approvedLiveTopic} from './live-broadcast.js?v=0.16.3';
 export class ApprovedLiveWatch{
  constructor(studio,{onState=()=>{},onCamera=()=>{}}={}){

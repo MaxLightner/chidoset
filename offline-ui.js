@@ -2,7 +2,7 @@ import {STATIC_VERSION} from './offline-files.js';
 import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies} from './cloud-product-registry.js';
-import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js?v=20261210offline1';
+import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
 let installPrompt=null,preparing=null,registration=null;
 const notify=()=>window.dispatchEvent(new Event('chido-install-change'));
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;notify();});
@@ -15,7 +15,7 @@ export async function installChido(){
 }
 export function startWorker(){
  if(!('serviceWorker' in navigator)||!isSecureContext)return Promise.reject(Error('مرورگر از نصب آفلاین پشتیبانی نمی‌کند.'));
- if(!registration)registration=navigator.serviceWorker.register('./chido-sw.js',{type:'module',scope:'./',updateViaCache:'none'}).catch(error=>{registration=null;throw error;});
+ if(!registration)registration=navigator.serviceWorker.register('./chido-sw.js',{type:'module',scope:'./',updateViaCache:'none'}).then(reg=>{void reg.update().catch(()=>{});return reg;}).catch(error=>{registration=null;throw error;});
  return registration;
 }
 void startWorker().catch(error=>console.warn('CHIDO offline shell unavailable',error));
@@ -88,5 +88,5 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}=
   void offlineStatus(member).then(record=>{show(record);if(navigator.onLine!==false&&(!record||record.lease.expiresAt-Date.now()<7*86400000)&&panel.isConnected)prepare.click();});
   prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('چیدو برای کار آفلاین آماده شد.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
  }
- host.append(panel);
+ host.append(panel);if(installed()&&!member)panel.hidden=true;
 }
