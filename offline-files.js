@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-update7';
+export const STATIC_VERSION='20261212-sync8';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -187,3 +187,9 @@ export const STATIC_FILES=[
  "xr-lifecycle.js",
  "xr.js"
 ];
+
+// Release delta is valid only for this exact target. Older/unknown versions revalidate.
+export const STATIC_DELTA=Object.freeze({target:'20261212-sync8',bases:{
+ '20261212-update7':['app-bootstrap.js','app.js','cloud-product-registry.js','index.html','chido-sw.js','offline-ui.js','offline-files.js'],
+ '20261211-polish6':['app-bootstrap.js','app.js','cloud-product-registry.js','index.html','chido-sw.js','offline-ui.js','offline-files.js','style.css']
+}});
