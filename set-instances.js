@@ -5,7 +5,31 @@ import {getCloudProduct} from './cloud-product-registry.js';
 import {CATALOG} from './catalog-data.js?v=0.16.16';
 export const MAX_SCENE_ITEMS=64;
 export function slots(items=[]){const count=new Map();return items.map(x=>{const index=Number(x.index??x.catalog_index),n=(count.get(index)||0)+1;count.set(index,n);return {...x,index,slot:x.setSlot||x.slot||index+':'+n};});}
-export function defaultLayout(set){return [...(set.layouts||[])].filter(l=>Array.isArray(l.scene_state?.items)&&l.scene_state.items.length).sort((a,b)=>Number(!!b.scene_state.defaultSetLayout)-Number(!!a.scene_state.defaultSetLayout)||(b.scene_state.presetUpdatedAt||0)-(a.scene_state.presetUpdatedAt||0))[0]||null;}
+// One effective default per set and kind. A newer explicit selection wins,
+ // including on devices that still have older default markers in their cached catalog.
+const newest=(a,b)=>String(a.id).localeCompare(String(b.id));
+export function defaultLayout(set){return [...(set.layouts||[])].filter(l=>l.status!=='archived'&&Array.isArray(l.scene_state?.items)&&l.scene_state.items.length).sort((a,b)=>Number(!!b.scene_state.defaultSetLayout)-Number(!!a.scene_state.defaultSetLayout)||(Number(b.scene_state.defaultSelectedAt||b.scene_state.presetUpdatedAt)||0)-(Number(a.scene_state.defaultSelectedAt||a.scene_state.presetUpdatedAt)||0)||newest(a,b))[0]||null;}
+export function defaultColorway(set){return [...(set.colorways||[])].filter(c=>c.status!=='archived'&&c.material_map).sort((a,b)=>Number(!!b.material_map.defaultSetColorway)-Number(!!a.material_map.defaultSetColorway)||(Number(b.material_map.defaultSelectedAt||b.material_map.presetUpdatedAt)||0)-(Number(a.material_map.defaultSelectedAt||a.material_map.presetUpdatedAt)||0)||newest(a,b))[0]||null;}
+const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+export function equivalentLayout(a,b,distance=.30,angle=Math.PI/9){
+ const valid=x=>Array.isArray(x?.items)&&x.items.length&&x.items.every(p=>Number.isFinite(Number(p.index))&&Array.isArray(p.position)&&p.position.length===3&&p.position.every(Number.isFinite)&&Number.isFinite(p.rotation));
+ if(!valid(a)||!valid(b)||a.items.length!==b.items.length)return false;
+ const left=slots(a.items),right=slots(b.items);
+ // Ignore whole-set translation and rotation; compare relative positions and headings.
+ // Match equal models by position, not insertion order (two identical chairs can swap).
+ const centerOf=arr=>[arr.reduce((v,p)=>v+p.position[0],0)/arr.length,arr.reduce((v,p)=>v+p.position[2],0)/arr.length];
+ const [ax,az]=centerOf(left),[bx,bz]=centerOf(right);
+ const anchor=left[0],candidates=right.filter(p=>p.index===anchor.index).map(p=>angleDelta(p.rotation,anchor.rotation));
+ // Include the best-fit angle from centered positions, in addition to headings.
+ for(const p of left){const x=p.position[0]-ax,z=p.position[2]-az;if(Math.hypot(x,z)<.1)continue;for(const q of right.filter(q=>q.index===p.index)){const u=q.position[0]-bx,v=q.position[2]-bz;if(Math.hypot(u,v)>.1)candidates.push(angleDelta(Math.atan2(-v,u),Math.atan2(-z,x)));}}
+ for(const yaw of candidates){const c=Math.cos(yaw),s=Math.sin(yaw),edges=left.map(p=>{const x=p.position[0]-ax,z=p.position[2]-az;return right.map((q,j)=>q.index===p.index&&Math.hypot(c*x+s*z-(q.position[0]-bx),-s*x+c*z-(q.position[2]-bz))<=distance&&Math.abs(p.position[1]-q.position[1])<=distance&&Math.abs(angleDelta(p.rotation+yaw,q.rotation))<=angle?j:-1).filter(j=>j>=0);});
+  const assigned=new Map();const match=(i,seen)=>{for(const j of edges[i]){if(seen.has(j))continue;seen.add(j);if(!assigned.has(j)||match(assigned.get(j),seen)){assigned.set(j,i);return true;}}return false;};
+  if(edges.every((_,i)=>match(i,new Set())))return true;
+ }return false;
+}
+function canonicalColor(value){if(Array.isArray(value))return value.map(canonicalColor);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().filter(k=>!['defaultSetColorway','defaultSelectedAt','presetUpdatedAt','updated_at'].includes(k)).map(k=>[k,canonicalColor(value[k])]));return value;}
+export function equivalentColorway(a,b){const normalize=m=>{if(!Array.isArray(m?.items))return canonicalColor(m);return canonicalColor({version:m.version,items:[...m.items].sort((a,b)=>String(a.slot||a.index).localeCompare(String(b.slot||b.index)))});};return JSON.stringify(normalize(a))===JSON.stringify(normalize(b));}
+export function completeSetInstance(set,instance){const actual=instance?.members||[],recipe=setRecipe(set);if(!recipe.length||actual.length!==recipe.length)return false;const keys=new Set(actual.map(m=>m.userData.setSlot));return recipe.every(p=>keys.has(p.slot));}
 const productSize=p=>p?.size_m||getCloudProduct(p?.catalog_index)?.size_m||CATALOG[p?.catalog_index]?.size||[1,.8,1];
 export function setRecipe(set,record=defaultLayout(set)){
  const products=(set.products||[]).filter(p=>Number.isInteger(Number(p.catalog_index))),allowed=new Set(products.map(p=>Number(p.catalog_index)));
