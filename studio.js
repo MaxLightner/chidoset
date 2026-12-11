@@ -1,5 +1,4 @@
 import * as THREE from './vendor/three.module.js';
-import {MAX_SCENE_ITEMS,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=0.19.4';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
@@ -421,7 +420,7 @@ void main(){
   this.changed();return true;
  }
  duplicateSelected(){
-  if(!this.selected||this.items.length>=MAX_SCENE_ITEMS)return null;
+  if(!this.selected||this.items.length>=24)return null;
   const source=this.selected,p=source.position.clone().add(new THREE.Vector3(Math.max(.43,source.userData.product.size[0]*.28),0,.18));
   if(isFloorSolid(source.userData.index)){
    const spot=nearestFreeFootprint(footprint(source.userData.product.size,p.x,p.z,source.rotation.y),this.collisionObstacles(),2.4);
@@ -432,7 +431,6 @@ void main(){
   copy.rotation.y=source.rotation.y;copy.material.color.copy(source.material.color);if(source.userData.tint)this.tintItem(copy,source.userData.tint);
   if(source.userData.rugStyle)applyRugStyle(copy,source.userData.rugStyle);
   copy.userData.capacity=source.userData.capacity;copy.userData.tableId=source.userData.tableId;
-  if(source.userData.setInstanceId){copy.userData.setInstanceId=source.userData.setInstanceId;copy.userData.setId=source.userData.setId;const prefix=source.userData.index+':';const used=new Set(this.items.filter(m=>m!==copy&&m.userData.setInstanceId===source.userData.setInstanceId).map(m=>m.userData.setSlot));let n=1;while(used.has(prefix+n))n++;copy.userData.setSlot=prefix+n;}
   if(isSofa(source.userData.index))installSofaCushions(copy,source.userData.cushionPreset);
   if(isLamp(source.userData.index))this.initializeLamp(copy,source.userData.lampOn);
   this.select(copy);return copy;
@@ -587,8 +585,8 @@ void main(){
   return {x:rect.left+(ndc.x+1)*rect.width/2,y:rect.top+(1-ndc.y)*rect.height/2};
  }
 
- remove(){const m=this.selected;if(!m)return;this.items=this.items.filter(x=>x!==m);for(const child of this.items)if(child.userData.attachment?.id===m.userData.id){child.userData.attachment=null;this.keepOnFloor(child);}this.root.remove(m);this.disposeObject(m);pruneControllers(this);this.select(this.items[0]||null);}
- clear(){if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;this.effects?.setRoomSun(null,null);for(const m of this.items){this.root.remove(m);this.disposeObject(m);}this.items=[];this.setMotion=null;pruneControllers(this);this.selected=null;this.serial=0;this.architecture?.restore({floor:[],walls:[],windows:[]});this.changed();}
+ remove(){const m=this.selected;if(!m)return;this.items=this.items.filter(x=>x!==m);for(const child of this.items)if(child.userData.attachment?.id===m.userData.id){child.userData.attachment=null;this.keepOnFloor(child);}this.root.remove(m);this.disposeObject(m);this.select(this.items[0]||null);}
+ clear(){if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;this.effects?.setRoomSun(null,null);for(const m of this.items){this.root.remove(m);this.disposeObject(m);}this.items=[];this.selected=null;this.serial=0;this.architecture?.restore({floor:[],walls:[],windows:[]});this.changed();}
  disposeObject(object){disposeRoleMaterials(object.getObjectByName('imported-visual'));const imported=!!object.userData.imported;object.userData.disposed=true;object.traverse(o=>{o.geometry?.dispose();if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(!imported)material.map?.dispose();material.dispose();}}});}
  rotate(degrees){if(!this.selected)return;const mesh=this.selected;const desired=degrees===undefined?mesh.rotation.y+Math.PI/4:degrees*Math.PI/180;
   mesh.rotation.y=this.safeObjectRotation(mesh,desired);
@@ -631,13 +629,13 @@ void main(){
  resetCalibration(){this.model.resetCalibration();this.measureTool.setCorrection(this.model.correction);this.syncSpatial();this.changed();}
  setHeight(){throw Error('ارتفاع کف فقط از شناسایی واقعی تعیین می‌شود.');}
  measurement(){return {measuredCm:this.model.length*100,correctedCm:this.model.length/this.model.correction*100,scale:this.model.correction,actualCm:this.model.actualLength===null?null:this.model.actualLength*100,heightCm:this.model.heightOffset*100};}
- exportState(){return {furnitureScaleFactor:FURNITURE_SIZE_FACTOR,cloudAssetSizeContract:'authored-v1',roomPlan:this.roomPlan?structuredClone(this.roomPlan):null,cloudProducts:cloudProductList().filter(p=>this.items.some(m=>m.userData.index===p.catalog_index)),spatial:this.model.snapshot(),whiteFloor:!!this.whiteFloor?.visible,architecture:this.architecture?.snapshot()||{floor:[],walls:[],windows:[]},items:this.items.map(m=>({index:m.userData.index,id:m.userData.id,setInstanceId:m.userData.setInstanceId||null,setId:m.userData.setId||null,setSlot:m.userData.setSlot||null,
+ exportState(){return {furnitureScaleFactor:FURNITURE_SIZE_FACTOR,cloudAssetSizeContract:'authored-v1',roomPlan:this.roomPlan?structuredClone(this.roomPlan):null,cloudProducts:cloudProductList().filter(p=>this.items.some(m=>m.userData.index===p.catalog_index)),spatial:this.model.snapshot(),whiteFloor:!!this.whiteFloor?.visible,architecture:this.architecture?.snapshot()||{floor:[],walls:[],windows:[]},items:this.items.map(m=>({index:m.userData.index,id:m.userData.id,
  position:m.position.toArray(),rotation:m.rotation.y,color:'#'+m.material.color.getHexString(),tint:m.userData.tint||null,
  attachment:m.userData.attachment||null,size:[...m.userData.product.size],capacity:m.userData.capacity||null,
  seats:m.userData.seats||null,tableId:m.userData.tableId||null,hidden:!!m.userData.hidden,
  rugStyle:m.userData.rugStyle||null,artImage:m.userData.artImage||null,lampOn:!!m.userData.lampOn,
  cushionPreset:m.userData.cushionPreset||'none',fabric:m.userData.fabric||null,materialStyles:copyMaterialStyles(m.userData.materialStyles),materialSlotStyles:structuredClone(m.userData.materialSlotStyles||{})}))};}
- restoreState(state){registerCloudProducts(state.cloudProducts);this.model.restore(state.spatial);this.roomPlan=normalizeRoomPlan(state.roomPlan)||null;this.effects?.setRoomSun(this.roomPlan,this.root);this.roomPendingPlacement=!this.virtualMode&&!!this.roomPlan;this.architecture?.restore(state.architecture||{floor:[],walls:[],windows:[]});if(this.whiteFloor)this.whiteFloor.visible=!!state.whiteFloor&&!this.architecture?.data.floor.length;for(const x of state.items){const mesh=this.add(x.index,x.position?new THREE.Vector3(...x.position):undefined,{size:sourceSizeForAsset(x.size||getCloudProduct(x.index)?.size_m||CATALOG[x.index]?.size||[1,1,1],{cloud:!!getCloudProduct(x.index),legacyCloud:state.cloudAssetSizeContract!=='authored-v1',storedScale:state.furnitureScaleFactor||1}),seats:x.seats,silentSelect:true,cushionPreset:x.cushionPreset,lampOn:x.lampOn,fabric:x.fabric,materialStyles:x.materialStyles,materialSlotStyles:x.materialSlotStyles});mesh.userData.id=x.id;mesh.userData.setInstanceId=x.setInstanceId||null;mesh.userData.setId=x.setId||null;mesh.userData.setSlot=x.setSlot||null;mesh.position.fromArray(x.position);if(!isWallArt(x.index)&&isFloorSolid(x.index))mesh.position.y=mesh.userData.height/2;mesh.rotation.y=x.rotation;mesh.material.color.set(x.color);if(x.tint)this.tintItem(mesh,x.tint);mesh.userData.attachment=x.attachment||null;mesh.userData.capacity=x.capacity||null;mesh.userData.seats=x.seats||mesh.userData.seats;mesh.userData.tableId=x.tableId||null;mesh.userData.hidden=!!x.hidden;mesh.visible=!x.hidden;if(x.rugStyle)applyRugStyle(mesh,x.rugStyle);if(x.artImage)this.setWallArtImage(x.artImage,mesh);if(isLamp(mesh.userData.index))this.initializeLamp(mesh,x.lampOn===true);}this.serial=Math.max(0,...state.items.map(x=>x.id));this.measureTool.setCorrection(this.model.correction);this.refreshAttachments();this.syncSpatial();rebuildControllers(this);this.select(this.items[0]||null);}
+ restoreState(state){registerCloudProducts(state.cloudProducts);this.model.restore(state.spatial);this.roomPlan=normalizeRoomPlan(state.roomPlan)||null;this.effects?.setRoomSun(this.roomPlan,this.root);this.roomPendingPlacement=!this.virtualMode&&!!this.roomPlan;this.architecture?.restore(state.architecture||{floor:[],walls:[],windows:[]});if(this.whiteFloor)this.whiteFloor.visible=!!state.whiteFloor&&!this.architecture?.data.floor.length;for(const x of state.items){const mesh=this.add(x.index,x.position?new THREE.Vector3(...x.position):undefined,{size:sourceSizeForAsset(x.size||getCloudProduct(x.index)?.size_m||CATALOG[x.index]?.size||[1,1,1],{cloud:!!getCloudProduct(x.index),legacyCloud:state.cloudAssetSizeContract!=='authored-v1',storedScale:state.furnitureScaleFactor||1}),seats:x.seats,silentSelect:true,cushionPreset:x.cushionPreset,lampOn:x.lampOn,fabric:x.fabric,materialStyles:x.materialStyles,materialSlotStyles:x.materialSlotStyles});mesh.userData.id=x.id;mesh.position.fromArray(x.position);if(!isWallArt(x.index)&&isFloorSolid(x.index))mesh.position.y=mesh.userData.height/2;mesh.rotation.y=x.rotation;mesh.material.color.set(x.color);if(x.tint)this.tintItem(mesh,x.tint);mesh.userData.attachment=x.attachment||null;mesh.userData.capacity=x.capacity||null;mesh.userData.seats=x.seats||mesh.userData.seats;mesh.userData.tableId=x.tableId||null;mesh.userData.hidden=!!x.hidden;mesh.visible=!x.hidden;if(x.rugStyle)applyRugStyle(mesh,x.rugStyle);if(x.artImage)this.setWallArtImage(x.artImage,mesh);if(isLamp(mesh.userData.index))this.initializeLamp(mesh,x.lampOn===true);}this.serial=Math.max(0,...state.items.map(x=>x.id));this.measureTool.setCorrection(this.model.correction);this.refreshAttachments();this.syncSpatial();this.select(this.items[0]||null);}
  attachInput(target,opts){target.addEventListener('wheel',e=>{if(this.virtualMode){e.preventDefault();this.orbitVirtual(0,0,Math.exp(Math.max(-250,Math.min(250,e.deltaY))*.002));}},{...opts,passive:false});target.addEventListener('contextmenu',e=>{if(this.virtualMode)e.preventDefault();},opts);target.addEventListener('pointerdown',e=>this.down(e,target),opts);target.addEventListener('pointermove',e=>this.drag(e,target),opts);target.addEventListener('pointerup',e=>this.up(e,target),opts);target.addEventListener('pointercancel',()=>this.cancelGesture(),opts);target.addEventListener('lostpointercapture',e=>{if(this.points.has(e.pointerId))this.up(e,target);},opts);}
 
  exportLiveState(){
@@ -1083,7 +1081,6 @@ safeObjectMotion(mesh,desired){
  }
  frame(time,frame){
   if(this.suspended||this.exitToHome)return;
-  tickSetMotion(this,time);
   if(this.root?.visible&&this.roomPlan?.elements.some(el=>el.type==='tv'))updateGeminiTV(time);
   for(const item of (this.items||[]))if(item.userData.loadIndeterminate&&item.userData.loadFill?.parent){
    const fill=item.userData.loadFill,h=item.userData.height,band=.16,phase=(time%1150)/1150;
