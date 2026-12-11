@@ -1,8 +1,8 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {LiveApprovalHost} from './live-approval-host.js?v=20261211showroom2';
+import {LiveApprovalHost} from './live-approval-host.js?v=20261209live';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {liveSession} from './live-approval.js?v=20261211showroom2';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261211showroom2';
+import {liveSession} from './live-approval.js?v=0.16.10';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261210kalite';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe} from './set-instances.js';
@@ -22,18 +22,16 @@ import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwr
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
 import {savedPlanSvg} from './saved-plan.js?v=0.16.16';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=20261211showroom2';
-import {defaultRoomPlan} from './room-plan.js?v=20261211showroom2';
+import {LiveMiniMap} from './minimap.js?v=0.18.21';
+import {defaultRoomPlan} from './room-plan.js?v=0.18.13';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive,getCloudMaterialSwatch} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js?v=20261210offline1';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
-let catalogRefreshAt=0,refreshingCatalog=null;
-const NETWORK_RETRY_MS=300000;
-const temporaryNetworkError=e=>e?.name==='AuthRetryableFetchError'||e?.status===0||Number(e?.status)>=500||/fetch|network|timeout|timed out|gateway/i.test(e?.message||'');
-function withNetworkDeadline(task,ms=6500){let timer;return Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Network timeout')),ms);})]).finally(()=>clearTimeout(timer));}
-function refreshCatalogIfNeeded(){return refreshCloudSets().catch(error=>console.warn('Catalog refresh failed',error));}
+let catalogRefreshAt=0;let refreshingCatalog=null;
+function refreshCatalogIfNeeded(force=false){if(navigator.onLine===false||offlineAccess||!cloudMembership||(!force&&Date.now()-catalogRefreshAt<30000))return Promise.resolve();if(!refreshingCatalog)refreshingCatalog=loadUnifiedCatalogV3().then(()=>{catalogRefreshAt=Date.now();}).catch(error=>console.warn('Catalog refresh failed',error)).finally(()=>{refreshingCatalog=null;});return refreshingCatalog;}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshCatalogIfNeeded(true);});
 const studioOwner=()=>cloudMembership?cloudMembership.company_id+':'+cloudMembership.user.id:'';
 const $=s=>document.querySelector(s),app=$('#app'),fa=n=>n.toLocaleString('fa-IR');
 let studio,Scene,palette,space='پذیرایی',layout='empty',supported=false,routeVersion=0,photoURLs=[],savedItems=[],arReport=null,sceneMemory=null,arStarting=false,lastXRErrorReport='',activeSavedLayoutId=null;
@@ -43,8 +41,8 @@ bindAROrientation($('#overlay'),{onViewportChange:()=>{
 }});
 const minimap=new LiveMiniMap($('#arMiniMap'),()=>studio,{
  getProducts:()=>[...publishedCatalogIndexes()].filter(i=>i>=0).map(index=>({index,name:getCloudProduct(index)?.name||getCloudProductInfo(index)?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'})),
- onToast:toast,onAdd:()=>showArSheet('add'),onOpen:openRoomPlanner,on3D:showDesignedRoom3D,onStartAR:startScanFromRoom,onTemplates:toggleRoomTemplates,
- onClose:()=>{closeArSheet();if(!studio?.interactive){$('#overlay').classList.remove('room-design-offline');$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}},
+ onToast:toast,onOpen:openRoomPlanner,on3D:showDesignedRoom3D,onStartAR:startScanFromRoom,onTemplates:toggleRoomTemplates,
+ onClose:()=>{if(!studio?.interactive){$('#overlay').classList.remove('room-design-offline');$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}},
  onFloor:()=>cycleRoomFinish('floor'),onWall:()=>cycleRoomFinish('wall')
 });
 let roomDesignOnLaunch=false,roomWaitingForFloor=false,activeQuickMaterialSlot=null,quickMaterialsForId=null,lastQuickMaterialKey='',photoUnavailableTimer=null;
@@ -125,9 +123,9 @@ function toast(message){$('#toast').textContent=message;$('#toast').style.displa
 function footer(){return `<footer class="foot"><span>خانه، به سلیقهٔ تو.</span><span dir="ltr">CHIDO · 0.7.0</span></footer>`;}
 function heading(step,title,sub,back){return `<div class="page-heading"><div><span class="eyebrow">${step}</span><h1>${title}</h1><p>${sub}</p></div>${back?`<a class="back" href="#${back}">بازگشت ←</a>`:''}</div>`;}
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
-
+$('#fullscreen').onclick=full;document.addEventListener('fullscreenchange',()=>$('#fullscreen').textContent=document.fullscreenElement?'خروج از تمام‌صفحه ↙':'تمام‌صفحه ⛶');
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261211showroom2');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261210sets2');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -285,16 +283,14 @@ async function appMembership(){
  const offline=async()=>{const member=await readOfflineMembership();if(!member)return null;const r=await validRecord(undefined,getDevice());if(!r)return null;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;offlineAccess=true;return member;};
  if(navigator.onLine===false)return offline();
  try{
-  const cached=await validRecord(undefined,getDevice());const raw=localStorage.getItem('chido-auth-v1')||sessionStorage.getItem('chido-auth-v1');if(cached&&!raw)return offline();
-  const member=await withNetworkDeadline(getMembership({offlineAware:true}));
+  const member=await getMembership({offlineAware:true});
   const old=await readRecord().catch(()=>null);
-  if(old&&member&&ownerKey(member)!==old.owner)await clearOffline();
-  if(!member){await clearOffline();}
+  if(old&&(!member||ownerKey(member)!==old.owner))await clearOffline();
   offlineAccess=false;return member;
- }catch(error){if(temporaryNetworkError(error))return offline();throw error;}
+ }catch(error){if(error?.name==='AuthRetryableFetchError'||error?.status===0||error?.status>=500||/fetch|network|timeout/i.test(error?.message||''))return offline();throw error;}
 }
-window.addEventListener('online',()=>{membershipCheckedAt=0;catalogRefreshAt=0;if(studio?.interactive){void refreshCatalogIfNeeded();}else void render();});
-window.addEventListener('offline',()=>{membershipCheckedAt=0;catalogRefreshAt=0;});
+window.addEventListener('online',()=>{membershipCheckedAt=0;});
+window.addEventListener('offline',()=>{membershipCheckedAt=0;});
 
 function updateAccountHeader(){
  const identity=$('#appIdentity'),member=cloudMembership;
@@ -305,14 +301,14 @@ function updateAccountHeader(){
  $('#companyLink').hidden=member?.role!=='company_admin';
  document.body.dataset.signedIn=String(!!member);
 }
-$('#appSignOut').onclick=async()=>{if(studio?.session)return;await clearOffline();const {error}=await supabase.auth.signOut({scope:'local'});if(error&&navigator.onLine!==false){toast('خروج انجام نشد. دوباره تلاش کن.');return;}localStorage.removeItem('chido-auth-v1');sessionStorage.removeItem('chido-auth-v1');offlineAccess=false;catalogRefreshAt=0;clearRecovery(cloudMembership);if(studio){const departing=studio;studio=null;departing.destroy();}studioCache.drop();cloudMembership=null;membershipCheckedAt=0;appSessionLogged=false;sceneMemory=null;clearDraft();location.hash='welcome';void render();};
+$('#appSignOut').onclick=async()=>{if(studio?.session)return;await clearOffline();const {error}=await supabase.auth.signOut({scope:'local'});if(error&&navigator.onLine!==false){toast('خروج انجام نشد. دوباره تلاش کن.');return;}localStorage.removeItem('chido-auth-v1');sessionStorage.removeItem('chido-auth-v1');offlineAccess=false;clearRecovery(cloudMembership);if(studio){const departing=studio;studio=null;departing.destroy();}studioCache.drop();cloudMembership=null;membershipCheckedAt=0;appSessionLogged=false;sceneMemory=null;clearDraft();location.hash='welcome';void render();};
 async function render({reuseCatalog=false}={}){const version=++routeVersion;let route=location.hash.slice(1)||'welcome';
  recordRuntime('route-start',studio?.renderer,['welcome','studio','spaces','layouts','entry','gallery','invoice'].includes(route)?route:'other');
  if(studio?.session){if(location.hash!=='#studio')history.replaceState(null,'',location.pathname+location.search+'#studio');return;}
  if(['spaces','layouts','detail','entry'].includes(route)){route='studio';virtualRequested=true;history.replaceState(null,'',location.pathname+location.search+'#studio');}
  if(route==='access'){route='welcome';history.replaceState(null,'',location.pathname+location.search+'#welcome');}
  document.body.dataset.route=route;
-  if(!reuseCatalog&&(!cloudMembership||membershipCheckedAt===0||(offlineAccess&&navigator.onLine!==false&&Date.now()-membershipCheckedAt>NETWORK_RETRY_MS))){
+  if(!reuseCatalog&&(!cloudMembership||Date.now()-membershipCheckedAt>60000||navigator.onLine===false)){
    if(route==='welcome'&&!cloudMembership){
     // The login screen must render even when the account service is unreachable.
     void appMembership().then(member=>{
@@ -342,15 +338,19 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  }
  photoURLs.forEach(URL.revokeObjectURL);photoURLs=[];
  if(route==='welcome'){
-  app.innerHTML=`<section class="welcome-screen"><div class="welcome-title"><h1>CHIDO</h1><p>خانه را جور دیگری ببینید</p></div><img class="welcome-photo" src="assets/welcome.webp?v=0.16.10" width="853" height="1280" fetchpriority="high" alt="صندلی کرم و گلدان در فضایی آرام">${cloudMembership?`<div class="welcome-bottom"><button class="primary" id="welcome">ورود به نمایشگاه <span>→</span></button><button class="quick-ar" id="startRoomDesigner">▣ طراحی اتاق (نقشه دوبعدی)</button></div>`:`<form id="accountLoginForm" class="entry-login"><h2>ورود به اپ چیدو</h2><label for="accountUsername">نام کاربری</label><input id="accountUsername" name="username" autocomplete="username" dir="ltr" required maxlength="254"><label for="accountPassword">رمز عبور</label><input id="accountPassword" name="password" type="password" autocomplete="current-password" dir="ltr" required maxlength="128"><label class="remember-line"><input id="appRemember" type="checkbox" checked> مرا به خاطر بسپار</label><button class="primary" type="submit">ورود به اپلیکیشن</button><p id="accessMessage" role="status" aria-live="polite"></p></form>`}</section>`;
+  app.innerHTML=`<section class="welcome-screen"><div class="welcome-title"><h1>CHIDO</h1><p>خانه را جور دیگری ببینید</p></div><img class="welcome-photo" src="assets/welcome.webp?v=0.16.10" width="853" height="1280" fetchpriority="high" alt="صندلی کرم و گلدان در فضایی آرام">${cloudMembership?`<div class="welcome-bottom"><button class="primary" id="welcome">ورود به نمایشگاه <span>→</span></button><button class="quick-ar" id="quickAR">ادامه چیدمان ↗</button><button class="quick-ar quick-empty" id="startEmpty">＋ ایجاد صحنه خالی</button><button class="quick-ar" id="startRoomDesigner">▣ طراحی اتاق (نقشه دوبعدی)</button></div>`:`<form id="accountLoginForm" class="entry-login"><h2>ورود به اپ چیدو</h2><label for="accountUsername">نام کاربری</label><input id="accountUsername" name="username" autocomplete="username" dir="ltr" required maxlength="254"><label for="accountPassword">رمز عبور</label><input id="accountPassword" name="password" type="password" autocomplete="current-password" dir="ltr" required maxlength="128"><label class="remember-line"><input id="appRemember" type="checkbox" checked> مرا به خاطر بسپار</label><button class="primary" type="submit">ورود به اپلیکیشن</button><p id="accessMessage" role="status" aria-live="polite"></p></form>`}</section>`;
   recordRuntime('home-dom-ready');
   mountOfflineTools(document.querySelector('.welcome-screen'),cloudMembership,{onReady:r=>{const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;},onMessage:toast});
   if(!cloudMembership){
    $('#accountUsername').value=accountName('chido-auth-v1');
    $('#appRemember').checked=localStorage.getItem('chido-auth-v1-remember')!=='no';
-   $('#accountLoginForm').onsubmit=async event=>{event.preventDefault();const button=event.submitter,message=$('#accessMessage');button.disabled=true;message.textContent='در حال ورود…';try{const username=$('#accountUsername').value,result=await accountLogin(username,$('#accountPassword').value);if(result.role==='central')throw Error('حساب مدیر مرکزی از «ورود به سایت» وارد می‌شود.');rememberAccount('chido-auth-v1',true,username);const {error}=await supabase.auth.setSession(result.session);if(error)throw error;cloudMembership=await appMembership();if(!cloudMembership)throw Error('دسترسی مجموعه فعال نیست.');membershipCheckedAt=Date.now();void updateDeviceHeartbeat(cloudMembership).catch(()=>{});await render();}catch(error){if(message.isConnected)message.textContent=error.message||'ورود انجام نشد.';}finally{button.disabled=false;}};
+   $('#accountLoginForm').onsubmit=async event=>{event.preventDefault();const button=event.submitter,message=$('#accessMessage');button.disabled=true;message.textContent='در حال ورود…';try{const username=$('#accountUsername').value,result=await accountLogin(username,$('#accountPassword').value);if(result.role==='central')throw Error('حساب مدیر مرکزی از «ورود به سایت» وارد می‌شود.');rememberAccount('chido-auth-v1',$('#appRemember').checked,username);const {error}=await supabase.auth.setSession(result.session);if(error)throw error;cloudMembership=await appMembership();if(!cloudMembership)throw Error('دسترسی مجموعه فعال نیست.');membershipCheckedAt=Date.now();await updateDeviceHeartbeat(cloudMembership);await render();}catch(error){if(message.isConnected)message.textContent=error.message||'ورود انجام نشد.';}finally{button.disabled=false;}};
   }else{
-   $('#welcome').onclick=()=>{layout='empty';sceneMemory=null;activeSavedLayoutId=null;activeCloudSetId=null;activeCloudLayout=null;activeCloudColorway=null;virtualRequested=true;roomDesignOnLaunch=false;clearDraft();clearRecovery(cloudMembership);location.hash='studio';};
+   $('#welcome').onclick=()=>{activeCloudSetId=null;activeCloudLayout=null;activeCloudColorway=null;virtualRequested=true;roomDesignOnLaunch=false;location.hash='studio';};
+   const draft=readRecovery(cloudMembership);
+   $('#quickAR').hidden=!draft;
+   $('#quickAR').onclick=()=>{loadSceneRecord(draft);virtualRequested=true;location.hash='studio';};
+   $('#startEmpty').onclick=()=>{layout='empty';sceneMemory=null;activeSavedLayoutId=null;activeCloudSetId=null;activeCloudLayout=null;activeCloudColorway=null;previewEnabled=false;roomDesignOnLaunch=false;virtualRequested=true;returnToVirtual=false;clearDraft();clearRecovery(cloudMembership);location.hash='studio';};
     $('#startRoomDesigner').onclick=()=>{layout='empty';sceneMemory=null;activeSavedLayoutId=null;previewEnabled=false;clearDraft();clearRecovery(cloudMembership);roomDesignOnLaunch=true;location.hash='studio';};
   }
   return;
@@ -399,7 +399,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  if(route==='detail'){app.innerHTML=`<section class="page detail-page"><a class="back" href="#spaces">بازگشت ←</a><img class="detail-photo" src="assets/living.webp" alt="چیدمان مبلمان کرم در فضای نشیمن"><div class="dots"><i></i><i></i><i></i></div><h1>${layout==='social'?'چیدمان صمیمی':layout==='light'?'چیدمان سبک و روشن':'چیدمان کلاسیک ۱'}</h1><p>یک ایده برای ${space}؛ با ترکیبی از حجم‌های متنوع و رنگ‌های طبیعی.</p><p class="prototype-note">در پیش‌نمایش، مدل‌های منتشرشدهٔ مجموعه بارگذاری می‌شوند.</p><button id="continueLayout" class="primary">ادامهٔ چیدمان و ویرایش <span>→</span></button></section>`;$('#continueLayout').onclick=()=>location.hash='studio';return;}
  if(route==='entry'){history.replaceState(null,'',location.pathname+location.search+'#studio');return render({reuseCatalog:true});}
  if(route==='studio'){app.innerHTML=`<section class="ar-launch">
- <div id="viewport" class="viewport ar-launch-stage"></div>
+ <div id="viewport" class="viewport ar-launch-stage"><div class="launch-placeholder launch-minimal" role="status"><span>CHIDO · AR</span><small>برای شروع دوربین، دکمه ورود را بزن.</small></div></div>
  <section id="launchLoading" class="launch-loading" role="status"><strong id="launchStage">در حال بارگذاری ابزارهای چیدو…</strong><progress id="launchProgress" value="0" max="3"></progress><small>۱. موتور سه‌بعدی · ۲. ابزارها و صحنه · ۳. نشست واقعیت افزوده</small></section>
   <div class="launch-actions"><button id="startAR" class="primary" disabled>در حال بررسی واقعیت افزوده…</button><div class="launch-alternatives"><a href="#spaces">تغییر چیدمان</a><button id="preview3D" disabled>ورود به نمایش سه‌بعدی</button><button id="openRoomPlannerBefore">▣ طراحی اتاق</button></div></div>
  </section>`;
@@ -524,7 +524,7 @@ function updateCloudControls(){
  if(save)save.hidden=!(manager&&hasSet);
  if(open){open.hidden=!hasSet;open.textContent='چیدمان‌های رسمی';}
  if(color)color.hidden=!hasSet;
- if(share)share.hidden=false;
+ if(share)share.hidden=!!studio?.virtualMode;
  const menuSave=$('#chidoMenuSave'),menuSaved=null;
  if(menuSave)menuSave.hidden=!(manager&&(hasSet||selectedSet(studio)));
  if(menuSaved)menuSaved.hidden=!hasSet;
@@ -569,7 +569,7 @@ function scheduleLiveScenePublish(urgent=false){
 }
 function liveRuntimeFrame(time){void liveApproval.poll();liveCameraFrame(time);}
 function liveCameraFrame(time){
- if(!activeLiveSession||!studio?.interactive||!liveApproval.isAllowed(activeLiveSession.id))return;
+ if(!activeLiveSession||!studio?.session||!liveApproval.isAllowed(activeLiveSession.id))return;
  const cameraInterval=1000/25,transformInterval=1000/15;
  const dueBroadcast=time-lastLiveCameraSent>=cameraInterval,dueTransforms=time-lastLiveTransformsSent>=transformInterval;
  if(!dueBroadcast&&!dueTransforms)return;
@@ -578,8 +578,7 @@ function liveCameraFrame(time){
  if(dueTransforms){lastLiveTransformsSent=time-(time-lastLiveTransformsSent)%transformInterval;liveApproval.broadcastTransforms(liveApproval.packet({timestamp:state.timestamp,items:studio.items.map(mesh=>({id:mesh.userData.id,index:mesh.userData.index,position:mesh.position.toArray(),rotation:mesh.rotation.y,hidden:!!mesh.userData.hidden}))}));}
 }
 async function beginLiveShare({silent=false}={}){
- if(!studio?.interactive){if(!silent)toast('ابتدا وارد محیط چیدمان شو.');return;}
- if(navigator.onLine===false){if(!silent)toast('نمایش زنده به اینترنت نیاز دارد.');return;}
+ if(!studio?.session){if(!silent)toast('ابتدا وارد AR شو.');return;}
  if(liveShareStarting)return;liveShareStarting=true;
  try{
   if(!activeLiveSession||Date.parse(activeLiveSession.expiresAt)<=Date.now()){
@@ -591,12 +590,12 @@ async function beginLiveShare({silent=false}={}){
  finally{liveShareStarting=false;}
 }
 async function publishApprovedLiveScene(request){
- const sender=studio;if(!sender?.interactive)throw Error('نشست AR فعال نیست.');
+ const sender=studio;if(!sender?.session)throw Error('نشست AR فعال نیست.');
  const row=await liveSession(request.session_id);
- if(!sender.interactive||studio!==sender)throw Error('نشست AR تغییر کرده است.');
+ if(!sender.session||studio!==sender)throw Error('نشست AR تغییر کرده است.');
  const packet=state=>liveApproval.packet(state);
  await Promise.all([publishLiveScene(row.id,packet({...sender.exportLiveState(),timestamp:Date.now()})),publishLiveCamera(row.id,packet(sender.cameraSnapshot()))]);
- if(!sender.interactive||studio!==sender)throw Error('نشست AR پایان یافته است.');
+ if(!sender.session||studio!==sender)throw Error('نشست AR پایان یافته است.');
  activeLiveSession={id:row.id,expiresAt:row.expires_at};lastLiveCameraSent=0;lastLiveTransformsSent=0;lastLiveSceneKey=null;pendingLiveScene=null;liveSharingPaused=false;sender.onFrame=liveRuntimeFrame;
  recordRuntime('live-initial-state-published',sender.renderer);
 }
@@ -622,35 +621,18 @@ async function endLiveShare(silent=false){
  }
  activeLiveSession=null;clearTimeout(liveSceneTimer);liveSceneTimer=null;pendingLiveScene=null;lastLiveSceneKey=null;
  autoShareAttempted=false;
- if(studio)studio.onFrame=studio.interactive?liveRuntimeFrame:null;
+ if(studio)studio.onFrame=studio.session?liveRuntimeFrame:null;
  const dialog=$('#liveShareDialog');if(dialog?.open)dialog.close();
  if(!silent)toast('نمایش زنده پایان یافت.');
  return true;
 }
-async function refreshCloudSets({force=false}={}){
+async function refreshCloudSets(){
  if(!cloudMembership)return;
- if(refreshingCatalog)return refreshingCatalog;
- if(!force&&catalogRefreshAt&&Date.now()-catalogRefreshAt<NETWORK_RETRY_MS)return;
- const member=cloudMembership,owner=ownerKey(member);
- const restore=async()=>{const r=await validRecord(undefined,getDevice());if(!r||r.owner!==owner)throw Error('کتابخانه آفلاین معتبر در دسترس نیست.');if(ownerKey(cloudMembership)!==owner)return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;};
- catalogRefreshAt=Date.now();
- refreshingCatalog=(async()=>{
-  if(navigator.onLine===false){await restore();return;}
-  // An earlier failed request is not a permanent offline mode.
-  if(offlineAccess){
-   const recovered=await appMembership();membershipCheckedAt=Date.now();
-   if(!recovered||ownerKey(recovered)!==owner)return;
-   if(offlineAccess){await restore();return;}
-  }
-  try{
-   const [sets,demo]=await withNetworkDeadline(Promise.all([loadCompanySets(member.company_id),loadDemoLibrary(member)]));
-   if(ownerKey(cloudMembership)!==owner)return;
-   cloudSets=sets;demoLibrary=demo;
-   try{await withNetworkDeadline(loadUnifiedCatalogV3());}catch(error){console.warn('Unified catalog refresh failed',error);}
-   const set=getActiveCloudSet();if(set){activeCloudLayout=set.layouts.find(x=>x.id===activeCloudLayout?.id)||activeCloudLayout;activeCloudColorway=set.colorways.find(x=>x.id===activeCloudColorway?.id)||activeCloudColorway;}
-  }catch(error){if(!temporaryNetworkError(error))throw error;await restore();}
- })().finally(()=>{refreshingCatalog=null;});
- return refreshingCatalog;
+ if(offlineAccess||navigator.onLine===false){const r=await validRecord(undefined,getDevice());if(!r||r.owner!==ownerKey(cloudMembership))throw Error('مجوز آفلاین نیاز به تمدید دارد.');const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;return;}
+ cloudSets=await loadCompanySets(cloudMembership.company_id);
+ demoLibrary=await loadDemoLibrary(cloudMembership);
+ try{await loadUnifiedCatalogV3();}catch(error){console.warn('Unified catalog refresh failed',error);}
+ const set=getActiveCloudSet();if(set){activeCloudLayout=set.layouts.find(x=>x.id===activeCloudLayout?.id)||activeCloudLayout;activeCloudColorway=set.colorways.find(x=>x.id===activeCloudColorway?.id)||activeCloudColorway;}
 }
 let setCatalogTab='living';
 const SET_TABS=[['living','مبلمان',['seating','low-tables']],['bedroom','خواب',['bedroom']],['dining','ناهارخوری',['dining']],['office','اداری',['workspace']],['decor','اکسسوری',['decor','rugs','wall-art']]];
@@ -658,7 +640,7 @@ const escSet=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 function setCategory(set){const room=String(set.layouts?.[0]?.room||'')+' '+set.name; if(/خواب|bedroom/i.test(room))return 'bedroom';if(/ناهار|نهار|dining/i.test(room))return 'dining';if(/اداری|office|workspace/i.test(room))return 'office';const c=(set.products||[]).map(p=>categoryForIndex(Number(p.catalog_index)));return ['bedroom','dining','workspace','seating','low-tables'].map(k=>[k,c.filter(x=>x===k).length]).sort((a,b)=>b[1]-a[1])[0]?.[1]>0?(SET_TABS.find(t=>t[2].includes(['bedroom','dining','workspace','seating','low-tables'].map(k=>[k,c.filter(x=>x===k).length]).sort((a,b)=>b[1]-a[1])[0][0]))?.[0]||'living'):'decor';}
 function setTile(index){const p=getCloudProduct(index)||getCloudProductInfo(index),name=escSet(index===1000?SHEEN_CHAIR_SAMPLE.name:p?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'),thumb=p?.thumbnail_url||libraryThumbnail(index)||(index<32||index===1000?'assets/chido/thumbs/'+index+'.jpg':'');return '<button type="button" class="set-product-tile" data-set-product="'+index+'">'+(thumb?'<img src="'+escSet(thumb)+'" loading="lazy" decoding="async" alt="">':'<span class="set-model-icon">◈</span>')+'<span>'+name+'</span></button>';}
 function renderSetCatalog(body,title,mode){
- title.textContent='افزودن محصول';$('#arToolSheet').classList.add('set-catalog-sheet');studio.setPlacementEnabled(!studio.virtualMode&&!minimap.expanded);
+ title.textContent='افزودن محصول';$('#arToolSheet').classList.add('set-catalog-sheet');studio.setPlacementEnabled(true);
  if(mode==='accessories')setCatalogTab='decor';
  body.innerHTML='<div class="set-tabs">'+SET_TABS.map(t=>'<button type="button" data-set-tab="'+t[0]+'" class="'+(setCatalogTab===t[0]?'selected':'')+'">'+t[1]+'</button>').join('')+'</div><div class="set-catalog-rows"></div>';
  const holder=body.querySelector('.set-catalog-rows');
@@ -667,12 +649,12 @@ function renderSetCatalog(body,title,mode){
   const loose=[...allowed].filter(i=>!grouped.has(i)&&i!==5&&tab[2].includes(categoryForIndex(i))&&!libraryHidden(i));
   holder.innerHTML=sets.map((set,i)=>'<section class="set-catalog-row"><div class="set-row-title"><strong>'+escSet(set.name)+'</strong><button type="button" data-whole-set="'+i+'">＋ کل ست</button></div><div class="set-product-strip">'+[...new Set(set.products.map(p=>Number(p.catalog_index)))].filter(i=>allowed.has(i)).map(setTile).join('')+'</div></section>').join('')+(loose.length?'<section class="set-catalog-row"><div class="set-row-title"><strong>محصولات مستقل</strong></div><div class="set-product-strip">'+loose.map(setTile).join('')+'</div></section>':'')||'<p class="set-empty">محصولی در این دسته منتشر نشده است.</p>';
   body.querySelectorAll('[data-set-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.setTab===setCatalogTab));
-  holder.querySelectorAll('[data-set-product]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.setProduct);if(studio.items.length>=MAX_SCENE_ITEMS){toast('ظرفیت صحنه تکمیل شده است.');return;}if(!publishedCatalogIndexes().has(index))return;try{if(minimap.expanded)minimap.checkpoint();const m=studio.addAtMarker(index,{center:studio.virtualMode||minimap.expanded});if(!m){toast('فضای کافی نیست.');return;}toast('محصول اضافه شد.');}catch(error){toast(error.message||'افزودن محصول انجام نشد.');}});
-  holder.querySelectorAll('[data-whole-set]').forEach(b=>b.onclick=()=>{try{if(minimap.expanded)minimap.checkpoint();insertSet(studio,sets[Number(b.dataset.wholeSet)],publishedCatalogIndexes());closeArSheet();updateSetTools();toast('کل ست اضافه شد.');}catch(error){toast(error.message||'افزودن ست انجام نشد.');}});
+  holder.querySelectorAll('[data-set-product]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.setProduct);if(studio.items.length>=MAX_SCENE_ITEMS){toast('ظرفیت صحنه تکمیل شده است.');return;}if(!publishedCatalogIndexes().has(index))return;try{const m=studio.addAtMarker(index);if(!m){toast('فضای کافی نیست.');return;}toast('محصول اضافه شد.');}catch(error){toast(error.message||'افزودن محصول انجام نشد.');}});
+  holder.querySelectorAll('[data-whole-set]').forEach(b=>b.onclick=()=>{try{insertSet(studio,sets[Number(b.dataset.wholeSet)],publishedCatalogIndexes());closeArSheet();updateSetTools();toast('کل ست اضافه شد.');}catch(error){toast(error.message||'افزودن ست انجام نشد.');}});
  }
  body.querySelectorAll('[data-set-tab]').forEach(b=>b.onclick=()=>{setCatalogTab=b.dataset.setTab;holder.scrollTop=0;populate();});populate();
 }
-function updateSetTools(){const bar=$('#setInstanceTools');if(!bar)return;const instance=selectedSet(studio),set=instance&&cloudSets.find(s=>s.id===instance.setId);bar.hidden=!studio?.interactive||!studio.placed||!set||studio.photoMode||minimap.expanded;$('#setInstanceSave').hidden=cloudMembership?.role!=='company_admin'||navigator.onLine===false;if(set)$('#setInstanceName').textContent=set.name;}
+function updateSetTools(){const bar=$('#setInstanceTools');if(!bar)return;const instance=selectedSet(studio),set=instance&&cloudSets.find(s=>s.id===instance.setId);bar.hidden=!studio?.interactive||!studio.placed||!set||studio.photoMode||minimap.expanded;$('#setInstanceSave').hidden=cloudMembership?.role!=='company_admin'||offlineAccess||navigator.onLine===false;if(set)$('#setInstanceName').textContent=set.name;}
 function setColorPreview(record){const map=record.material_map||{},items=Array.isArray(map.items)?map.items:Object.values(map).filter(x=>x&&typeof x==='object'),swatches=[];for(const item of items){for(const style of [...Object.values(item.materialStyles||{}),...Object.values(item.materialSlotStyles||{})]){if(style?.source?.startsWith('cloud:')){const sw=getCloudMaterialSwatch(style.source.slice(6));if(sw)swatches.push({color:sw.hexColor,url:sw.thumbUrl||sw.albedoUrl});}}if(/^#[0-9a-f]{6}$/i.test(item.tint||item.color||''))swatches.push({color:item.tint||item.color});}const distinct=[...new Map(swatches.map(s=>[(s.url||'')+(s.color||''),s])).values()].slice(0,5);return distinct.length?'<span class="set-color-chips">'+distinct.map(s=>'<i style="background:'+(/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color:'#c9c2b4')+'">'+(s.url?'<img src="'+escSet(s.url)+'" alt="" loading="lazy">':'')+'</i>').join('')+'</span>':'<span class="set-color-preview">◉</span>';}
 function renderSetPresets(body,title,mode){
  const instance=selectedSet(studio),set=instance&&cloudSets.find(s=>s.id===instance.setId);title.textContent=(mode==='set-layouts'?'چیدمان · ':'رنگ‌بندی · ')+(set?.name||'ست');$('#arToolSheet').classList.add('set-preset-sheet');
@@ -683,21 +665,20 @@ function renderSetPresets(body,title,mode){
 }
 function showSetSave(){
  const instance=selectedSet(studio),set=instance&&cloudSets.find(s=>s.id===instance.setId);if(!set||cloudMembership?.role!=='company_admin')return;
- if(navigator.onLine===false){toast('ذخیره رسمی نیاز به اینترنت دارد.');return;}
+ if(offlineAccess||navigator.onLine===false){toast('ذخیره رسمی نیاز به اینترنت دارد.');return;}
  closeArSheet();arSheetMode='set-save';$('#arSheetTitle').textContent='ذخیره رسمی · '+set.name;const body=$('#arSheetContent');
  body.innerHTML='<label>نام چیدمان یا رنگ‌بندی<input id="setPresetName" maxlength="70" placeholder="نام"></label><label><input id="setDefaultLayout" type="checkbox"> چیدمان پیش‌فرض ست</label><div class="set-save-actions"><button id="saveSetLayout" type="button">ذخیره چیدمان</button><button id="saveSetColor" type="button">ذخیره رنگ‌بندی</button></div>';
  $('#arToolSheet').hidden=false;
- const save=async color=>{const name=$('#setPresetName').value.trim();if(!name){toast('نام را وارد کن.');return;}try{if(color)await saveOfficialColorway({setId:set.id,name,materialMap:setColorState(studio,instance)});else await saveOfficialLayout({setId:set.id,name,room:space,templateKind:'empty',capacity:instance.members.length,sceneState:setLayoutState(studio,instance,{makeDefault:$('#setDefaultLayout').checked})});await refreshCloudSets({force:true});closeArSheet();toast('ذخیره رسمی انجام شد.');}catch(error){toast(error.message||'ذخیره رسمی ناموفق بود.');}};
+ const save=async color=>{const name=$('#setPresetName').value.trim();if(!name){toast('نام را وارد کن.');return;}try{if(color)await saveOfficialColorway({setId:set.id,name,materialMap:setColorState(studio,instance)});else await saveOfficialLayout({setId:set.id,name,room:space,templateKind:'empty',capacity:instance.members.length,sceneState:setLayoutState(studio,instance,{makeDefault:$('#setDefaultLayout').checked})});await refreshCloudSets();closeArSheet();toast('ذخیره رسمی انجام شد.');}catch(error){toast(error.message||'ذخیره رسمی ناموفق بود.');}};
  $('#saveSetLayout').onclick=()=>save(false);$('#saveSetColor').onclick=()=>save(true);
 }
-$('#cadAddCatalog').onclick=()=>showArSheet('add');
 $('#setInstanceLayouts').onclick=()=>showArSheet('set-layouts');
 $('#setInstanceColors').onclick=()=>showArSheet('set-colors');
 $('#setInstanceSave').onclick=showSetSave;
 
 function showArSheet(mode){
- if(!studio||(!studio.placed&&!minimap.expanded))return;
- if(navigator.onLine===false&&['save','request-layout'].includes(mode)){toast('انتشار رسمی و ارسال درخواست به اینترنت نیاز دارد؛ چیدمان فعلی روی دستگاه محفوظ است.');return;}
+ if(!studio||!studio.placed)return;
+ if((offlineAccess||navigator.onLine===false)&&['save','request-layout'].includes(mode)){toast('انتشار رسمی و ارسال درخواست به اینترنت نیاز دارد؛ چیدمان فعلی روی دستگاه محفوظ است.');return;}
  if(arSheetMode===mode){closeArSheet();return;}
  closeArSheet();$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;arSheetMode=mode;
  const body=$('#arSheetContent'),title=$('#arSheetTitle');body.innerHTML='';
@@ -831,7 +812,7 @@ function showArSheet(mode){
   });
   body.querySelectorAll('[data-archive-cloud-layout]').forEach(btn=>btn.onclick=async()=>{
    if(!confirm('این چیدمان از فهرست رسمی خارج شود؟'))return;
-   try{await archiveOfficialLayout(btn.dataset.archiveCloudLayout);await refreshCloudSets({force:true});showArSheet('cloud-layouts');toast('چیدمان آرشیو شد.');}
+   try{await archiveOfficialLayout(btn.dataset.archiveCloudLayout);await refreshCloudSets();showArSheet('cloud-layouts');toast('چیدمان آرشیو شد.');}
    catch(error){toast(error.message||'آرشیو چیدمان انجام نشد.');}
   });
  }else if(mode==='colorways'){
@@ -840,7 +821,7 @@ function showArSheet(mode){
   body.querySelectorAll('[data-apply-cloud-colorway]').forEach(btn=>btn.onclick=()=>{const record=set.colorways.find(item=>item.id===btn.dataset.applyCloudColorway);if(record){applyCloudColorway(record);closeArSheet();}});
   body.querySelectorAll('[data-archive-cloud-colorway]').forEach(btn=>btn.onclick=async()=>{
    if(!confirm('این رنگ‌بندی از فهرست رسمی خارج شود؟'))return;
-   try{await archiveOfficialColorway(btn.dataset.archiveCloudColorway);await refreshCloudSets({force:true});showArSheet('colorways');toast('رنگ‌بندی آرشیو شد.');}
+   try{await archiveOfficialColorway(btn.dataset.archiveCloudColorway);await refreshCloudSets();showArSheet('colorways');toast('رنگ‌بندی آرشیو شد.');}
    catch(error){toast(error.message||'آرشیو رنگ‌بندی انجام نشد.');}
   });
  }else if(mode==='save'&&cloudMembership?.role==='company_admin'&&activeCloudSetId){
@@ -848,14 +829,14 @@ function showArSheet(mode){
   body.innerHTML=`<section class="cloud-save-section"><h3>چیدمان</h3><label>نام چیدمان<input id="cloudLayoutName" maxlength="70" value="${(activeCloudLayout?.name||'').replaceAll('"','&quot;')}" placeholder="مثلاً چیدمان هفت‌نفره"></label><button id="saveCloudLayoutNew" class="primary">ذخیره به‌عنوان چیدمان جدید</button>${activeCloudLayout?'<button id="saveCloudLayoutUpdate">به‌روزرسانی همین چیدمان رسمی</button>':''}</section><section class="cloud-save-section"><h3>رنگ‌بندی</h3><label>نام رنگ‌بندی<input id="cloudColorwayName" maxlength="70" value="${(activeCloudColorway?.name||'').replaceAll('"','&quot;')}" placeholder="مثلاً آبی نفتی"></label><button id="saveCloudColorway" class="primary">ذخیره رنگ‌بندی فعلی</button></section><small class="sheet-tip">ذخیره فقط با فشردن دکمه انجام می‌شود. جابه‌جایی و تغییر رنگ به‌تنهایی هیچ نسخه رسمی جدیدی نمی‌سازد.</small>`;
   const saveLayout=async overwrite=>{
    const name=$('#cloudLayoutName').value.trim();if(!name){toast('نام چیدمان را وارد کن.');return;}
-   try{const saved=await saveOfficialLayout({setId:activeCloudSetId,layoutId:overwrite?activeCloudLayout?.id:null,name,room:space,templateKind:layout,capacity:peopleCount,sceneState:studio.exportState()});activeCloudLayout=saved;await refreshCloudSets({force:true});closeArSheet();toast('چیدمان رسمی ذخیره شد.');}
+   try{const saved=await saveOfficialLayout({setId:activeCloudSetId,layoutId:overwrite?activeCloudLayout?.id:null,name,room:space,templateKind:layout,capacity:peopleCount,sceneState:studio.exportState()});activeCloudLayout=saved;await refreshCloudSets();closeArSheet();toast('چیدمان رسمی ذخیره شد.');}
    catch(error){toast(error.message||'ذخیره چیدمان انجام نشد.');}
   };
   $('#saveCloudLayoutNew').onclick=()=>saveLayout(false);
   if($('#saveCloudLayoutUpdate'))$('#saveCloudLayoutUpdate').onclick=()=>saveLayout(true);
   $('#saveCloudColorway').onclick=async()=>{
    const name=$('#cloudColorwayName').value.trim();if(!name){toast('نام رنگ‌بندی را وارد کن.');return;}
-   try{const saved=await saveOfficialColorway({setId:activeCloudSetId,colorwayId:activeCloudColorway?.id||null,name,materialMap:currentMaterialMap()});activeCloudColorway=saved;await refreshCloudSets({force:true});closeArSheet();toast('رنگ‌بندی رسمی ذخیره شد.');}
+   try{const saved=await saveOfficialColorway({setId:activeCloudSetId,colorwayId:activeCloudColorway?.id||null,name,materialMap:currentMaterialMap()});activeCloudColorway=saved;await refreshCloudSets();closeArSheet();toast('رنگ‌بندی رسمی ذخیره شد.');}
    catch(error){toast(error.message||'ذخیره رنگ‌بندی انجام نشد.');}
   };
  }else if(mode==='save'||mode==='saved'){
@@ -1075,6 +1056,7 @@ function mountVirtualViewport(){
  host.classList.remove('ar-launch-stage');host.classList.add('show-preview','virtual-workspace');
  document.body.insertBefore(host,overlay);
  document.body.classList.add('virtual-workspace-active');
+ host.querySelector('.launch-placeholder')?.style.setProperty('display','none','important');
  for(const el of document.querySelectorAll('.launch-actions,#launchLoading'))el.style.setProperty('display','none','important');
  return true;
 }
@@ -1085,6 +1067,7 @@ function unmountVirtualViewport(){
  if(host?.classList.contains('virtual-workspace')){
   host.classList.remove('virtual-workspace','show-preview');host.classList.add('ar-launch-stage');
   const section=document.querySelector('#app .ar-launch');if(section)section.prepend(host);else host.remove();
+  host.querySelector('.launch-placeholder')?.style.removeProperty('display');
  }
  for(const el of document.querySelectorAll('.launch-actions,#launchLoading'))el.style.removeProperty('display');
 }
@@ -1100,7 +1083,7 @@ function enterVirtualMode(){
  $('#scanReadiness').hidden=true;$('#confirmFloor').hidden=true;$('#arDock').hidden=false;$('#arDock').classList.add('ready');$('#arBottomActions').hidden=false;$('#arMiniMap').hidden=false;$('#arEditControls').hidden=true;$('#arSettings').hidden=true;
  $('#roomPlaceActions').hidden=true;$('#abCalibrationSheet').hidden=true;$('#abInline').hidden=true;calibrationPrompted=true;
  $('#arStatus').textContent='نمایش سه‌بعدی';$('#switchToVirtual').hidden=true;$('#menuVirtual').hidden=true;$('#resetAR').textContent='اسکن کف ↻';$('#chidoMenuContinue').textContent='ادامه چیدمان';$('#chidoMenuHome').textContent='بازگشت به صفحه اصلی';
- $('#wideViewMode').disabled=false;$('#wideViewMode').value='ar';$('#wideViewMode').options[0].textContent='نمای عادی';$('#wideNatural').disabled=false;$('#wideViewHint').textContent='میدان دید دوربین سه‌بعدی';$('#launchLoading').hidden=true;
+ $('#wideViewMode').disabled=true;$('#wideNatural').disabled=true;$('#launchLoading').hidden=true;
  updateCloudControls();updateRoomArControls();updateObjects();minimap.render();studio.resize();const current=studio;requestAnimationFrame(()=>{if(studio===current&&current.virtualMode){current.resize();current.drawVirtualFrame();}});
 }
 async function requestVirtualMode(){
@@ -1139,7 +1122,7 @@ function handleARReport(report){
  $('#arDock').hidden=!report.placed;$('#arMiniMap').hidden=!report.placed&&!minimap.expanded;$('#arBottomActions').hidden=!report.placed;updateCloudControls();if(report.placed){minimap.render();if(!calibrationPrompted&&!studio?.roomPendingPlacement&&!minimap.expanded){calibrationPrompted=true;$('#abCalibrationSheet').hidden=false;}}else $('#abInline').hidden=true;
  if(studio?.session)void ensureLivePublisher();
  $('#arDock').classList.toggle('ready',report.placed);
- const wideSelect=$('#wideViewMode');wideSelect.options[0].textContent='AR واقعی';wideSelect.disabled=!report.placed||!studio?.hasOverlay;
+ const wideSelect=$('#wideViewMode');wideSelect.disabled=!report.placed||!studio?.hasOverlay;
  $('#wideNatural').disabled=wideSelect.disabled;
  if(!report.placed)resetWideViewControls();
  if(report.placed&&roomWaitingForFloor){roomWaitingForFloor=false;toast('کف تثبیت شد. برای وارد کردن اتاق، دکمه «قرار دادن اتاق» را بزن.');}
@@ -1181,7 +1164,7 @@ function openRoomPlanner(){
  }
 }
 function closeRoomPlanner(){
- closeRoomTemplates();closeRoomFinishPicker();closeArSheet();
+ closeRoomTemplates();closeRoomFinishPicker();
  minimap.collapse();
  $('#overlay').classList.remove('cad-active','room-design-offline');
  if(!studio?.interactive){$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}
@@ -1297,11 +1280,11 @@ function applyWideMode(){
  const outcome=studio?.setWideView(mode,{natural:$('#wideNatural').checked})||
   {ok:false,reason:'جلسه AR فعال نیست.'};
  if(!outcome.ok){select.value=studio?.wideMode||'ar';toast(outcome.reason);return;}
- if(mode==='ar')$('#wideViewHint').textContent=studio?.virtualMode?'میدان دید دوربین سه‌بعدی':'تصویر دوربین واقعی · ردیابی AR';
+ if(mode==='ar')$('#wideViewHint').textContent='تصویر دوربین واقعی · ردیابی AR';
  else showWideProjection({horizontal:outcome.hfov,requestedHorizontal:outcome.requestedHfov,limited:outcome.limited});
 }
 $('#wideViewMode').onchange=applyWideMode;
-$('#wideNatural').onchange=()=>{if(studio?.interactive&&studio.wideMode!=='ar')applyWideMode();};
+$('#wideNatural').onchange=()=>{if(studio?.session&&studio.wideMode!=='ar')applyWideMode();};
 function syncRoomLookControls(){
  const area=$('#roomLookSettings'),look=studio?.roomPlan?.roomLook;
  area.hidden=!look;
@@ -1532,7 +1515,7 @@ $('#chidoMenuHome').onclick=async()=>{
  recordRuntime('menu-home-click',studio?.renderer,'busy='+homeExitBusy+' session='+!!studio?.session);
  if(homeExitBusy)return;
  if(!studio?.session){
-  if(activeLiveSession)void endLiveShare(true);studio?.leaveVirtual();unmountVirtualViewport();homeExitRequested=true;finishChidoHomeExit();return;
+  studio?.leaveVirtual();unmountVirtualViewport();homeExitRequested=true;finishChidoHomeExit();return;
  }
  homeExitRequested=true;homeExitBusy=true;
  studio.exitToHome=true;

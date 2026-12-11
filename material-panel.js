@@ -1,5 +1,5 @@
 import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=0.19.4';
-import {refreshCloudMaterialsV3} from './chido-cloud.js';
+import {refreshCloudMaterialsV3} from './chido-cloud.js?v=20261210kalite';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.4';
 

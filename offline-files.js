@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261211-hybrid6';
+export const STATIC_VERSION='20261211-restore-dec10';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",

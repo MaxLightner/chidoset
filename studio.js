@@ -3,8 +3,8 @@ import {MAX_SCENE_ITEMS,rebuildControllers,pruneControllers,tickSetMotion} from 
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=0.19.4';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer} from './architecture.js?v=20261211showroom2';
-import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261211showroom2';
+import {ArchitectureLayer} from './architecture.js?v=0.18.20';
+import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=0.18.13';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=0.5.4';
 import {createDecor} from './decor.js?v=0.5.4';
@@ -114,7 +114,6 @@ void main(){
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.syncSpatial();this.resize();this.renderer.setAnimationLoop((time,frame)=>this.frame(time,frame));
  }
  setWideView(mode='ar',{natural=true}={}){
-  if(this.virtualMode){const hfov=mode==='ar'?55:WIDE_VIEW_FOV[mode];if(!Number.isFinite(hfov))return {ok:false,reason:'میدان دید معتبر نیست.'};this.wideMode=mode;const vfov=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(hfov/2))/Math.max(.15,this.camera.aspect));this.camera.fov=natural?Math.min(100,THREE.MathUtils.radToDeg(vfov)):THREE.MathUtils.radToDeg(vfov);this.camera.fov=Math.min(140,this.camera.fov);this.camera.updateProjectionMatrix();this.drawVirtualFrame();return {ok:true,mode,hfov:THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2))*this.camera.aspect)),requestedHfov:hfov,limited:false};}
   if(mode==='ar'){
    this.wideMode='ar';this.wideView?.disable();this.cancelGesture();
    return {ok:true,mode};
@@ -261,15 +260,14 @@ void main(){
   const half=THREE.MathUtils.degToRad(this.camera.fov/2),lim=Math.min(half,Math.atan(Math.tan(half)*Math.max(.15,this.camera.aspect)));const distance=Math.max(3,radius/Math.sin(lim)*1.12);
   this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3(.72,.85,.92).normalize().multiplyScalar(distance));this.camera.far=Math.max(150,distance*4);this.camera.updateProjectionMatrix();this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.drawVirtualFrame();
  }
- updateRoomCutaway(reset=false){const plan=this.roomPlan,group=this.architecture?.group;if(!group)return;const p=this.root.worldToLocal(this.camera.position.clone());const outside=!!plan&&(Math.abs(p.x)>plan.w/2||Math.abs(p.z)>plan.d/2||p.y>3);for(const obj of group.children){const side=obj.userData.wallId?.replace(/^room-/,'');if(obj.userData.roomCeiling)obj.visible=reset||!outside;else if(['north','south','west','east'].includes(side)){const hide=outside&&((side==='north'&&p.z<0)||(side==='south'&&p.z>0)||(side==='west'&&p.x<0)||(side==='east'&&p.x>0));obj.visible=reset||!hide;}}}
- drawVirtualFrame(){if(!this.virtualMode||this.contextLost||this.renderer.xr.isPresenting)return;this.updateRoomCutaway();this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;this.renderer.render(this.scene,this.camera);}
- leaveVirtual(){this.updateRoomCutaway(true);this.virtualMode=false;this.renderer.xr.enabled=true;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
+ drawVirtualFrame(){if(!this.virtualMode||this.contextLost||this.renderer.xr.isPresenting)return;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;this.renderer.render(this.scene,this.camera);}
+ leaveVirtual(){this.virtualMode=false;this.renderer.xr.enabled=true;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
  orbitVirtual(dx,dy,zoom=1,pan=false){
   if(!this.virtualMode)return;
   const offset=this.camera.position.clone().sub(this.virtualTarget);
   if(pan){const scale=offset.length()/Math.max(1,this.host.clientHeight)*1.5;const right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion);forward.y=0;forward.normalize();right.y=0;right.normalize();this.virtualTarget.addScaledVector(right,-dx*scale).addScaledVector(forward,dy*scale);}
   const spherical=new THREE.Spherical().setFromVector3(offset);
-  if(!pan){spherical.theta-=dx*.006;spherical.phi=THREE.MathUtils.clamp(spherical.phi-dy*.006,.08,Math.PI*.49);}
+  if(!pan){spherical.theta-=dx*.006;spherical.phi=THREE.MathUtils.clamp(spherical.phi+dy*.006,.08,Math.PI*.49);}
   spherical.radius=THREE.MathUtils.clamp(spherical.radius*zoom,.35,Math.max(80,this.camera.far*.7));
   this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3().setFromSpherical(spherical));this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.drawVirtualFrame();
  }
@@ -394,7 +392,7 @@ void main(){
   for(const {mesh} of made)if(mesh.userData.index===4)this.snapVase(mesh);
   this.select(made.find(x=>[0,1,10,8,9].includes(x.mesh.userData.index))?.mesh||this.items[0]||null);
  }
- select(mesh){if(mesh)this.architecture?.clearSurface();if(this.virtualMode&&mesh&&mesh!==this.selected){this.root.updateMatrixWorld(true);mesh.getWorldPosition(this.virtualTarget);}this.selected=mesh;this.updateArtFloorHandle();
+ select(mesh){if(mesh)this.architecture?.clearSurface();this.selected=mesh;this.updateArtFloorHandle();
   for(const m of this.items){
    const highlighted=m===mesh&&!this.roomPlan;
    m.userData.edges.material.color.set(highlighted?'#d3a66e':'#8d7e6d');
@@ -551,9 +549,9 @@ void main(){
   if(!this.selected||!isLamp(this.selected.userData.index))return false;
   this.initializeLamp(this.selected,value);this.changed();return true;
  }
- addAtMarker(index,{center=this.virtualMode}={}){
+ addAtMarker(index){
   const h=(getCloudProduct(index)?.size_m||(index===1000?SHEEN_CHAIR_SAMPLE.size:CATALOG[index].size))[1];
-  const p=center?new THREE.Vector3(0,h/2,0):this.placementPoint?new THREE.Vector3(this.placementPoint.x,h/2,this.placementPoint.z):undefined;
+  const p=this.placementPoint?new THREE.Vector3(this.placementPoint.x,h/2,this.placementPoint.z):undefined;
   const previous=this.selected,item=this.add(index,p);
   if(!this.tryPlaceNew(item,previous,2.3))return null;
   if(index===10){item.userData.capacity=4;if(!this.setDiningCapacity(4)){
@@ -562,7 +560,7 @@ void main(){
   }}
   if(index===4)this.snapVase(item);
   if([14,28].includes(index))this.snapToSupport(item);
-  if(center&&this.virtualMode&&this.items.length===1)this.fitVirtual();return this.selected||item;
+  return this.selected||item;
  }
  updatePlacementMarker(time){
   if(!this.placementMarker)return;
@@ -735,7 +733,7 @@ void main(){
   const projectionMatrix=camera.projectionMatrix.toArray();
   // XR cameras may keep the default fov/aspect properties. Their matrix is authoritative.
   const aspect=Math.abs(projectionMatrix[5]/projectionMatrix[0]);
-  return {position:position.toArray(),quaternion:quaternion.toArray(),projectionMatrix,fov:camera.fov||48,zoom:camera.zoom||1,near:camera.near||.03,far:camera.far||40,aspect:Number.isFinite(aspect)?aspect:(rect.width/Math.max(1,rect.height)),wideMode:this.wideMode||'ar',timestamp:Date.now(),arActive:!!this.session,virtualMode:!!this.virtualMode,placed:this.placed,tracking:this.tracking,sceneVisible:this.root.visible,floorPose:this.floorFrame.matrixWorld.toArray()};
+  return {position:position.toArray(),quaternion:quaternion.toArray(),projectionMatrix,fov:camera.fov||48,zoom:camera.zoom||1,near:camera.near||.03,far:camera.far||40,aspect:Number.isFinite(aspect)?aspect:(rect.width/Math.max(1,rect.height)),wideMode:this.wideMode||'ar',timestamp:Date.now(),arActive:!!this.session,placed:this.placed,tracking:this.tracking,sceneVisible:this.root.visible,floorPose:this.floorFrame.matrixWorld.toArray()};
  }
  applyExternalCameraState(state){
   if(!state||!Array.isArray(state.position)||state.position.length!==3||!state.position.every(Number.isFinite)||!Array.isArray(state.quaternion)||state.quaternion.length!==4||!state.quaternion.every(Number.isFinite))return false;
@@ -773,7 +771,7 @@ void main(){
  }
 
  activeCamera(){if(this.wideView?.active)return this.wideView.camera;if(this.session)return this.renderer.xr.getCamera().cameras[0]||this.renderer.xr.getCamera();return this.camera;}
- setRay(e,target){const r=(this.virtualMode?this.renderer.domElement:target).getBoundingClientRect();this.pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);this.floorFrame.updateMatrixWorld(true);const camera=this.activeCamera();camera.updateMatrixWorld(true);this.ray.setFromCamera(this.pointer,camera);}
+ setRay(e,target){const r=target.getBoundingClientRect();this.pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);this.floorFrame.updateMatrixWorld(true);this.ray.setFromCamera(this.pointer,this.activeCamera());}
  pointOnFloor(e,target){this.setRay(e,target);return this.ray.ray.intersectPlane(this.model.plane,new THREE.Vector3());}
  floorLocal(point){return this.floorFrame.worldToLocal(point.clone());}
  rootLocal(point){return this.root.worldToLocal(point.clone());}
@@ -894,11 +892,11 @@ safeObjectMotion(mesh,desired){
      return;
     }
    }
-   const p=this.pointOnFloor(e,target);if(!p){if(this.virtualMode){this.setRay(e,target);const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(hit)this.select(hit.object);this.gesture={kind:'camera'};return;}this.cancelGesture();return;}
+   const p=this.pointOnFloor(e,target);if(!p){if(this.virtualMode){this.gesture={kind:'camera'};return;}this.cancelGesture();return;}
    if(this.moveLayoutMode){this.gesture={kind:'layout',offset:this.model.layoutOffset.clone().sub(this.floorLocal(p))};return;}
    if(this.selected&&isWallArt(this.selected.userData.index)&&this.hitArtHandle(e,target)){this.gesture={kind:'art-handle',offset:this.selected.position.clone().sub(this.rootLocal(p))};return;}
    const handle=this.ruler.visible?this.hitHandle(e,target):null;if(handle){this.gesture={kind:handle,offset:this.model[handle.toLowerCase()].clone().sub(this.floorLocal(p))};return;}
-   this.setRay(e,target);if(this.architecture?.pickWindow(this.ray)){this.select(null);this.gesture=null;return;}const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(!hit){const picked=this.architecture?.pickSurface(this.ray);if(!this.virtualMode)this.select(null);this.gesture=this.virtualMode?{kind:'camera'}:null;return;}
+   this.setRay(e,target);if(this.architecture?.pickWindow(this.ray)){this.select(null);this.gesture=null;return;}const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(!hit){const picked=this.architecture?.pickSurface(this.ray);this.select(null);this.gesture=this.virtualMode?{kind:'camera'}:null;return;}
    this.select(hit.object);
    if(isWallArt(hit.object.userData.index)){this.gesture=null;this.onHint?.('تابلو را از دستگیره سبز روی کف جابه‌جا کن.');return;}
    // Only *standing* lamps require grabbing the base; tabletop lamps move
@@ -908,7 +906,7 @@ safeObjectMotion(mesh,desired){
     if(localHit.y> -hit.object.userData.height/2+(hit.object.userData.index===29?.25:.34)){this.gesture=null;this.onHint?.('آباژور را از پایه بگیر و جابه‌جا کن.');return;}
    }
    this.gesture={kind:'object',offset:hit.object.position.clone().sub(this.rootLocal(p))};this.setDragOcclusion(true);
-  }else if(this.points.size===2&&this.selected&&this.gesture?.kind==='object'){this.startTwist(target);}else if(this.virtualMode&&this.points.size===2){this.setDragOcclusion(false);this.gesture={kind:'camera-pinch'};}
+  }else if(this.virtualMode&&this.points.size===2){this.setDragOcclusion(false);this.gesture={kind:'camera-pinch'};}else if(this.points.size===2&&this.selected&&this.gesture?.kind==='object'){this.startTwist(target);}
  }
  twistAngle(target){const [a,b]=[...this.points.values()];if(!a||!b)return null;const dx=b.clientX-a.clientX,dy=b.clientY-a.clientY;if(Math.hypot(dx,dy)<.5)return null;return Math.atan2(-dy,dx);}
  startTwist(target){const angle=this.twistAngle(target);if(angle!==null)this.gesture={kind:'twist',start:angle,rotation:this.selected.rotation.y};}
@@ -917,7 +915,7 @@ safeObjectMotion(mesh,desired){
   if(this.architecture?.mode&&this.model.locked&&!this.photoMode){const p=this.pointOnFloor(e,target);if(p)this.architecture.hover(this.rootLocal(p));}
   if(!this.points.has(e.pointerId)||this.photoMode||(this.session&&!this.tracking))return;e.preventDefault();const previous=this.points.get(e.pointerId);const before=[...this.points.values()];this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});const g=this.gesture;if(!g)return;
   if(this.virtualMode&&g.kind==='camera-pinch'&&this.points.size===2){const after=[...this.points.values()],d=(a)=>Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY);this.orbitVirtual((after[0].clientX+after[1].clientX-before[0].clientX-before[1].clientX)/2,(after[0].clientY+after[1].clientY-before[0].clientY-before[1].clientY)/2,Math.max(.85,Math.min(1.18,d(before)/Math.max(1,d(after)))),true);return;}
-  if(this.virtualMode&&g.kind==='camera'){if(this.selected&&!g.pan)this.selected.getWorldPosition(this.virtualTarget);this.orbitVirtual(e.clientX-previous.clientX,e.clientY-previous.clientY,1,g.pan);return;}
+  if(this.virtualMode&&g.kind==='camera'){this.orbitVirtual(e.clientX-previous.clientX,e.clientY-previous.clientY,1,g.pan);return;}
   if(this.points.size===2&&this.selected){if(g.kind!=='twist'){this.startTwist(target);return;}const angle=this.twistAngle(target);if(angle!==null){const desired=g.rotation+wrappedAngle(angle-g.start);const delta=desired-this.selected.rotation.y,c=Math.cos(delta),ss=Math.sin(delta);for(const chair of this.linkedChairs(this.selected)){const dx=chair.position.x-this.selected.position.x,dz=chair.position.z-this.selected.position.z;chair.position.x=this.selected.position.x+dx*c+dz*ss;chair.position.z=this.selected.position.z-dx*ss+dz*c;chair.rotation.y+=delta;}this.selected.rotation.y=desired;}this.keepOnFloor(this.selected);this.refreshAttachments();return;}
   if(this.points.size!==1||g.kind==='twist')return;
    if(g.kind==='arch-window'){this.setRay(e,target);this.architecture?.dragHandle(g.handle,this.ray.ray);return;}
@@ -1136,7 +1134,7 @@ safeObjectMotion(mesh,desired){
    const report={fps:this.fps,objects:this.items.length,visible:this.root.visible&&pose?this.items.length:0,placed:this.model.locked,hit:this.scanner.ready&&!viewSettling,scanHits:this.scanHits,validHits:this.scanner.validHits,inlierHits:this.scanner.inlierHits,scanDrop:this.scanDrop,scanDistance:this.scanDistance,tracking:!!pose,anchor:this.anchorState,light:this.effects.lightState,depth:this.effects.depthState,photo:this.photoMode,...this.measurement()};const state=JSON.stringify(report);if(state!==this.lastReportState){this.onReport?.(report);this.lastReportState=state;}
   }
   if(this.interactive&&this.model.locked){
-   if(this.virtualMode){this.updateRoomCutaway();this.root.visible=true;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
+   if(this.virtualMode){this.root.visible=true;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
    this.updatePlacementMarker(time);
    if(!this.roomPlan&&this.selected?.userData.edges){
     this.selected.userData.edges.material.opacity=.38+.10*Math.sin(time*.0035);
