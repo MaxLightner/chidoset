@@ -1697,3 +1697,5 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #overlay #cameraGalleryBack,#overlay #cameraClose{min-width:52px!important;min-height:44px!important;font-size:22px!important}
 #overlay.photography #arMiniMap,body[data-route="gallery"] #arMiniMap,#overlay:has(#cameraGallery:not([hidden])) #arMiniMap{display:none!important}
 #overlay .ar-top #arStatus{color:#34483e!important;text-shadow:none!important;font-size:13px!important}
+
+.chido-offline-tools .offline-version,.chido-offline-tools .offline-update-status{font-size:13px!important;line-height:1.5;text-shadow:none!important;overflow-wrap:anywhere;max-width:100%}.chido-offline-tools .offline-install{font-size:13px!important;min-height:34px!important;white-space:normal!important}
