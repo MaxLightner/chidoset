@@ -1658,3 +1658,24 @@ body[data-route=welcome] .chido-offline-tools{top:max(7px,env(safe-area-inset-to
 #overlay .color-presets button{width:100%!important;flex:0 0 auto!important;min-height:45px!important;display:flex!important;align-items:center;justify-content:center;padding:5px!important}
 #overlay .color-presets .set-color-chips{width:100%!important;height:36px!important;gap:5px!important}
 #overlay .color-presets .set-color-chips i{flex:1 1 0;width:auto!important;height:34px!important;max-width:100px}
+
+/* Product catalog: exactly three row slots within one quarter of the viewport.
+   The whole-set control is an inline right-hand column, not a separate heading. */
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog),#overlay.floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog),#overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog){height:25dvh!important;max-height:25dvh!important;min-height:0!important;--catalog-row-height:max(0px,calc((25dvh - 58px)/3));padding:3px 6px!important;gap:1px!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .ar-sheet-head{min-height:20px!important;height:20px!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-tabs{height:24px!important;min-height:24px!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-tabs button{min-height:22px!important;height:22px!important;padding:0 8px!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-catalog-rows{flex:0 1 calc(3 * var(--catalog-row-height))!important;height:calc(3 * var(--catalog-row-height))!important;max-height:calc(3 * var(--catalog-row-height))!important;overflow-y:auto!important;scroll-snap-type:y mandatory}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-catalog-row{display:grid!important;grid-template-columns:clamp(52px,13%,86px) minmax(0,1fr);direction:rtl;align-items:center;height:var(--catalog-row-height)!important;min-height:var(--catalog-row-height)!important;padding:0!important;gap:5px;overflow:hidden!important;scroll-snap-align:start}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-row-title{height:100%;min-height:0!important;display:flex;justify-content:center!important;align-items:center}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) [data-whole-set]{font-size:clamp(10px,1.4vw,13px)!important;padding:0 3px!important;min-height:0!important;height:min(32px,100%)!important;width:100%;white-space:nowrap}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-row-title strong{font-size:9px!important;white-space:normal!important;text-align:center}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-product-strip{height:100%;align-items:center;gap:3px!important;padding:0!important;overflow-x:auto!important;scrollbar-width:none}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-product-tile{flex:0 0 calc((100% - 12px)/5)!important;width:calc((100% - 12px)/5)!important;aspect-ratio:auto!important;height:100%!important;min-height:0!important;max-height:100%!important;padding:1px!important;overflow:hidden!important;display:grid!important;place-items:center!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-product-tile img{width:auto!important;height:auto!important;max-width:100%!important;max-height:calc(var(--catalog-row-height) - 3px)!important;aspect-ratio:1!important;object-fit:contain!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-model-icon{height:auto!important;line-height:1!important}
+#overlay #cameraRatio,#overlay .camera-ratio-label,#overlay #cameraFraming{display:none!important}
+#overlay.photography #virtualCameraTools,#overlay.photography #roomArControls,#overlay.photography #arTvControls,#overlay.photography #arSurfaceActions,#overlay.photography #cadAddCatalog{display:none!important}
+.gallery-photo-actions{display:flex;flex-wrap:wrap;gap:6px}
+.gallery-photo-actions button,.gallery-photo-actions a{min-height:36px;border:1px solid #d3d4c9;border-radius:7px;padding:7px 10px;background:#faf9f4;display:inline-flex;align-items:center;font-size:12px}
+.gallery-photo-actions button:first-child{font-weight:700}
