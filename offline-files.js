@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-sets17';
+export const STATIC_VERSION='20261212-anchor18';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -189,11 +189,13 @@ export const STATIC_FILES=[
 ];
 
 // Release delta is valid only for this exact target. Older/unknown versions revalidate.
-const setFiles=["app.js","scene.js","studio.js","set-instances.js","imported-models.js","model-asset-cache.js","style.css","chido-sw.js","offline-ui.js","offline-files.js","app-bootstrap.js","index.html"];
+const anchorFiles=["app.js","set-instances.js","studio.js","chido-cloud.js","scene.js","offline-files.js","offline-ui.js","chido-sw.js","index.html","app-bootstrap.js"];
+const setFiles=[...anchorFiles,"app.js","scene.js","studio.js","set-instances.js","imported-models.js","model-asset-cache.js","style.css","chido-sw.js","offline-ui.js","offline-files.js","app-bootstrap.js","index.html"];
 const fontFiles=[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js","style.css","cloud.css","material-panel.css","room-designer.css","fabric-palette-preview.js"];
 const repairFiles=[...fontFiles,'material-panel.js','app.js','app-bootstrap.js','set-instances.js','offline-store.js','offline-files.js','offline-ui.js','chido-sw.js','index.html'];
 const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261212-sets17',bases:{
+export const STATIC_DELTA=Object.freeze({target:'20261212-anchor18',bases:{
+ '20261212-sets17':anchorFiles,
  '20261212-font16':setFiles,
  "20261212-font15":[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
  "20261212-font14":[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],

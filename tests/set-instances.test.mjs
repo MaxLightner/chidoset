@@ -15,3 +15,27 @@ test('incomplete legacy default restores the complete set including repeated cha
  assert.equal(legacy.scene_state.items.length,1);
  assert.equal(completeLayout(catalog,full),full);
 });
+
+test('controller saves independently of membership and restores a rotated partial layout without padding',async()=>{
+ const {setLayoutState,restoreControllerPose,rebuildControllers,controllerInstance,insertSet}=await import('../set-instances.js');
+ const frame={position:{x:4,y:0,z:-2},rotation:{y:Math.PI/2},userData:{setId:'s'}};
+ const item={id:1,index:24,setInstanceId:'a',setId:'s',setSlot:'24:2',position:[5,.4,3],rotation:.25};
+ const studio={items:[{userData:item}],setControllers:new Map([['a',frame]]),exportState:()=>({items:studio.items.map(m=>m.userData)})};
+ const save=()=>JSON.parse(JSON.stringify(setLayoutState(studio,controllerInstance(studio,'a'),{makeDefault:true})));
+ const partial=save();
+ assert.deepEqual(partial.setControllers,[{id:'a',setId:'s',position:[4,0,-2],yaw:Math.PI/2}]);
+ assert.deepEqual(setRecipe({...set,layouts:[{scene_state:partial}]}).map(m=>m.slot),['24:2']);
+ const restored=restoreControllerPose(partial).items[0];
+ assert.equal(restored.setInstanceId,'a');
+ restored.position.forEach((v,i)=>assert.ok(Math.abs(v-item.position[i])<1e-8));
+ assert.ok(Math.abs(restored.rotation-item.rotation)<1e-8);
+ studio.items=[];
+ const empty=save(),catalog={...set,layouts:[{scene_state:empty}]};
+ assert.deepEqual(setRecipe(catalog),[]);
+ const target={items:[],root:{add(){},remove(){}},collisionObstacles:()=>[],select(){},changed(){},refreshAttachments(){}};
+ rebuildControllers(target,empty.setControllers);
+ assert.equal(controllerInstance(target,'a').setId,'s');
+ const id=insertSet(target,catalog,new Set());
+ assert.equal(controllerInstance(target,id).members.length,0);
+ assert.throws(()=>setLayoutState(target,{id:'missing'}));
+});

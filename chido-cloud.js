@@ -158,7 +158,7 @@ export async function saveOfficialLayout({ setId, layoutId = null, clientId = nu
     name: name.trim(),
     room,
     template_kind: templateKind || 'empty',
-    capacity: Number(capacity) || 5,
+    capacity: sceneState?.setPresetVersion>=3 ? sceneState.items.length : Number(capacity) || 5,
     scene_state: sceneState,
     status: 'published',
     updated_at: new Date().toISOString()
