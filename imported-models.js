@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {getCloudProduct,listCloudMaterialFamilies} from './cloud-product-registry.js';
-import {materialRole,installColorAO,applyRoleMaterial} from './material-roles.js?v=0.19.4';
+import {materialRole,installColorAO,applyRoleMaterial} from './material-roles.js?v=20261213material22';
 import {loadModelBytes,modelCacheKey} from './model-asset-cache.js?v=20261212sets17';
 
 // All units are metres. Native Blender GLB dimensions and rotation are preserved.
@@ -56,7 +56,7 @@ export function markBakedRoleMaterials(materials,hasPhysicalColorUV){
 }
 // The grayscale baked AO exported as Unlit baseColor is NOT the user's color.
 export function normalizeBakedAO(material,hasColorUV){
- if(!material?.isMeshBasicMaterial||!material.map||!materialRole(material.userData?.chido_material_role||material.userData?.tripo_prep_role))return material;
+ if(!hasColorUV||!material?.isMeshBasicMaterial||!material.map||!materialRole(material.userData?.chido_material_role||material.userData?.tripo_prep_role))return material;
  const mask=material.map.clone();mask.colorSpace=THREE.NoColorSpace;mask.channel=0;mask.wrapS=mask.wrapT=THREE.ClampToEdgeWrapping;mask.needsUpdate=true;
  const role=materialRole(material.userData.chido_material_role||material.userData.tripo_prep_role);
  const pbr=new THREE.MeshStandardMaterial({name:material.name,color:0xffffff,map:null,metalness:0,roughness:role==='wood'?.58:.88,side:material.side,transparent:material.transparent,opacity:material.opacity,alphaTest:material.alphaTest,depthWrite:material.depthWrite});
@@ -102,14 +102,7 @@ export function configureMeshes(model,index){
   const uv0=object.geometry.getAttribute('uv'),uv1=object.geometry.getAttribute('uv1');
   if(uv0)object.geometry.setAttribute('chidoAoUv',uv0);
   if(uv1)object.geometry.setAttribute('chidoTileUv',uv1);
-  const convert=m=>{
-   const normalized=normalizeBakedAO(m,!!uv1);
-   const role=materialRole(normalized?.userData?.chido_material_role||normalized?.userData?.tripo_prep_role||normalized?.name);
-   if(normalized?.isMeshStandardMaterial&&['fabric','wood'].includes(role)){
-    normalized.map=null;normalized.color.set(0xffffff);normalized.needsUpdate=true;
-   }
-   return normalized;
-  };
+  const convert=m=>normalizeBakedAO(m,!!uv1);
   if(Array.isArray(object.material))object.material=object.material.map(convert);
   else object.material=convert(object.material);
   const materials=Array.isArray(object.material)?object.material:[object.material];
