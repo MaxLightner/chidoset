@@ -198,12 +198,20 @@ async function applyMaterialEntries(visual,entries,role,style){
  let applied=0;
  for(const {material:m,node} of unique){
   if(!active(m))continue;
-  restoreOriginalMaterial(m);
+  const layer=!solid||!!(node.geometry.getAttribute('chidoTileUv')&&(pbr?.normalUrl||pbr?.roughnessUrl));
+  // Keep the shader uniform objects alive when swapping swatches; Three can
+  // retain an already compiled program. Reset only when leaving the UV2 path.
+  if(!layer||!bakedRoleStates.has(m))restoreOriginalMaterial(m);
+  else{
+   const original=materialOriginals.get(m);
+   if(original.color&&m.color)m.color.copy(original.color);
+   for(const key of ['roughness','metalness','sheen'])if(original[key]!==undefined)m[key]=original[key];
+  }
   // Preserve baked lighting / AO and all authored normal, roughness and metallic maps.
   if(!m.userData.chido_baked_lighting_v1){m.map=null;m.color?.set(0xffffff);}
   if(solid){
    m.color?.set(solid);applyFamilySurface(m,pbr);
-   if(node.geometry.getAttribute('chidoTileUv')&&(pbr?.normalUrl||pbr?.roughnessUrl)){
+   if(layer){
     const white=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;
     installBakedRoleTexture(m,white,pbr);
    }
@@ -268,7 +276,7 @@ export function modelMaterialSlots(visual){
   materials.forEach((material,index)=>{
    if(!material||(!material.isMeshStandardMaterial&&!material.isMeshPhysicalMaterial&&!(material.isMeshBasicMaterial&&material.userData.chido_baked_lighting_v1)))return;
    const name=String(material.name||'').trim();
-   const key=name?'name:'+name:'unnamed:'+(material.map?.uuid||material.uuid);
+   const key=name?'name:'+name:'unnamed:'+((materialOriginals.get(material)?.map||material.map)?.uuid||material.uuid);
    let slot=byKey.get(key);
    if(!slot){
     const inferred=materialRole(material.userData?.chido_material_role||material.userData?.tripo_prep_role||name);
