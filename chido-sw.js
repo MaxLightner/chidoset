@@ -48,18 +48,18 @@ const appPath=new URL('index.html',root).pathname;
 const isApp=u=>u.origin===root.origin&&(u.pathname===appPath||(u.hostname==='app.chidoset.ir'&&u.pathname===root.pathname));
 const homeClient=c=>{const u=new URL(c.url);return isApp(u)&&(!u.hash||u.hash==='#welcome'||u.hash==='#access');};
 const appClients=async()=> (await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>isApp(new URL(c.url)));
-let autoActivate=false;
+
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  await fill();
  // Older app shells may have no auto-update UI at all. Activate in a safe
  // home-only session without depending on code cached in that old shell.
  const windows=await appClients();
- if(windows.every(homeClient)){autoActivate=!!self.registration.active;await self.skipWaiting();}
+ if(windows.every(homeClient)){await self.skipWaiting();}
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE)await caches.delete(name);
  await self.clients.claim();
- if(autoActivate){for(const client of await appClients())if(homeClient(client))try{await client.navigate(client.url);}catch{}}
+ // The page reloads on controllerchange. Never wait for navigation inside activation.
 })()));
 self.addEventListener('message',e=>{
  if(e.data?.type==='CHIDO_ACTIVATE_UPDATE'){e.waitUntil((async()=>{
