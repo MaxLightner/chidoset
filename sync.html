@@ -1,0 +1,19 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>سینک چیدو</title><style>body{margin:24px;font:16px/1.8 Tahoma,sans-serif;color:#34483e;background:#f7f5ef}main{max-width:560px;margin:auto}button,a{font:inherit;color:inherit}button{padding:10px 20px;border:1px solid #809183;border-radius:8px;background:#fff}code{direction:ltr;display:inline-block}</style></head><body><main><h1>سینک چیدو</h1><p>این صفحه فقط نسخه برنامه را بررسی می‌کند؛ حساب، عکس‌ها و کتابخانه پاک نمی‌شوند. ابتدا از محیط طراحی خارج شوید.</p><p id="version">در حال بررسی نسخه…</p><p id="status" role="status"></p><button id="sync">↻ سینک</button> <a href="./index.html#welcome">بازکردن چیدو</a></main><script>
+const $=id=>document.getElementById(id),target='20261212-sync11';
+function message(worker,type,ms=10000){return new Promise((resolve,reject)=>{if(!worker)return resolve(null);const c=new MessageChannel();const timer=setTimeout(()=>{c.port1.close();reject(Error('پاسخ نسخه دریافت نشد.'));},ms);c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();resolve(e.data);};worker.postMessage({type},[c.port2]);});}
+async function installedVersion(reg){try{return (await message(reg.active,'CHIDO_OFFLINE_STATUS'))?.version||'نامشخص';}catch{return 'نامشخص';}}
+async function sync(){
+ $('sync').disabled=true;$('status').textContent='در حال بررسی…';
+ try{
+ if(!navigator.serviceWorker)throw Error('مرورگر از نسخه نصبی پشتیبانی نمی‌کند.');
+ const reg=await navigator.serviceWorker.register('./chido-sw.js',{type:'module',scope:'./',updateViaCache:'none'});
+ let version=await installedVersion(reg);$('version').textContent='نسخه روی سرور این صفحه: '+target+' | نسخه دستگاه: '+version;
+ if(version!==target){await reg.update();const worker=reg.installing;if(worker)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>finish(Error('دریافت نسخه کامل نشده است؛ دوباره سینک کنید.')),180000);function finish(error){clearTimeout(timer);worker.removeEventListener('statechange',check);error?reject(error):resolve();}function check(){if(['installed','activating','activated'].includes(worker.state))finish();else if(worker.state==='redundant')finish(Error('دریافت نسخه ناموفق بود؛ نسخه قبلی محفوظ است.'));}worker.addEventListener('statechange',check);check();});
+ if(reg.waiting){const result=await message(reg.waiting,'CHIDO_ACTIVATE_UPDATE');if(!result?.ok)throw Error('محیط طراحی یا پنجره دیگر چیدو باز است؛ آن را ببندید و دوباره سینک کنید.');}
+ for(let i=0;i<30;i++){version=await installedVersion(reg);if(version===target)break;await new Promise(r=>setTimeout(r,500));}}
+ $('version').textContent='نسخه روی سرور این صفحه: '+target+' | نسخه دستگاه: '+version;
+ $('status').textContent=version===target?'نسخه جدید فعال است. چیدو را باز کنید.':'نسخه جدید هنوز فعال نشده است؛ نسخه روی دامنه یا اتصال را بررسی کنید.';
+ }catch(e){$('status').textContent=e.message||'سینک انجام نشد.';}finally{$('sync').disabled=false;}
+}
+$('sync').onclick=sync;void sync();
+</script></body></html>
