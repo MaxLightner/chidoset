@@ -129,7 +129,7 @@ export function restoreCatalog(record){
  const rows=showroomProducts([...(c.unified.products||[]),...sets.flatMap(s=>s.products||[])],{companyId,companyCode,sets});
  registerCloudProducts(rows,{unified:true});
  registerCloudMaterials(c.unified.materials||[],{owner:record.owner});
- return {sets,demo:[]};
+ return {sets,demo:[],indexes:rows.map(p=>Number(p.catalog_index))};
 }
 async function leaseFor(member){
  const {data,error}=await supabase.auth.getSession();if(error||!data.session?.access_token)throw Error('برای فعال‌سازی آفلاین یک‌بار وارد حساب شو.');
