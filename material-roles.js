@@ -29,7 +29,7 @@ export function materialPresets(role){
   return [...cloud,...fallback];
 }
 function solidColorURL(hex){const c=document.createElement('canvas');c.width=c.height=8;const ctx=c.getContext('2d');ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(hex||'')?hex:'#d6cfc7';ctx.fillRect(0,0,8,8);return c.toDataURL('image/jpeg',1);}
-const validSource=value=>typeof value==='string'&&((value.startsWith('cloud:')&&!!(getCloudMaterialSwatch(value.slice(6))?.albedoUrl||getCloudMaterialSwatch(value.slice(6))?.colorOnly))||fabricPresets.some(p=>p.source===value)||Object.keys(woodColors).some(id=>'wood:'+id===value)||Object.keys(surfaceColors).some(id=>'surface:'+id===value)||(/^data:image\/(jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(value)&&value.length<=90000));
+const validSource=value=>typeof value==='string'&&((/^cloud:[a-zA-Z0-9_-]{1,160}$/.test(value))||fabricPresets.some(p=>p.source===value)||Object.keys(woodColors).some(id=>'wood:'+id===value)||Object.keys(surfaceColors).some(id=>'surface:'+id===value)||(/^data:image\/(jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(value)&&value.length<=90000));
 export function copyMaterialStyles(styles){const out={};for(const role of SUPPORTED_ROLES){const style=styles?.[role]||(role==='wood'?styles?.body:null);if(validSource(style?.source))out[role]={source:style.source};}return out;}
 function sourceURL(source){if(source.startsWith('cloud:'))return getCloudMaterialSwatch(source.slice(6))?.albedoUrl||'';if(source.startsWith('surface:'))return surfaceImage(source.slice(8));if(source.startsWith('wood:'))return woodImage(source.slice(5));const preset=fabricPresets.find(p=>p.source===source);return preset?(librarySwatch('fabric',source.slice(7))||preset.url):source;}
 export function roleMaterials(visual){
@@ -77,7 +77,7 @@ function textureFor(source,role){
  const ready=(async()=>{
    const cloud=source.startsWith('cloud:')?getCloudMaterialSwatch(source.slice(6)):null;
    let url=sourceURL(source),objectUrl=null;
-   if(cloud?.colorOnly){url=solidColorURL(cloud.hexColor);}else if(cloud){if(!cloud.albedoUrl)throw Error('Cloud texture has no authorized URL');const blob=await loadTextureBlob(cloud.albedoUrl,cloud.fileHash);objectUrl=URL.createObjectURL(blob);url=objectUrl;}
+   if(cloud?.colorOnly){url=solidColorURL(cloud.hexColor);}else if(source.startsWith('cloud:')){if(!cloud?.albedoUrl)throw Error('فایل این کالیته در دسترس نیست؛ برای دریافت آن به اینترنت نیاز است.');const blob=await loadTextureBlob(cloud.albedoUrl,cloud.fileHash);objectUrl=URL.createObjectURL(blob);url=objectUrl;}
    try{
      await new Promise((resolve,reject)=>{
        const timeout=setTimeout(()=>reject(Error('بارگذاری تکسچر کامل نشد.')),30000);
