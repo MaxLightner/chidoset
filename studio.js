@@ -8,7 +8,7 @@ import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWa
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=0.5.4';
 import {createDecor} from './decor.js?v=0.5.4';
-import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=0.19.4';
+import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261212sets17';
 import {applyRugStyle} from './rug-textures.js?v=0.5.4';
 import {MeasureTool} from './measure-tool.js?v=0.18.20';
 import {bindXRExit} from './xr-lifecycle.js?v=0.14.0';
@@ -328,6 +328,7 @@ void main(){
    mesh.userData.loadFill=loadFill;mesh.userData.edges.material.color.set(0x58a5cf);mesh.userData.edges.material.opacity=.62;mesh.material.color.set(0x58a5cf);mesh.material.opacity=.025;
    mesh.userData.onLoadProgress=state=>{
     mesh.userData.loadProgress=state;if(!loadFill?.parent)return;
+    if(state?.fromCache){loadFill.visible=false;return;}
     if(state?.progress===null||!Number.isFinite(state?.progress)){mesh.userData.loadIndeterminate=true;return;}
     const progress=THREE.MathUtils.clamp(state.progress,0,1);mesh.userData.loadIndeterminate=false;loadFill.scale.y=Math.max(.015,progress);loadFill.position.y=-h/2+(h*loadFill.scale.y)/2;
    };

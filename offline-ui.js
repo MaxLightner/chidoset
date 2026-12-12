@@ -1,5 +1,5 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261212font16';
-import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js?v=20261212font16';
+import {STATIC_VERSION} from './offline-files.js?v=20261212sets17';
+import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js?v=20261212sets17';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';

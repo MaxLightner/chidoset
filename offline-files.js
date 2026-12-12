@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-font16';
+export const STATIC_VERSION='20261212-sets17';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -189,12 +189,14 @@ export const STATIC_FILES=[
 ];
 
 // Release delta is valid only for this exact target. Older/unknown versions revalidate.
-const fontFiles=["app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js","style.css","cloud.css","material-panel.css","room-designer.css","fabric-palette-preview.js"];
+const setFiles=["app.js","scene.js","studio.js","set-instances.js","imported-models.js","model-asset-cache.js","style.css","chido-sw.js","offline-ui.js","offline-files.js","app-bootstrap.js","index.html"];
+const fontFiles=[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js","style.css","cloud.css","material-panel.css","room-designer.css","fabric-palette-preview.js"];
 const repairFiles=[...fontFiles,'material-panel.js','app.js','app-bootstrap.js','set-instances.js','offline-store.js','offline-files.js','offline-ui.js','chido-sw.js','index.html'];
 const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261212-font16',bases:{
- "20261212-font15":["app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
- "20261212-font14":["app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
+export const STATIC_DELTA=Object.freeze({target:'20261212-sets17',bases:{
+ '20261212-font16':setFiles,
+ "20261212-font15":[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
+ "20261212-font14":[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
  '20261212-sync13':fontFiles,
  '20261212-sync12':[...fontFiles,'material-panel.js','offline-files.js','chido-sw.js','index.html','offline-ui.js'],
  '20261212-sync11':repairFiles,

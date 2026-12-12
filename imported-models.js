@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {getCloudProduct,listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {materialRole,installColorAO,applyRoleMaterial} from './material-roles.js?v=0.19.4';
-import {loadModelBytes,modelCacheKey} from './model-asset-cache.js?v=0.19.0';
+import {loadModelBytes,modelCacheKey} from './model-asset-cache.js?v=20261212sets17';
 
 // All units are metres. Native Blender GLB dimensions and rotation are preserved.
 export const IMPORTED_MODELS=Object.freeze({
@@ -41,10 +41,10 @@ function source(file,onProgress){
   if(onProgress)entry.listeners.add(onProgress);
   const notify=state=>{entry.progress=state;for(const listener of entry.listeners)try{listener(state);}catch(error){console.warn('GLB progress listener failed',error);}};
   const url=file.startsWith('https://')?file:new URL('./assets/chido/'+file+'?v=0.16.17',import.meta.url).href;
-  entry.promise=loadModelBytes(url,notify).then(bytes=>loader.parseAsync(bytes,new URL('.',url).href)).then(gltf=>{notify({loaded:entry.progress?.total||entry.progress?.loaded||1,total:entry.progress?.total||entry.progress?.loaded||1,progress:1,fromCache:!!entry.progress?.fromCache});return gltf;}).catch(error=>{cache.delete(key);throw error;});
+  entry.promise=loadModelBytes(url,notify).then(bytes=>loader.parseAsync(bytes,new URL('.',url).href)).then(gltf=>{entry.ready=true;notify({loaded:entry.progress?.total||entry.progress?.loaded||1,total:entry.progress?.total||entry.progress?.loaded||1,progress:1,fromCache:!!entry.progress?.fromCache});entry.listeners.clear();return gltf;}).catch(error=>{cache.delete(key);throw error;});
   cache.set(key,entry);
  }else if(onProgress){
-  entry.listeners.add(onProgress);if(entry.progress)onProgress(entry.progress);
+  if(entry.ready)onProgress({...entry.progress,fromCache:true});else{entry.listeners.add(onProgress);if(entry.progress)onProgress(entry.progress);}
  }
  return entry.promise;
 }

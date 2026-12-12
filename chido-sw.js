@@ -1,7 +1,7 @@
-import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from './offline-files.js?v=20261212font16';
+import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from './offline-files.js?v=20261212sets17';
 import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js';
 // Include the release in the worker entry so installed clients also detect CSS-only changes.
-// 20261212-font16
+// 20261212-sets17
 const CACHE='chido-app-'+STATIC_VERSION,root=new URL('./',self.location.href),files=new Set(STATIC_FILES.map(p=>new URL(p,root).pathname));
 const canonical=u=>new URL(u.pathname,u.origin).href;
 // Stage a complete version; never overwrite the previous working app on a failed download.
@@ -110,6 +110,18 @@ self.addEventListener('fetch',event=>{
   const cached=await (await caches.open(r.cacheName)).match(privateCacheKey(identity,root.origin));
   // Versioned private assets can be reused safely under the signed offline lease.
   if(cached&&u.searchParams.has('v'))return cached;
+  // For unversioned private GLBs revalidate the stored bytes before downloading again.
+  if(cached&&/\.glb$/i.test(u.pathname)&&cached.headers.get('etag')){
+   const headers=new Headers(req.headers);headers.set('If-None-Match',cached.headers.get('etag'));
+   try{
+    const response=await fetch(new Request(req,{headers,cache:'no-store',signal:AbortSignal.timeout(6500)}));
+    if(response.status===304||response.status>=500)return cached;
+    if(response.status===200&&!/text\/html/i.test(response.headers.get('content-type')||'')){
+     await (await caches.open(r.cacheName)).put(privateCacheKey(identity,root.origin),response.clone()).catch(()=>{});
+    }
+    return response;
+   }catch{return networkFirst(req,async()=>cached,{htmlAllowed:false,timeout:6500});}
+  }
   return networkFirst(req,async()=>cached,{htmlAllowed:false,timeout:6500});
  })());}
 });

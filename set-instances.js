@@ -31,7 +31,21 @@ function canonicalColor(value){if(Array.isArray(value))return value.map(canonica
 export function equivalentColorway(a,b){const normalize=m=>{if(!Array.isArray(m?.items))return canonicalColor(m);return canonicalColor({version:m.version,items:[...m.items].sort((a,b)=>String(a.slot||a.index).localeCompare(String(b.slot||b.index)))});};return JSON.stringify(normalize(a))===JSON.stringify(normalize(b));}
 export function completeSetInstance(set,instance){const actual=instance?.members||[],recipe=setRecipe(set,null);if(!recipe.length)return false;const keys=new Set(actual.map(m=>m.userData.setSlot));return recipe.every(p=>keys.has(p.slot));}
 const productSize=p=>p?.size_m||getCloudProduct(p?.catalog_index)?.size_m||CATALOG[p?.catalog_index]?.size||[1,.8,1];
-export function setRecipe(set,record=defaultLayout(set)){
+// Recover incomplete legacy layouts from a complete arrangement of this same set.
+// Keep the original record untouched until the manager explicitly replaces it.
+export function completeLayout(set,record){
+ const state=record?.scene_state;
+ if(!state?.items?.length||state.setPresetVersion>=2)return record;
+ const required=setRecipe(set,null).map(x=>x.slot);
+ const hasAll=items=>{const keys=new Set(slots(items).map(i=>i.slot));return required.every(k=>keys.has(k));};
+ if(hasAll(state.items))return record;
+ const source=(set.layouts||[]).filter(l=>l.status!=='archived'&&l.scene_state?.setPresetVersion>=2&&Array.isArray(l.scene_state.items)&&hasAll(l.scene_state.items))
+  .sort((a,b)=>b.scene_state.items.length-a.scene_state.items.length||(b.scene_state.presetUpdatedAt||0)-(a.scene_state.presetUpdatedAt||0))[0];
+ const items=source?.scene_state.items||setRecipe(set,record,true).map(i=>({...i,setSlot:i.slot}));
+ return {...record,recovered:true,scene_state:{...state,setPresetVersion:2,referenceFrame:'set-controller',items}};
+}
+export function setRecipe(set,record=defaultLayout(set),raw=false){
+ if(!raw&&record)record=completeLayout(set,record);
  const products=(set.products||[]).filter(p=>Number.isInteger(Number(p.catalog_index))),allowed=new Set(products.map(p=>Number(p.catalog_index)));
  const preset=slots((record?.scene_state?.items||[]).filter(x=>(record?.scene_state?.setPresetVersion>=2||allowed.has(Number(x.index)))&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation)));
  const need=[];for(const p of products){const index=Number(p.catalog_index),n=Math.max(1,Math.min(20,Math.floor(Number(p.metadata?.set_quantity??p.quantity)||1)));for(let k=0;k<n;k++)need.push({index,size:productSize(p)});}
@@ -84,6 +98,7 @@ export function applySetLayout(studio,instance,record,allowed=null){
   const target=[];
   for(const item of preset){
    let mesh=group.find(m=>!matched.has(m)&&m.userData.setSlot===item.slot&&m.userData.index===item.index);
+   if(!mesh&&modern)mesh=group.find(m=>!matched.has(m)&&m.userData.index===item.index&&!preset.some(p=>p.slot===m.userData.setSlot&&p.index===item.index));
    if(!mesh&&modern&&String(item.slot).startsWith('scene:'))mesh=studio.items.find(m=>!matched.has(m)&&!m.userData.setInstanceId&&m.userData.index===item.index&&m.userData.id===item.id);
    if(!mesh&&modern){
     if(!allowed?.has(item.index))throw Error('یکی از مدل‌های ذخیره‌شده در کتابخانه در دسترس نیست.');

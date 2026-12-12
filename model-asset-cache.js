@@ -12,7 +12,15 @@ function validGLB(bytes){
  const view=new DataView(bytes);
  return view.getUint32(0,true)===0x46546c67&&view.getUint32(4,true)===2&&view.getUint32(8,true)===bytes.byteLength;
 }
+const pendingModels=new Map();
 export async function loadModelBytes(url,onProgress=()=>{}){
+ const key=modelCacheKey(url);
+ if(pendingModels.has(key))return pendingModels.get(key);
+ const pending=readModelBytes(url,onProgress).finally(()=>pendingModels.delete(key));
+ pendingModels.set(key,pending);
+ return pending;
+}
+async function readModelBytes(url,onProgress){
  let cache=null,cacheKey=null;
  try{if(globalThis.caches&&new URL(url,globalThis.location?.href).origin===globalThis.location?.origin){cache=await caches.open(CACHE_NAME);cacheKey=modelCacheKey(url);}}
  catch(error){console.warn('GLB persistent cache unavailable',error);}
@@ -48,7 +56,7 @@ export async function loadModelBytes(url,onProgress=()=>{}){
  }
  if(!validGLB(bytes))throw Error('Invalid GLB model data');
  onProgress?.({loaded:bytes.byteLength,total:total||bytes.byteLength,progress:1,fromCache:false});
- if(cache&&cacheResponse)void (async()=>{
+ if(cache&&cacheResponse)await (async()=>{
   try{await cache.put(cacheKey,cacheResponse);const keys=await cache.keys();for(const old of keys.slice(0,Math.max(0,keys.length-MAX_MODELS)))await cache.delete(old);}
   catch(error){console.warn('GLB persistent cache write failed',error);}
  })();

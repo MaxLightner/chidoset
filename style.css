@@ -1706,3 +1706,10 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #app small,dialog small,#overlay .preset-content>small,#overlay .ar-tool-sheet small,#overlay .material-restore-row small,#overlay .live-approval-card small,#whiteFloorDialog small{font-size:16px}
 #overlay #arToolSheet .preset-save-form input{min-height:36px}
 #overlay #arToolSheet.set-catalog-sheet .set-row-title strong{line-height:1.25!important}
+
+#overlay #arToolSheet .preset-caption{display:block;line-height:1.4;font-size:16px;white-space:normal;overflow-wrap:anywhere}
+#overlay #arToolSheet .color-presets button[data-set-preset]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(90px,35%);gap:8px;padding-inline:25px!important}
+#overlay #arToolSheet .color-presets .set-color-chips{display:flex!important;min-width:0;align-items:stretch}
+#overlay #arToolSheet .color-presets .set-color-chips i{min-width:0;max-width:120px}
+#overlay #arToolSheet .color-presets .set-color-chips img{display:block!important;width:100%!important;height:100%!important;object-fit:cover}
+#overlay #arToolSheet .preset-save-form select{min-width:0;flex:1 1 200px;border-radius:6px;background:white;padding:3px}

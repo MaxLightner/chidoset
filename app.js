@@ -5,9 +5,9 @@ import {liveSession} from './live-approval.js?v=20261211showroom2';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261212font16';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
 import {rememberAccount,accountName} from './auth-storage.js';
-import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,completeSetInstance,members} from './set-instances.js?v=20261212font16';
+import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,completeSetInstance,completeLayout,members} from './set-instances.js?v=20261212sets17';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261212font16';
-import {restoreCatalog,mountOfflineTools} from './offline-ui.js?v=20261212font16';
+import {restoreCatalog,mountOfflineTools} from './offline-ui.js?v=20261212sets17';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -127,7 +127,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261211showroom2');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261212sets17');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -706,8 +706,15 @@ let presetRevision=0;
 function presetQueueKey(){const owner=cloudMembership?.role==='company_admin'&&ownerKey(cloudMembership);return owner?'chido:presets:outbox:v1:'+owner:null;}
 function readPresetQueue(key=presetQueueKey()){if(!key)return [];try{return JSON.parse(localStorage.getItem(key)||'[]')||[];}catch{return [];}}
 function writePresetQueue(key,rows){if(!key)throw Error('حساب مدیر فعال نیست.');localStorage.setItem(key,JSON.stringify(rows));}
-function pendingPresets(set,layouts){const kind=layouts?'layout':'color';const server=layouts?set.layouts||[]:set.colorways||[];const ids=new Set(server.map(r=>r.id));return [...server,...readPresetQueue().filter(q=>q.kind===kind&&q.setId===set.id&&!ids.has(q.id)).map(q=>({...q.record,id:q.id,syncPending:true,syncError:q.error||''}))];}
-function enqueuePreset(kind,setId,payload,record){const key=presetQueueKey(),id=crypto.randomUUID();const entry={id,kind,setId,payload,record:{...record,id,status:'published'},error:''};writePresetQueue(key,[...readPresetQueue(key),entry]);return entry;}
+function pendingPresets(set,layouts){
+ const server=(layouts?set.layouts:set.colorways)||[],rows=new Map(server.map(r=>[r.id,r]));
+ for(const q of readPresetQueue())if(q.kind===(layouts?'layout':'color')&&q.setId===set.id)
+  rows.set(q.id,{...q.record,id:q.id,syncPending:true,syncError:q.error||''});
+ return [...rows.values()];
+}
+function enqueuePreset(kind,setId,payload,record){const key=presetQueueKey(),id=payload.layoutId||payload.colorwayId||crypto.randomUUID();
+ if(readPresetQueue(key).some(q=>q.id===id))throw Error('ثبت تغییر قبلی هنوز تمام نشده است.');
+ const entry={id,kind,setId,payload,record:{...record,id,status:'published'},error:''};writePresetQueue(key,[...readPresetQueue(key),entry]);return entry;}
 function refreshPresetUI(){if((arSheetMode==='set-layouts'||arSheetMode==='set-colors')&&!$('#arToolSheet').hidden)renderSetPresets($('#arSheetContent'),$('#arSheetTitle'),arSheetMode);}
 async function flushPresetQueue(){
  const key=presetQueueKey();if(!key||!cloudSets.length||navigator.onLine===false||!readPresetQueue(key).length)return;if(presetFlights.has(key))return presetFlights.get(key);
@@ -745,7 +752,10 @@ function currentPresetInstance(){
  return groups.size===1?[...groups.values()][0]:null;
 }
 function updateSetTools(){const save=$('#chidoMenuSave');if(save)save.hidden=cloudMembership?.role!=='company_admin'||!(activeCloudSetId||currentPresetInstance());const bar=$('#setInstanceTools');if(bar)bar.hidden=true;}
-function setColorPreview(record){const map=record.material_map||{},items=Array.isArray(map.items)?map.items:Object.values(map).filter(x=>x&&typeof x==='object'),swatches=[];for(const item of items){for(const style of [...Object.values(item.materialStyles||{}),...Object.values(item.materialSlotStyles||{})]){if(style?.source?.startsWith('cloud:')){const sw=getCloudMaterialSwatch(style.source.slice(6));if(sw)swatches.push({color:sw.hexColor,url:sw.thumbUrl||sw.albedoUrl});}}if(/^#[0-9a-f]{6}$/i.test(item.tint||item.color||''))swatches.push({color:item.tint||item.color});}const distinct=[...new Map(swatches.map(s=>[(s.url||'')+(s.color||''),s])).values()].slice(0,5);return distinct.length?'<span class="set-color-chips">'+distinct.map(s=>'<i style="background:'+(/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color:'#c9c2b4')+'">'+(s.url?'<img src="'+escSet(s.url)+'" alt="" loading="lazy">':'')+'</i>').join('')+'</span>':'<span class="set-color-preview">◉</span>';}
+function setColorPreview(record){const map=record.material_map||{},items=Array.isArray(map.items)?map.items:Object.values(map).filter(x=>x&&typeof x==='object'),swatches=[];for(const item of items){
+ const oldFabric={creme:'creme',dark:'dark',gray:'gray'}[item.fabric];
+ if(oldFabric&&!Object.keys(item.materialSlotStyles||{}).length)swatches.push({url:'assets/chido/'+oldFabric+'-fabric.jpg'});
+ for(const style of [...Object.values(item.materialStyles||{}),...Object.values(item.materialSlotStyles||{})]){if(style?.source?.startsWith('cloud:')){const sw=getCloudMaterialSwatch(style.source.slice(6));if(sw)swatches.push({color:sw.hexColor,url:sw.colorOnly?'':sw.thumbUrl||sw.albedoUrl});}}if(/^#[0-9a-f]{6}$/i.test(item.tint||item.color||''))swatches.push({color:item.tint||item.color});}const distinct=[...new Map(swatches.map(s=>[(s.url||'')+(s.color||''),s])).values()].slice(0,5);return distinct.length?'<span class="set-color-chips">'+distinct.map(s=>'<i style="background:'+(/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color:'#c9c2b4')+'">'+(s.url?'<img src="'+escSet(s.url)+'" alt="" loading="lazy">':'')+'</i>').join('')+'</span>':'<span class="set-color-preview">رنگ اصلی</span>';}
 function renderSetPresets(body,title,mode){
  const current=studio,instance=currentPresetInstance(),set=instance&&cloudSets.find(s=>s.id===instance.setId),layouts=mode==='set-layouts';
  const manager=cloudMembership?.role==='company_admin',kind=layouts?'چیدمان':'ترکیب رنگ';
@@ -754,9 +764,12 @@ function renderSetPresets(body,title,mode){
  body.querySelectorAll('[data-preset-tab]').forEach(btn=>btn.onclick=()=>{arSheetMode=btn.dataset.presetTab;renderSetPresets(body,title,arSheetMode);});
  const content=body.querySelector('.preset-content');
  if(!set){const hasSets=(studio?.items||[]).some(m=>m.userData.setInstanceId);content.textContent=hasSets?'برای انتخاب چیدمان و رنگ، یکی از قطعات ست موردنظر را انتخاب کنید.':'لطفاً ست را یکجا وارد صحنه کنید.';return;}
- const records=pendingPresets(set,layouts),defaultId=(layouts?defaultLayout({...set,layouts:records}):defaultColorway({...set,colorways:records}))?.id;
+ const records=pendingPresets(set,layouts).map(r=>layouts?completeLayout(set,r):r),defaultId=(layouts?defaultLayout({...set,layouts:records}):defaultColorway({...set,colorways:records}))?.id;
  let selectedId=null,selectMode=false,busy=false;
- content.innerHTML=(manager?'<div class="preset-admin"><button type="button" data-preset-save>＋ ذخیره '+kind+'</button><label class="preset-select-toggle"><input type="checkbox" data-preset-select> انتخاب</label><button type="button" data-preset-default disabled>★ پیش‌فرض</button><button type="button" data-preset-delete disabled>حذف</button></div><div class="preset-save-form" hidden><input type="text" maxlength="70" data-preset-name aria-label="نام '+kind+'"><button type="button" data-preset-confirm>ثبت</button><button type="button" data-preset-cancel>لغو</button></div>':'')+'<div class="set-preset-strip '+(layouts?'layout-presets':'color-presets')+'">'+records.map((record,i)=>'<button type="button" title="'+escSet(record.name)+'" aria-label="'+escSet(record.name)+(record.id===defaultId?'، پیش‌فرض':'')+'" data-set-preset="'+i+'">'+(layouts?planThumbnail(record):setColorPreview(record))+(record.id===defaultId?'<i class="preset-default-star" aria-hidden="true">★</i>':'')+(record.syncPending?'<i class="preset-sync-badge" title="'+escSet(record.syncError||'در انتظار ثبت سرور')+'" aria-label="ثبت سرور تأیید نشده">!</i>':'')+'</button>').join('')+'</div>'+(records.length?'':'<p class="set-empty">هنوز مورد رسمی ذخیره نشده است.</p>');
+ content.innerHTML=(manager?'<div class="preset-admin"><button type="button" data-preset-save>＋ ذخیره '+kind+'</button><label class="preset-select-toggle"><input type="checkbox" data-preset-select> انتخاب</label><button type="button" data-preset-default disabled>★ پیش‌فرض</button><button type="button" data-preset-delete disabled>حذف</button></div><div class="preset-save-form" hidden><select data-preset-target aria-label="محل ذخیره" style="font:inherit;max-width:100%;min-height:36px"><option value="">ذخیره به‌عنوان مورد جدید</option>'+records.filter(r=>!r.syncPending).map(r=>'<option value="'+escSet(r.id)+'">جایگزینی '+escSet(r.name)+'</option>').join('')+'</select><input type="text" maxlength="70" data-preset-name aria-label="نام '+kind+'"><button type="button" data-preset-confirm>ثبت</button><button type="button" data-preset-cancel>لغو</button></div>':'')+'<div class="set-preset-strip '+(layouts?'layout-presets':'color-presets')+'">'+records.map((record,i)=>'<button type="button" title="'+escSet(record.name)+'" aria-label="'+escSet(record.name)+(record.id===defaultId?'، پیش‌فرض':'')+'" data-set-preset="'+i+'">'+(layouts?planThumbnail(record):setColorPreview(record))+'<strong class="preset-caption">'+escSet(record.name)+'</strong>'+(record.id===defaultId?'<i class="preset-default-star" aria-hidden="true">★</i>':'')+(record.syncPending?'<i class="preset-sync-badge" title="'+escSet(record.syncError||'در انتظار ثبت سرور')+'" aria-label="ثبت سرور تأیید نشده">!</i>':'')+'</button>').join('')+'</div>'+(records.length?'':'<p class="set-empty">هنوز مورد رسمی ذخیره نشده است.</p>');
+ for(const img of content.querySelectorAll('.set-color-chips img')){
+  img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove();
+ }
  const tiles=[...content.querySelectorAll('[data-set-preset]')];
  const status=document.createElement('small');status.setAttribute('role','status');status.style.cssText='display:block;white-space:normal;overflow-wrap:anywhere;padding:3px 8px';
  content.prepend(status);
@@ -766,13 +779,18 @@ function renderSetPresets(body,title,mode){
  else if(records.some(r=>r.syncPending))status.textContent='روی دستگاه ذخیره شد. در انتظار ثبت سرور…';
  const control=name=>content.querySelector('[data-preset-'+name+']');
  function sync(){for(const btn of tiles){btn.classList.toggle('selected',records[Number(btn.dataset.setPreset)]?.id===selectedId);btn.disabled=busy;}if(manager){for(const k of ['default','delete'])control(k).disabled=busy||!selectMode||!selectedId||records.some(r=>r.id===selectedId&&r.syncPending)||navigator.onLine===false;control('save').disabled=busy;control('select').disabled=busy;control('confirm').disabled=busy;}}
- tiles.forEach(btn=>btn.onclick=async()=>{const record=records[Number(btn.dataset.setPreset)];if(busy)return;if(selectMode){selectedId=record.id;sync();return;}if(record.syncPending&&record.syncError&&navigator.onLine!==false)void flushPresetQueue();busy=true;sync();try{if(layouts){if(!applySetLayout(current,instance,record,publishedCatalogIndexes()))throw Error('قطعه مشترک با این چیدمان وجود ندارد.');}else if(!await applySetColor(current,instance,record))throw Error('رنگ‌بندی با قطعات این ست تطابق ندارد.');selectedId=record.id;status.textContent=record.name+(record.syncPending?' · فقط روی دستگاه':'');}catch(error){report(error.message||'اعمال تنظیمات انجام نشد.');}finally{busy=false;sync();}});
+ tiles.forEach(btn=>btn.onclick=async()=>{const record=records[Number(btn.dataset.setPreset)];if(busy)return;if(selectMode){selectedId=record.id;sync();return;}if(record.recovered)report('چیدمان قدیمی ناقص بود و با قطعات همین ست تکمیل شد.');if(record.syncPending&&record.syncError&&navigator.onLine!==false)void flushPresetQueue();busy=true;sync();try{if(layouts){if(!applySetLayout(current,instance,record,publishedCatalogIndexes()))throw Error('قطعه مشترک با این چیدمان وجود ندارد.');}else if(!await applySetColor(current,instance,record))throw Error('رنگ‌بندی با قطعات این ست تطابق ندارد.');selectedId=record.id;status.textContent=record.name+(record.syncPending?' · فقط روی دستگاه':'');}catch(error){report(error.message||'اعمال تنظیمات انجام نشد.');}finally{busy=false;sync();}});
  if(!manager)return;
  control('select').onchange=()=>{selectMode=control('select').checked;selectedId=null;control('save').disabled=false;sync();};
- control('save').onclick=()=>{const form=content.querySelector('.preset-save-form');form.hidden=false;control('name').value=kind+' '+(records.length+1);control('name').focus();};
+ control('target').onchange=()=>{
+  const prior=records.find(r=>r.id===control('target').value);
+  control('name').value=prior?.name||kind+' '+(records.length+1);
+  control('confirm').textContent=prior?'جایگزینی':'ثبت';
+ };
+ control('save').onclick=()=>{control('target').value='';control('confirm').textContent='ثبت';const form=content.querySelector('.preset-save-form');form.hidden=false;control('name').value=kind+' '+(records.length+1);control('name').focus();};
  control('cancel').onclick=()=>{content.querySelector('.preset-save-form').hidden=true;};
  const refreshPanel=()=>{if(studio===current&&arSheetMode===mode&&!$('#arToolSheet').hidden&&content.isConnected)renderSetPresets(body,title,mode);};
- async function run(action){if(busy)return;if(navigator.onLine===false){toast('مدیریت چیدمان‌ها به اینترنت نیاز دارد.');return;}busy=true;sync();try{await action();await refreshCloudSets({force:true});refreshPanel();}catch(error){toast(error.message||'عملیات انجام نشد.');}finally{busy=false;if(content.isConnected)sync();}}
+ async function run(action){if(busy)return;if(navigator.onLine===false){toast('مدیریت چیدمان‌ها به اینترنت نیاز دارد.');return;}busy=true;sync();try{await action();refreshPanel();}catch(error){report(error.message||'عملیات انجام نشد.');}finally{busy=false;if(content.isConnected)sync();}}
  function freshSet(){const result=cloudSets.find(x=>x.id===set.id);if(!result)throw Error('این ست دیگر در دسترس نیست.');return result;}
  control('confirm').onclick=()=>{
   if(busy)return;
@@ -783,28 +801,40 @@ function renderSetPresets(body,title,mode){
    if(!layouts&&live.members.some(m=>m.userData.pendingMaterialChanges||m.userData.loadError||(m.userData.imported&&!m.userData.modelLoaded)))throw Error('ابتدا بارگذاری مدل‌ها و متریال‌ها را کامل کنید.');
    if(!completeSetInstance(latest,live))throw Error('برای ذخیره، تمام قطعات اصلی ست باید در صحنه باشند.');
    const all=pendingPresets(latest,layouts);
+   const target=control('target').value,prior=all.find(r=>r.id===target);
+   if(target&&(!prior||prior.syncPending))throw Error('ذخیرهٔ انتخاب‌شده در دسترس نیست.');
+   if(target&&!confirm('«'+prior.name+'» با تغییرات فعلی جایگزین شود؟'))return;
+   const wasDefault=target&&target===defaultId;
    if(layouts){
-    const state=setLayoutState(current,live,{makeDefault:!all.length});if(all.some(r=>equivalentLayout(state,r.scene_state)))throw Error('این چیدمان مشابه چیدمان موجود است.');
+    const state=setLayoutState(current,live,{makeDefault:!all.length||!!wasDefault});if(all.some(r=>r.id!==target&&equivalentLayout(state,r.scene_state)))throw Error('این چیدمان مشابه چیدمان موجود است.');
     state.items=state.items.map(({tint,fabric,materialStyles,materialSlotStyles,...item})=>item);
     if(state.defaultSetLayout)state.defaultSelectedAt=Date.now();
-    enqueuePreset('layout',set.id,{setId:set.id,name,room:space,templateKind:'empty',capacity:state.items.length,sceneState:state},{name,room:space,template_kind:'empty',capacity:state.items.length,scene_state:state});
+    enqueuePreset('layout',set.id,{layoutId:target||null,setId:set.id,name,room:space,templateKind:'empty',capacity:state.items.length,sceneState:state},{name,room:space,template_kind:'empty',capacity:state.items.length,scene_state:state});
     for(const item of state.items){const mesh=current.items.find(m=>m.userData.id===item.id);if(mesh&&!mesh.userData.setInstanceId){mesh.userData.setInstanceId=instance.id;mesh.userData.setId=set.id;mesh.userData.setSlot=item.setSlot;}}current.changed();
    }else{
-    const state=setColorState(current,live);if(all.some(r=>equivalentColorway(state,r.material_map)))throw Error('این ترکیب رنگ قبلاً ذخیره شده است.');
-    state.presetUpdatedAt=Date.now();if(!all.length){state.defaultSetColorway=true;state.defaultSelectedAt=Date.now();}
-    enqueuePreset('color',set.id,{setId:set.id,name,materialMap:state},{name,material_map:state});
+    const state=setColorState(current,live);if(all.some(r=>r.id!==target&&equivalentColorway(state,r.material_map)))throw Error('این ترکیب رنگ قبلاً ذخیره شده است.');
+    state.presetUpdatedAt=Date.now();if(!all.length||wasDefault){state.defaultSetColorway=true;state.defaultSelectedAt=Date.now();}
+    enqueuePreset('color',set.id,{colorwayId:target||null,setId:set.id,name,materialMap:state},{name,material_map:state});
    }
    content.querySelector('.preset-save-form').hidden=true;
    refreshPanel();toast(navigator.onLine===false?'ذخیره شد؛ در انتظار اتصال به سرور.':'ذخیره شد؛ در حال ثبت سرور.');
    void flushPresetQueue();
   }catch(error){report(error.message||'ذخیره انجام نشد.');}
  };
- control('default').onclick=()=>{const id=selectedId;if(!selectMode||!id)return;void run(async()=>{await refreshCloudSets({force:true});const latest=freshSet(),record=(layouts?latest.layouts:latest.colorways).find(r=>r.id===id);if(!record)throw Error('گزینه انتخاب‌شده دیگر موجود نیست.');const all=layouts?latest.layouts:latest.colorways;const field=layouts?'scene_state':'material_map';const selectedAt=Math.max(Date.now(),...all.map(r=>Number(r[field]?.defaultSelectedAt||r[field]?.presetUpdatedAt)||0))+1;
-  if(layouts)await saveOfficialLayout({setId:set.id,layoutId:id,name:record.name,room:record.room,templateKind:record.template_kind,capacity:record.capacity,sceneState:{...record.scene_state,defaultSetLayout:true,defaultSelectedAt:selectedAt}});
-  else await saveOfficialColorway({setId:set.id,colorwayId:id,name:record.name,materialMap:{...record.material_map,defaultSetColorway:true,defaultSelectedAt:selectedAt}});
+ control('default').onclick=()=>{const id=selectedId;if(!selectMode||!id)return;void run(async()=>{const latest=freshSet(),record=(layouts?latest.layouts:latest.colorways).find(r=>r.id===id);if(!record)throw Error('گزینه انتخاب‌شده دیگر موجود نیست.');const all=layouts?latest.layouts:latest.colorways;const field=layouts?'scene_state':'material_map';const selectedAt=Math.max(Date.now(),...all.map(r=>Number(r[field]?.defaultSelectedAt||r[field]?.presetUpdatedAt)||0))+1;
+  const chosen=layouts?completeLayout(latest,record):record;
+  if(layouts){
+   if(!applySetLayout(current,instance,chosen,publishedCatalogIndexes()))throw Error('چیدمان کامل نشد.');
+  }else if(!await withNetworkDeadline(applySetColor(current,instance,chosen),15000))throw Error('رنگ‌بندی سازگار نیست.');
+  const saved=await withNetworkDeadline(layouts?saveOfficialLayout({setId:set.id,layoutId:id,name:record.name,room:record.room,templateKind:record.template_kind,capacity:record.capacity,sceneState:{...chosen.scene_state,defaultSetLayout:true,defaultSelectedAt:selectedAt}})
+  :saveOfficialColorway({setId:set.id,colorwayId:id,name:record.name,materialMap:{...record.material_map,defaultSetColorway:true,defaultSelectedAt:selectedAt}}),15000);
+  const targetSet=freshSet(),collection=layouts?'layouts':'colorways';
+  targetSet[collection]=targetSet[collection].map(x=>x.id===id?saved:x);
+  presetRevision++;
+  void cachePresets(ownerKey(cloudMembership),[targetSet]).catch(()=>toast('به‌روزرسانی نسخه آفلاین انجام نشد.'));
   toast(kind+' پیش‌فرض تعیین شد.');
  });};
- control('delete').onclick=()=>{const id=selectedId;if(!selectMode||!id)return;if(!confirm(kind+' انتخاب‌شده حذف شود؟'))return;void run(async()=>{await refreshCloudSets({force:true});const latest=freshSet(),record=(layouts?latest.layouts:latest.colorways).find(r=>r.id===id);if(!record)throw Error('گزینه انتخاب‌شده دیگر موجود نیست.');if(layouts)await archiveOfficialLayout(id);else await archiveOfficialColorway(id);toast(kind+' حذف شد.');});};
+ control('delete').onclick=()=>{const id=selectedId;if(!selectMode||!id)return;if(!confirm(kind+' انتخاب‌شده حذف شود؟'))return;void run(async()=>{const latest=freshSet(),record=(layouts?latest.layouts:latest.colorways).find(r=>r.id===id);if(!record)throw Error('گزینه انتخاب‌شده دیگر موجود نیست.');await withNetworkDeadline(layouts?archiveOfficialLayout(id):archiveOfficialColorway(id),15000);const group=freshSet(),key=layouts?'layouts':'colorways';group[key]=group[key].filter(r=>r.id!==id);presetRevision++;void cachePresets(ownerKey(cloudMembership),[group]).catch(()=>{});toast(kind+' حذف شد.');});};
  sync();
 }
 function showSetSave(){if(cloudMembership?.role!=='company_admin')return;if(!currentPresetInstance()){toast('لطفاً ست را یکجا وارد صحنه کنید.');return;}if(arSheetMode==='set-layouts')closeArSheet();showArSheet('set-layouts');}
