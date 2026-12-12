@@ -1,14 +1,14 @@
 import * as THREE from './vendor/three.module.js';
 import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js?v=20261212layout20';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
-import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=0.19.4';
+import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=20261213material22';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
 import {ArchitectureLayer} from './architecture.js?v=20261211showroom2';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261211showroom2';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=0.5.4';
 import {createDecor} from './decor.js?v=0.5.4';
-import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261212anchor18';
+import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261213material22';
 import {applyRugStyle} from './rug-textures.js?v=0.5.4';
 import {MeasureTool} from './measure-tool.js?v=0.18.20';
 import {bindXRExit} from './xr-lifecycle.js?v=0.14.0';
@@ -618,7 +618,7 @@ void main(){
   else delete mesh.userData.materialSlotStyles[index];
   this.changed();return true;
  }
- restoreMaterialStyles(mesh){for(const [role,style] of Object.entries(copyMaterialStyles(mesh.userData.materialStyles)))void this.setMaterialStyle(role,style,mesh).catch(error=>this.onHint?.(error.message||'تکسچر بارگذاری نشد.'));}
+ restoreMaterialStyles(mesh){const styles=copyMaterialStyles(mesh.userData.materialStyles);if(mesh.userData.fabric&&!styles.fabric){const visual=mesh.getObjectByName('imported-visual');if(visual)void applySofaFabric(visual,mesh.userData.fabric).catch(error=>this.onHint?.(error.message||'تکسچر بارگذاری نشد.'));}for(const [role,style] of Object.entries(styles))void this.setMaterialStyle(role,style,mesh).catch(error=>this.onHint?.(error.message||'تکسچر بارگذاری نشد.'));}
  restoreMaterialSlots(mesh){for(const [index,style] of Object.entries(mesh.userData.materialSlotStyles||{}))
   void this.setMaterialSlotStyle(Number(index),style,mesh).catch(error=>this.onHint?.(error.message||'متریال اسلات بارگذاری نشد.'));}
 
