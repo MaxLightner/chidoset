@@ -5,6 +5,10 @@ import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudP
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
 let installPrompt=null,preparing=null,registration=null,workerUpdateCheck=0,workerReg=null,manualUpdate=null;
 const onHome=()=>!location.hash||location.hash==='#welcome'||location.hash==='#access';
+const previousController=navigator.serviceWorker?.controller||null;
+let reloading=false;
+function reloadOnHome(){if(!reloading&&onHome()&&!document.hidden&&!preparing){reloading=true;location.reload();}}
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(previousController&&navigator.serviceWorker.controller!==previousController)reloadOnHome();});
 const safeToActivate=()=>onHome()&&!document.hidden&&!preparing;
 function checkWorkerUpdate(force=false){
  if(!workerReg||navigator.onLine===false||document.hidden)return;
@@ -13,7 +17,7 @@ function checkWorkerUpdate(force=false){
 }
 window.addEventListener('online',()=>checkWorkerUpdate(true));
 window.addEventListener('focus',()=>checkWorkerUpdate());
-window.addEventListener('hashchange',()=>{if(onHome())checkWorkerUpdate();});
+window.addEventListener('hashchange',()=>{if(onHome()){if(previousController&&navigator.serviceWorker?.controller!==previousController)reloadOnHome();else checkWorkerUpdate();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkWorkerUpdate();});
 function trackWorker(reg){
  workerReg=reg;
@@ -37,7 +41,7 @@ async function applyWorkerUpdate(reg){
  return new Promise((resolve,reject)=>{
   const channel=new MessageChannel();let timer;
   const finish=error=>{clearTimeout(timer);channel.port1.close();navigator.serviceWorker.removeEventListener('controllerchange',reload);error?reject(error):resolve(true);};
-  const reload=()=>{finish();location.reload();};
+  const reload=()=>{finish();reloadOnHome();};
   navigator.serviceWorker.addEventListener('controllerchange',reload,{once:true});
   timer=setTimeout(()=>finish(Error('سینک هنوز فعال نشده است.')),20000);
   channel.port1.onmessage=e=>{if(!e.data?.ok)finish(Error('برای سینک، پنجره‌های دیگر چیدو را ببندید.'));};
@@ -132,8 +136,9 @@ export function prepareOffline(member,progress=()=>{}){
 }
 export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}={}){
  const panel=document.createElement('div');panel.className='chido-offline-tools';
- const update=document.createElement('button');update.type='button';update.className='offline-install chido-sync';update.textContent='↻ سینک';update.title='همگام‌سازی نسخه برنامه';update.setAttribute('aria-label','سینک برنامه');panel.append(update);
- const showUpdate=()=>{update.hidden=!installed()&&!workerReg?.waiting;};
+ const update=document.createElement('button');update.type='button';update.className='offline-install chido-sync';update.textContent='↻ سینک';update.title='همگام‌سازی نسخه برنامه · '+STATIC_VERSION;update.setAttribute('aria-label','سینک برنامه');panel.append(update);
+ const version=document.createElement('small');version.className='chido-release-label';version.textContent='نسخه '+STATIC_VERSION;panel.append(version);
+ const showUpdate=()=>{update.hidden=!installed()&&!workerReg?.waiting;version.hidden=!installed();};
  const listeners=new AbortController();const observer=new MutationObserver(()=>{if(!panel.isConnected){listeners.abort();observer.disconnect();}});
  showUpdate();window.addEventListener('chido-worker-change',showUpdate,{signal:listeners.signal});window.addEventListener('chido-install-change',showUpdate,{signal:listeners.signal});
  update.onclick=async()=>{if(update.disabled)return;update.disabled=true;try{const result=await updateChido({force:true});if(result==='current')onMessage('برنامه همگام است.');else if(result==='pending')onMessage('سینک آماده است؛ پس از پایان کار آفلاین فعال می‌شود.');}catch(error){onMessage(error.message||'سینک انجام نشد.');}finally{update.disabled=false;showUpdate();}};
