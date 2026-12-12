@@ -704,7 +704,7 @@ function pendingPresets(set,layouts){const kind=layouts?'layout':'color';const s
 function enqueuePreset(kind,setId,payload,record){const key=presetQueueKey(),id=crypto.randomUUID();const entry={id,kind,setId,payload,record:{...record,id,status:'published'},error:''};writePresetQueue(key,[...readPresetQueue(key),entry]);return entry;}
 function refreshPresetUI(){if((arSheetMode==='set-layouts'||arSheetMode==='set-colors')&&!$('#arToolSheet').hidden)renderSetPresets($('#arSheetContent'),$('#arSheetTitle'),arSheetMode);}
 async function flushPresetQueue(){
- const key=presetQueueKey();if(!key||navigator.onLine===false)return;if(presetFlights.has(key))return presetFlights.get(key);
+ const key=presetQueueKey();if(!key||navigator.onLine===false||!readPresetQueue(key).length)return;if(presetFlights.has(key))return presetFlights.get(key);
  const task=(async()=>{
   for(const entry of readPresetQueue(key)){
    if(presetQueueKey()!==key||navigator.onLine===false)break;
@@ -717,7 +717,7 @@ async function flushPresetQueue(){
     writePresetQueue(key,readPresetQueue(key).filter(q=>q.id!==entry.id));
    }catch(error){const message=error?.message||'ثبت سرور ناموفق بود.';writePresetQueue(key,readPresetQueue(key).map(q=>q.id===entry.id?{...q,error:message}:q));}
   }
-  if(presetQueueKey()===key)refreshPresetUI();
+  if(presetQueueKey()===key&&!document.querySelector('.preset-save-form:not([hidden])'))refreshPresetUI();
  })().finally(()=>presetFlights.delete(key));
  presetFlights.set(key,task);return task;
 }
@@ -738,7 +738,7 @@ function renderSetPresets(body,title,mode){
  body.querySelectorAll('[data-preset-tab]').forEach(btn=>btn.onclick=()=>{arSheetMode=btn.dataset.presetTab;renderSetPresets(body,title,arSheetMode);});
  const content=body.querySelector('.preset-content');
  if(!set){const hasSets=(studio?.items||[]).some(m=>m.userData.setInstanceId);content.textContent=hasSets?'برای انتخاب چیدمان و رنگ، یکی از قطعات ست موردنظر را انتخاب کنید.':'لطفاً ست را یکجا وارد صحنه کنید.';return;}
- const records=pendingPresets(set,layouts),defaultId=(layouts?defaultLayout(set):defaultColorway(set))?.id;
+ const records=pendingPresets(set,layouts),defaultId=(layouts?defaultLayout({...set,layouts:records}):defaultColorway({...set,colorways:records}))?.id;
  let selectedId=null,selectMode=false,busy=false;
  content.innerHTML=(manager?'<div class="preset-admin"><button type="button" data-preset-save>＋ ذخیره '+kind+'</button><label class="preset-select-toggle"><input type="checkbox" data-preset-select> انتخاب</label><button type="button" data-preset-default disabled>★ پیش‌فرض</button><button type="button" data-preset-delete disabled>حذف</button></div><div class="preset-save-form" hidden><input type="text" maxlength="70" data-preset-name aria-label="نام '+kind+'"><button type="button" data-preset-confirm>ثبت</button><button type="button" data-preset-cancel>لغو</button></div>':'')+'<div class="set-preset-strip '+(layouts?'layout-presets':'color-presets')+'">'+records.map((record,i)=>'<button type="button" title="'+escSet(record.name)+'" aria-label="'+escSet(record.name)+(record.id===defaultId?'، پیش‌فرض':'')+'" data-set-preset="'+i+'">'+(layouts?planThumbnail(record):setColorPreview(record))+(record.id===defaultId?'<i class="preset-default-star" aria-hidden="true">★</i>':'')+(record.syncPending?'<i class="preset-sync-badge" title="'+escSet(record.syncError||'در انتظار ثبت سرور')+'" aria-label="ثبت سرور تأیید نشده">!</i>':'')+'</button>').join('')+'</div>'+(records.length?'':'<p class="set-empty">هنوز مورد رسمی ذخیره نشده است.</p>');
  const tiles=[...content.querySelectorAll('[data-set-preset]')];
