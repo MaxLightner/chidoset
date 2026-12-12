@@ -5,7 +5,7 @@ import {liveSession} from './live-approval.js?v=20261212live21';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261213cache23';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261213cache23';
 import {rememberAccount,accountName} from './auth-storage.js';
-import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261212layout20';
+import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261213view24';
 import {cacheCatalogSnapshot,cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261213cache23';
 import {restoreCatalog,mountOfflineTools,catalogAssetKeys} from './offline-ui.js?v=20261213cache23';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
@@ -1259,7 +1259,7 @@ function enterVirtualMode(){
  if(!studio.enterVirtual()){unmountVirtualViewport();return;}
  if(pendingGalleryView){const v=pendingGalleryView;pendingGalleryView=null;if(v.position?.length===3&&v.target?.length===3&&[...v.position,...v.target].every(Number.isFinite)){studio.camera.position.fromArray(v.position);studio.virtualTarget.fromArray(v.target);if(Number.isFinite(v.fov)&&v.fov>0&&v.fov<180)studio.camera.fov=v.fov;studio.camera.updateProjectionMatrix();if(v.quaternion?.length===4&&v.quaternion.every(Number.isFinite))studio.camera.quaternion.fromArray(v.quaternion).normalize();else studio.camera.lookAt(studio.virtualTarget);studio.camera.updateMatrixWorld(true);}}
  const surface=$('#arSurface');if(surface){surface.style.touchAction='none';surface.style.pointerEvents='auto';}
- let cameraTools=$('#virtualCameraTools');if(!cameraTools){cameraTools=document.createElement('div');cameraTools.id='virtualCameraTools';cameraTools.style.cssText='position:absolute;right:12px;bottom:calc(95px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:5px;pointer-events:auto;direction:ltr';for(const [label,action] of [['+',()=>studio?.orbitVirtual(0,0,.8)],['−',()=>studio?.orbitVirtual(0,0,1.25)],['⌂',()=>studio?.fitVirtual()]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='width:44px;height:44px;border:1px solid #a8b3aa;border-radius:10px;background:#f4f0e5;color:#284c40;font-size:23px';b.onclick=action;cameraTools.append(b);}$('#overlay').append(cameraTools);}cameraTools.hidden=false;cameraTools.style.display='flex';
+ let cameraTools=$('#virtualCameraTools');if(!cameraTools){cameraTools=document.createElement('div');cameraTools.id='virtualCameraTools';cameraTools.style.cssText='position:absolute;right:12px;bottom:calc(95px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:5px;pointer-events:auto;direction:ltr';for(const [label,action] of [['+',()=>studio?.orbitVirtual(0,0,.8)],['−',()=>studio?.orbitVirtual(0,0,1.25)],['⌂',()=>studio?.resetVirtualView()]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='width:44px;height:44px;border:1px solid #a8b3aa;border-radius:10px;background:#f4f0e5;color:#284c40;font-size:23px';b.onclick=action;cameraTools.append(b);}$('#overlay').append(cameraTools);}cameraTools.hidden=false;cameraTools.style.display='flex';
  $('#scanReadiness').hidden=true;$('#confirmFloor').hidden=true;$('#arDock').hidden=false;$('#arDock').classList.add('ready');$('#arBottomActions').hidden=false;$('#arMiniMap').hidden=false;$('#arEditControls').hidden=true;$('#arSettings').hidden=true;
  $('#roomPlaceActions').hidden=true;$('#abCalibrationSheet').hidden=true;$('#abInline').hidden=true;calibrationPrompted=true;
  $('#arStatus').textContent='نمایش سه‌بعدی';$('#switchToVirtual').hidden=true;$('#menuVirtual').hidden=true;$('#resetAR').textContent='اسکن کف ↻';$('#chidoMenuContinue').textContent='ادامه چیدمان';$('#chidoMenuHome').textContent='بازگشت به صفحه اصلی';
@@ -1463,6 +1463,7 @@ function applyWideMode(){
  if(mode==='ar')$('#wideViewHint').textContent=studio?.virtualMode?'میدان دید دوربین سه‌بعدی':'تصویر دوربین واقعی · ردیابی AR';
  else showWideProjection({horizontal:outcome.hfov,requestedHorizontal:outcome.requestedHfov,limited:outcome.limited});
 }
+$('#resetVirtualView').onclick=()=>{if(studio?.resetVirtualView()){ $('#wideViewMode').value='ar';$('#wideNatural').checked=true;$('#wideViewHint').textContent='نمای سه‌بعدی بازنشانی شد.';}};
 $('#wideViewMode').onchange=applyWideMode;
 $('#wideNatural').onchange=()=>{if(studio?.interactive&&studio.wideMode!=='ar')applyWideMode();};
 function syncRoomLookControls(){
