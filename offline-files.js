@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-sync8';
+export const STATIC_VERSION='20261212-font9';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -189,7 +189,10 @@ export const STATIC_FILES=[
 ];
 
 // Release delta is valid only for this exact target. Older/unknown versions revalidate.
-export const STATIC_DELTA=Object.freeze({target:'20261212-sync8',bases:{
- '20261212-update7':['app-bootstrap.js','app.js','cloud-product-registry.js','index.html','chido-sw.js','offline-ui.js','offline-files.js'],
- '20261211-polish6':['app-bootstrap.js','app.js','cloud-product-registry.js','index.html','chido-sw.js','offline-ui.js','offline-files.js','style.css']
+const fontFiles=['index.html','offline-files.js','style.css','cloud.css','room-designer.css'];
+const syncFiles=['app-bootstrap.js','app.js','cloud-product-registry.js','chido-sw.js','offline-ui.js'];
+export const STATIC_DELTA=Object.freeze({target:'20261212-font9',bases:{
+ '20261212-sync8':fontFiles,
+ '20261212-update7':[...fontFiles,...syncFiles],
+ '20261211-polish6':[...fontFiles,...syncFiles]
 }});
