@@ -101,27 +101,41 @@ self.addEventListener('fetch',event=>{
  if(u.origin===root.origin&&files.has(u.pathname)){
   event.respondWith(releaseFile(req,canonical(u),u.pathname.endsWith('.html')));return;
  }
+ // Bundled product assets are demand-loaded too; keep their own versioned
+ // cache separate from the small program shell.
+ if(u.origin===root.origin&&/\/assets\/(chido|library)\//.test(u.pathname)){
+  event.respondWith((async()=>{
+   const cache=await caches.open('chido-public-assets-v1'),key=u.href;
+   const cached=await cache.match(key);if(cached&&u.searchParams.has('v'))return cached;
+   try{const response=await fetch(req,{cache:'no-cache',signal:AbortSignal.timeout(15000)});
+    if(response.ok&&!/text\/html/i.test(response.headers.get('Content-Type')||'')){await cache.put(key,response.clone()).catch(()=>{});return response;}
+    if(response.status<500)return response;
+   }catch{}
+   return cached||new Response('Internet required to download this asset',{status:503});
+  })());return;
+ }
  const identity=assetIdentity(u.href);
  if(identity){event.respondWith((async()=>{
-  // Never cache auth, database, API responses, or arbitrary signed objects.
-  // Only a valid, explicitly prepared offline grant can authorize cached private assets.
   const r=await validRecord().catch(()=>null);
+  // The signed device lease and current account catalog remain the security
+  // boundary. The catalog lists eligible assets, not required downloads.
   if(!r?.assetKeys?.includes(identity))return fetch(req);
-  const cached=await (await caches.open(r.cacheName)).match(privateCacheKey(identity,root.origin));
-  // Versioned private assets can be reused safely under the signed offline lease.
+  const key=privateCacheKey(identity,root.origin);
+  let cache=null,cached=null;try{cache=await caches.open(r.cacheName);cached=await cache.match(key);}catch{}
   if(cached&&u.searchParams.has('v'))return cached;
-  // For unversioned private GLBs revalidate the stored bytes before downloading again.
-  if(cached&&/\.glb$/i.test(u.pathname)&&cached.headers.get('etag')){
-   const headers=new Headers(req.headers);headers.set('If-None-Match',cached.headers.get('etag'));
-   try{
-    const response=await fetch(new Request(req,{headers,cache:'no-store',signal:AbortSignal.timeout(6500)}));
-    if(response.status===304||response.status>=500)return cached;
-    if(response.status===200&&!/text\/html/i.test(response.headers.get('content-type')||'')){
-     await (await caches.open(r.cacheName)).put(privateCacheKey(identity,root.origin),response.clone()).catch(()=>{});
-    }
+  try{
+   const headers=new Headers(req.headers);if(cached?.headers.get('etag'))headers.set('If-None-Match',cached.headers.get('etag'));
+   const response=await fetch(new Request(req,{headers,cache:'no-cache',signal:AbortSignal.timeout(20000)}));
+   if(response.status===304&&cached)return cached;
+   if(response.ok&&!/text\/html/i.test(response.headers.get('content-type')||'')){
+    const current=await validRecord().catch(()=>null);
+    if(cache&&current?.owner===r.owner&&current.cacheName===r.cacheName&&current.assetKeys?.includes(identity))await cache.put(key,response.clone()).catch(()=>{});
     return response;
-   }catch{return networkFirst(req,async()=>cached,{htmlAllowed:false,timeout:6500});}
+   }
+   if(response.status<500&&response.status!==408&&response.status!==429)return response;
+   return cached||response;
+  }catch{
+   return cached||new Response('Internet required to download this asset',{status:503});
   }
-  return networkFirst(req,async()=>cached,{htmlAllowed:false,timeout:6500});
  })());}
 });
