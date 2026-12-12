@@ -33,6 +33,16 @@ export async function cachePresets(owner,sets){
   return req;
  });
 }
+// Update metadata without purging downloaded files or renewing the authorization.
+export async function cacheCatalogSnapshot(owner,catalog,assetKeys){
+ if(!owner||!catalog?.unified||!Array.isArray(catalog.unified.materials))return;
+ await operation('readwrite',store=>{
+  const req=store.get(KEY);req.onsuccess=()=>{
+   const record=req.result;if(!record?.ready||record.owner!==owner)return;
+   record.catalog=catalog;record.assetKeys=assetKeys;store.put(record,KEY);
+  };return req;
+ });
+}
 export const deleteRecord=()=>operation('readwrite',s=>s.delete(KEY));
 export async function verifyOfflineGrant(grant,{device,now=Date.now(),lastSeen=0}={}){
  try{
