@@ -6,6 +6,7 @@ const productsByCode = new Map();
 const catalogInfo = new Map();
 const materialFamilies = new Map();
 const materialSwatches = new Map();
+let materialOwner='';
 const syncManifest = new Map();
 let unifiedCatalogLoaded = false;
 const liveLegacyIndexes = new Set();
@@ -41,18 +42,21 @@ export function registerSyncManifest(rows=[]) {
   syncManifest.clear();
   for(const row of rows) if(row?.storage_path&&row?.file_hash) syncManifest.set(row.storage_path,row);
 }
-export function registerCloudMaterials(families=[]) {
-  materialFamilies.clear();materialSwatches.clear();
+export function registerCloudMaterials(families=[],{owner='',preserveUnavailable=false}={}) {
+  const preserve=!!owner&&owner===materialOwner&&preserveUnavailable;
+  const previous=preserve?new Map(materialSwatches):new Map();
+  materialOwner=owner;materialFamilies.clear();materialSwatches.clear();
   for(const fam of families) {
     if(!fam?.code)continue;
     const json=fam.kalite_json;const slotMap=new Map((json?.slots||[]).map(x=>[x.code,x]));const settings=json?.settings||{};
     const swatches=(fam.material_swatches||[]).filter(s=>s.active!==false&&!s.deleted_at&&(!json||slotMap.has(s.code))).map(sw=>{
       const slot=slotMap.get(sw.code);const colorOnly=slot?slot.colorOnly===true:!sw.albedo_url&&!sw.albedo_path&&!sw.legacy_albedo_path;
       const sHash=sw.file_hash||getAssetSyncHash(sw.albedo_path)||fam.material_json_hash||'';
+      const prior=previous.get(sw.code),same=prior?.familyCode===fam.code&&prior?.fileHash===sHash;
       const item={code:sw.code,familyCode:fam.code,kind:fam.kind,name:sw.name,legacySource:sw.legacy_source||'',
         hexColor:slot?.hex||sw.hex_color||'#D6CFC7',colorOnly,sortOrder:Number(slot?.slot??sw.sort_order)||0,albedoPath:sw.albedo_path||'',
-        albedoUrl:colorOnly?'':resolveStorageUrl(sw.albedo_url||sw.albedo_path||sw.legacy_albedo_path,sHash),
-        thumbUrl:resolveStorageUrl(sw.thumb_url||sw.albedo_url||sw.thumb_path||sw.albedo_path||sw.legacy_thumb_path||sw.legacy_albedo_path,sHash),
+        albedoUrl:colorOnly?'':resolveStorageUrl(sw.albedo_url||sw.albedo_path||sw.legacy_albedo_path,sHash)||(same?prior.albedoUrl:''),
+        thumbUrl:resolveStorageUrl(sw.thumb_url||sw.albedo_url||sw.thumb_path||sw.albedo_path||sw.legacy_thumb_path||sw.legacy_albedo_path,sHash)||(same?prior.thumbUrl:''),
         fileHash:sHash};
       materialSwatches.set(sw.code,item);return item;
     });
