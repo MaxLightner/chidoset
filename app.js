@@ -710,7 +710,7 @@ async function flushPresetQueue(){
    if(presetQueueKey()!==key||navigator.onLine===false)break;
    try{
     const save=entry.kind==='layout'?saveOfficialLayout:saveOfficialColorway;
-    const result=await save({...entry.payload,clientId:entry.id});
+    const result=await withNetworkDeadline(save({...entry.payload,clientId:entry.id}),15000);
     if(presetQueueKey()!==key)break;
     const set=cloudSets.find(x=>x.id===entry.setId),field=entry.kind==='layout'?'layouts':'colorways';
     if(set)set[field]=[...(set[field]||[]).filter(x=>x.id!==result.id),result];
@@ -718,11 +718,12 @@ async function flushPresetQueue(){
    }catch(error){const message=error?.message||'ثبت سرور ناموفق بود.';writePresetQueue(key,readPresetQueue(key).map(q=>q.id===entry.id?{...q,error:message}:q));}
   }
   if(presetQueueKey()===key&&!document.querySelector('.preset-save-form:not([hidden])'))refreshPresetUI();
- })().finally(()=>presetFlights.delete(key));
+ })().finally(()=>{presetFlights.delete(key);if(presetQueueKey()===key&&readPresetQueue(key).some(q=>!q.error)&&navigator.onLine!==false)queueMicrotask(()=>void flushPresetQueue());});
  presetFlights.set(key,task);return task;
 }
 window.addEventListener('online',()=>void flushPresetQueue());
 window.addEventListener('focus',()=>void flushPresetQueue());
+window.setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)void flushPresetQueue();},60000);
 function currentPresetInstance(){
  const selected=selectedSet(studio);if(selected)return selected;
  const groups=new Map();for(const m of studio?.items||[]){const d=m.userData;if(d.setInstanceId&&d.setId){if(!groups.has(d.setInstanceId))groups.set(d.setInstanceId,{id:d.setInstanceId,setId:d.setId,members:[]});groups.get(d.setInstanceId).members.push(m);}}
@@ -765,6 +766,7 @@ function renderSetPresets(body,title,mode){
     state.items=state.items.map(({tint,fabric,materialStyles,materialSlotStyles,...item})=>item);
     if(state.defaultSetLayout)state.defaultSelectedAt=Date.now();
     enqueuePreset('layout',set.id,{setId:set.id,name,room:space,templateKind:'empty',capacity:state.items.length,sceneState:state},{name,room:space,template_kind:'empty',capacity:state.items.length,scene_state:state});
+    for(const item of state.items){const mesh=current.items.find(m=>m.userData.id===item.id);if(mesh&&!mesh.userData.setInstanceId){mesh.userData.setInstanceId=instance.id;mesh.userData.setId=set.id;mesh.userData.setSlot=item.setSlot;}}current.changed();
    }else{
     const state=setColorState(current,live);if(all.some(r=>equivalentColorway(state,r.material_map)))throw Error('این ترکیب رنگ قبلاً ذخیره شده است.');
     state.presetUpdatedAt=Date.now();if(!all.length){state.defaultSetColorway=true;state.defaultSelectedAt=Date.now();}
