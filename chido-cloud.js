@@ -453,8 +453,8 @@ export function refreshCloudMaterialsV3(){
   if(pendingKalite)return pendingKalite;
   pendingKalite=(async()=>{
     const {registerCloudMaterials}=await import('./cloud-product-registry.js');
-    const membership=await getMembership();
-    if(!membership){registerCloudMaterials([]);return [];}
+    const membership=await getMembership({offlineAware:true});
+    if(!membership)throw Error('دریافت حساب برای به‌روزرسانی کالیته‌ها انجام نشد.');
     const [f,l]=await Promise.all([
       supabase.from('material_families').select(familyFields).eq('active',true),
       supabase.from('company_materials').select('family_id').eq('company_id',membership.company_id)
@@ -490,7 +490,8 @@ export function refreshCloudMaterialsV3(){
         thumb_url:resolve(sw.thumb_path)||resolve(sw.legacy_thumb_path)||resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path)
       }))
     }));
-    registerCloudMaterials(signedFamilies);
+    const current=await getMembership({offlineAware:true});if(!current||current.company_id!==membership.company_id||current.user.id!==membership.user.id)throw Error('حساب کالیته‌ها تغییر کرده است.');
+    registerCloudMaterials(signedFamilies,{owner:membership.company_id+':'+membership.user.id,preserveUnavailable:true});
     return signedFamilies;
   })().finally(()=>{pendingKalite=null;});
   return pendingKalite;
@@ -510,7 +511,7 @@ export async function loadUnifiedCatalogV3({strictOffline=false}={}) {
   const products=p.data||[];
   const [resolve,materials]=await Promise.all([
     signCatalogAssets(products.flatMap(row=>[row.live_glb_path||row.asset_path,row.live_thumb_path,row.thumbnail_path])),
-    refreshCloudMaterialsV3().catch(error=>{if(strictOffline)throw error;console.warn('CHIDO material catalog unavailable',error);return [];})
+    refreshCloudMaterialsV3().catch(error=>{if(strictOffline)throw error;console.warn('CHIDO material catalog unavailable',error);return null;})
   ]);
   const rows=products.map(row=>({
     ...row,asset_url:resolve(row.live_glb_path||String(row.asset_path||'')),
