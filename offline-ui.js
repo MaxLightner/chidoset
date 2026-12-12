@@ -137,39 +137,40 @@ async function leaseFor(member){
  if(!lease||ownerKey(lease.membership)!==ownerKey(member))throw Error('مجوز آفلاین معتبر نیست.');
  return {grant,lease};
 }
+// Only catalog metadata and the device lease are prepared. Model and material
+// bytes enter the account-scoped cache on actual use, never by bulk download.
+export function catalogAssetKeys({sets=[],demo=[],unified={}}){
+ const keys=new Set();const add=value=>{const key=assetIdentity(value);if(key)keys.add(key);};
+ for(const p of [...sets.flatMap(s=>s.products||[]),...demo,...(unified.products||[]),...cloudProductList(),...cloudProductInfoList()]){
+  add(p.asset_url);add(p.thumbnail_url);
+  if(p.asset_url&&p.glb_hash){const u=new URL(p.asset_url,location.href);u.searchParams.set('v',p.glb_hash);add(u.href);}
+ }
+ for(const f of listCloudMaterialFamilies()){add(f.paletteUrl);add(f.normalUrl);add(f.roughnessUrl);for(const s of f.swatches||[]){add(s.albedoUrl);add(s.thumbUrl);}}
+ return [...keys];
+}
 export async function offlineStatus(member){
- const r=await validRecord(undefined,getDevice());if(!r||ownerKey(member)!==r.owner)return null;
- try{const cache=await caches.open(r.cacheName),keys=new Set((await cache.keys()).map(k=>k.url));if(!r.assetKeys.every(k=>keys.has(privateCacheKey(k))))return null;return r;}catch{return null;}
+ const r=await validRecord(undefined,getDevice());return r&&ownerKey(member)===r.owner?r:null;
 }
 export function prepareOffline(member,progress=()=>{}){
  if(preparing)return preparing;
  preparing=(async()=>{
-  if(navigator.onLine===false)throw Error('برای اولین آماده‌سازی به اینترنت نیاز است.');
-  if(localStorage.getItem('chido-auth-v1-remember')==='no')throw Error('برای باز شدن بعد از بستن برنامه، با گزینه «مرا به خاطر بسپار» وارد شو.');
+  if(navigator.onLine===false)throw Error('برای دریافت مجوز اولیه به اینترنت نیاز است.');
+  if(localStorage.getItem('chido-auth-v1-remember')==='no')throw Error('برای استفاده آفلاین، با گزینه «مرا به خاطر بسپار» وارد شو.');
   const current=await getMembership({offlineAware:true});
   if(!current||ownerKey(current)!==ownerKey(member))throw Error('حساب فعال نیست.');
   const previous=await readRecord().catch(()=>null);if(previous&&previous.owner!==ownerKey(current))await clearOffline();
-  progress('در حال اعتبارسنجی مجوز…');const {grant,lease}=await leaseFor(current);
+  progress('در حال دریافت مجوز آفلاین…');const {grant,lease}=await leaseFor(current);
   try{await navigator.storage?.persist?.();}catch{}
-  progress('در حال آماده‌سازی فایل‌های برنامه…');await shellReady();
   progress('در حال دریافت فهرست محصولات و کالیته‌ها…');
-  const sets=await loadCompanySets(current.company_id),demo=await loadDemoLibrary(current),unified=await loadUnifiedCatalogV3({strictOffline:true});
-  const urls=new Map();function add(value){const key=assetIdentity(value);if(key&&!urls.has(key))urls.set(key,new URL(value,location.href).href);}
-  for(const p of [...sets.flatMap(s=>s.products||[]),...demo,...unified.products,...cloudProductList(),...cloudProductInfoList()]){
-   add(p.asset_url);add(p.thumbnail_url);
-   if(p.asset_url&&p.glb_hash){const u=new URL(p.asset_url,location.href);u.searchParams.set('v',p.glb_hash);add(u.href);}
-  }
-  for(const f of listCloudMaterialFamilies()){add(f.paletteUrl);add(f.normalUrl);add(f.roughnessUrl);for(const s of f.swatches||[]){add(s.albedoUrl);add(s.thumbUrl);}}
-  const cacheName=PRIVATE_PREFIX+ownerKey(current)+'-'+crypto.randomUUID(),cache=await caches.open(cacheName);
-  let done=0;const entries=[...urls];const queue=[...entries];
-  try{
-   await Promise.all(Array.from({length:3},async()=>{while(queue.length){const [key,url]=queue.shift();const old=previous?.owner===ownerKey(current)&&previous?.cacheName?await (await caches.open(previous.cacheName)).match(privateCacheKey(key)):null;const response=old||await fetch(url,{mode:'cors',cache:'no-store'});if(!response.ok)throw Error('دریافت یکی از فایل‌های کتابخانه ناموفق بود.');await cache.put(privateCacheKey(key),response);progress('در حال ذخیره کتابخانه… '+(++done)+' / '+entries.length);}}));
-   const confirmed=await getMembership({offlineAware:true});if(!confirmed||ownerKey(confirmed)!==ownerKey(current))throw Error('حساب در زمان آماده‌سازی تغییر کرده است.');
-   const record={ready:true,owner:ownerKey(current),device:getDevice(),grant,lastSeen:Date.now(),cacheName,assetKeys:entries.map(x=>x[0]),catalog:{sets,demo,unified}};
-   await writeRecord(record);
-   for(const name of await caches.keys())if(name.startsWith(PRIVATE_PREFIX)&&name!==cacheName)await caches.delete(name);
-   return {...record,lease};
-  }catch(error){await caches.delete(cacheName);throw error;}
+  const [sets,demo,unified]=await Promise.all([loadCompanySets(current.company_id),loadDemoLibrary(current),loadUnifiedCatalogV3({strictOffline:true})]);
+  const catalog={sets,demo,unified},owner=ownerKey(current);
+  const cacheName=previous?.owner===owner&&previous.cacheName?.startsWith(PRIVATE_PREFIX+owner+'-')?previous.cacheName:PRIVATE_PREFIX+owner+'-'+crypto.randomUUID();
+  const confirmed=await getMembership({offlineAware:true});if(!confirmed||ownerKey(confirmed)!==owner)throw Error('حساب در زمان آماده‌سازی تغییر کرده است.');
+  const record={ready:true,owner,device:getDevice(),grant,lastSeen:Date.now(),cacheName,assetKeys:catalogAssetKeys(catalog),catalog};
+  await writeRecord(record);
+  // Installing the small program shell is independent of library preparation.
+  void shellReady().catch(error=>console.warn('CHIDO shell is not yet installed',error));
+  return {...record,lease};
  })().finally(()=>{preparing=null;if(safeToActivate()&&(workerReg?.waiting||(previousController&&navigator.serviceWorker?.controller!==previousController)))queueMicrotask(()=>checkWorkerUpdate());});
  return preparing;
 }
@@ -186,10 +187,10 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}=
  const install=document.createElement('button');install.type='button';install.className='offline-install';install.textContent='＋ نصب چیدو روی گوشی';panel.append(install);
  const updateInstall=()=>{install.hidden=installed()||!installPrompt;};updateInstall();window.addEventListener('chido-install-change',updateInstall,{signal:listeners.signal});install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
  if(member){
-  const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='آماده‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);
-  const show=record=>{if(!panel.isConnected)return;status.textContent=record?'✓ آماده کار بدون اینترنت تا '+new Date(record.lease.expiresAt).toLocaleDateString('fa-IR'):'هنوز برای کار آفلاین آماده نیست';prepare.textContent=record?'به‌روزرسانی آفلاین':'آماده‌سازی آفلاین';prepare.disabled=navigator.onLine===false;};
+  const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='فعال‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);
+  const show=record=>{if(!panel.isConnected)return;status.textContent=record?'✓ استفاده آفلاین از فایل‌های دریافت‌شده تا '+new Date(record.lease.expiresAt).toLocaleDateString('fa-IR'):'هنوز برای کار آفلاین آماده نیست';prepare.textContent=record?'به‌روزرسانی آفلاین':'آماده‌سازی آفلاین';prepare.disabled=navigator.onLine===false;};
   void offlineStatus(member).then(record=>{show(record);if(navigator.onLine!==false&&(!record||record.lease.expiresAt-Date.now()<7*86400000)&&panel.isConnected)prepare.click();});
-  prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('چیدو برای کار آفلاین آماده شد.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
+  prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('مجوز آفلاین فعال شد؛ فایل‌ها هنگام استفاده دریافت می‌شوند.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
  }
  host.append(panel);observer.observe(document.body,{childList:true,subtree:true});
 }
