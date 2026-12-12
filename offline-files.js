@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-layout10';
+export const STATIC_VERSION='20261212-sync11';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -189,10 +189,12 @@ export const STATIC_FILES=[
 ];
 
 // Release delta is valid only for this exact target. Older/unknown versions revalidate.
-const layoutFiles=['index.html','offline-files.js','app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261212-layout10',bases:{
- '20261212-font9':layoutFiles,
- '20261212-sync8':[...layoutFiles,'cloud.css','room-designer.css'],
- '20261212-update7':[...layoutFiles,'cloud.css','room-designer.css','cloud-product-registry.js','chido-sw.js','offline-ui.js'],
- '20261211-polish6':[...layoutFiles,'cloud.css','room-designer.css','cloud-product-registry.js','chido-sw.js','offline-ui.js']
+const repairFiles=['offline-files.js','offline-ui.js','chido-sw.js','index.html'];
+const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
+export const STATIC_DELTA=Object.freeze({target:'20261212-sync11',bases:{
+ '20261212-layout10':repairFiles,
+ '20261212-font9':[...repairFiles,...layoutFiles],
+ '20261212-sync8':[...repairFiles,...layoutFiles,'cloud.css','room-designer.css'],
+ '20261212-update7':[...repairFiles,...layoutFiles,'cloud.css','room-designer.css','cloud-product-registry.js'],
+ '20261211-polish6':[...repairFiles,...layoutFiles,'cloud.css','room-designer.css','cloud-product-registry.js']
 }});
