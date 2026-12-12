@@ -29,7 +29,7 @@ export function equivalentLayout(a,b,distance=.30,angle=Math.PI/9){
 }
 function canonicalColor(value){if(Array.isArray(value))return value.map(canonicalColor);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().filter(k=>!['defaultSetColorway','defaultSelectedAt','presetUpdatedAt','updated_at'].includes(k)).map(k=>[k,canonicalColor(value[k])]));return value;}
 export function equivalentColorway(a,b){const normalize=m=>{if(!Array.isArray(m?.items))return canonicalColor(m);return canonicalColor({version:m.version,items:[...m.items].sort((a,b)=>String(a.slot||a.index).localeCompare(String(b.slot||b.index)))});};return JSON.stringify(normalize(a))===JSON.stringify(normalize(b));}
-export function completeSetInstance(set,instance){const actual=instance?.members||[],recipe=setRecipe(set);if(!recipe.length||actual.length!==recipe.length)return false;const keys=new Set(actual.map(m=>m.userData.setSlot));return recipe.every(p=>keys.has(p.slot));}
+export function completeSetInstance(set,instance){const actual=instance?.members||[],recipe=setRecipe(set,null);if(!recipe.length)return false;const keys=new Set(actual.map(m=>m.userData.setSlot));return recipe.every(p=>keys.has(p.slot));}
 const productSize=p=>p?.size_m||getCloudProduct(p?.catalog_index)?.size_m||CATALOG[p?.catalog_index]?.size||[1,.8,1];
 export function setRecipe(set,record=defaultLayout(set)){
  const products=(set.products||[]).filter(p=>Number.isInteger(Number(p.catalog_index))),allowed=new Set(products.map(p=>Number(p.catalog_index)));
@@ -84,6 +84,7 @@ export function applySetLayout(studio,instance,record,allowed=null){
   const target=[];
   for(const item of preset){
    let mesh=group.find(m=>!matched.has(m)&&m.userData.setSlot===item.slot&&m.userData.index===item.index);
+   if(!mesh&&modern&&String(item.slot).startsWith('scene:'))mesh=studio.items.find(m=>!matched.has(m)&&!m.userData.setInstanceId&&m.userData.index===item.index&&m.userData.id===item.id);
    if(!mesh&&modern){
     if(!allowed?.has(item.index))throw Error('یکی از مدل‌های ذخیره‌شده در کتابخانه در دسترس نیست.');
     if(studio.items.length>=MAX_SCENE_ITEMS)throw Error('ظرفیت صحنه کافی نیست.');
@@ -96,10 +97,10 @@ export function applySetLayout(studio,instance,record,allowed=null){
   }
   if(!target.length)return false;
   // Don't silently remove furniture belonging to other arrangements.
-  const extras=modern?group.filter(m=>!matched.has(m)):[];
-  if(extras.length)throw Error('این ست قطعات اضافه دارد؛ برای بازکردن این چیدمان یک ست تازه وارد کنید.');
-  if(!validTargets(studio,target,target.map(t=>t.mesh)))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
-  if(modern)for(const t of target){const {mesh,item}=t;mesh.userData.hidden=!!item.hidden;mesh.visible=!item.hidden;mesh.userData.attachment=item.attachment&&ids.has(item.attachment.id)?{...item.attachment,id:ids.get(item.attachment.id).userData.id}:null;mesh.userData.tableId=ids.get(item.tableId)?.userData.id||null;}
+  const extras=modern?group.filter(m=>!matched.has(m)&&String(m.userData.setSlot).startsWith('scene:')):[];
+  if(!validTargets(studio,target,[...target.map(t=>t.mesh),...extras]))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
+  for(const mesh of extras){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}
+  if(modern)for(const t of target){const {mesh,item}=t;mesh.userData.setInstanceId=instance.id;mesh.userData.setId=instance.setId;mesh.userData.setSlot=item.slot;mesh.userData.hidden=!!item.hidden;mesh.visible=!item.hidden;mesh.userData.attachment=item.attachment&&ids.has(item.attachment.id)?{...item.attachment,id:ids.get(item.attachment.id).userData.id}:null;mesh.userData.tableId=ids.get(item.tableId)?.userData.id||null;}
   studio.setMotion={started:performance.now(),duration:650,targets:target.map(t=>({...t,fromX:t.mesh.position.x,fromY:t.mesh.position.y,fromZ:t.mesh.position.z,fromR:t.mesh.rotation.y}))};return true;
  }catch(error){for(const mesh of created){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}studio.select(prior&&studio.items.includes(prior)?prior:null);studio.changed();throw error;}
 }
