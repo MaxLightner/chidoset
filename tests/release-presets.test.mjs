@@ -5,11 +5,16 @@ import {setLayoutState,setColorState,applySetColor} from '../set-instances.js';
 import {STATIC_VERSION} from '../offline-files.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const piece=(id,setInstanceId)=>({userData:{id,setInstanceId,index:24,setSlot:'24:1',materialSlotStyles:{}}});
-test('layout keeps loose accessories but never copies another set',()=>{
+test('layout captures every scene object relative to the chosen controller',()=>{
  const items=[piece(1,'a'),piece(2,'b'),piece(3,null)];
  const studio={items,setControllers:new Map([['a',{position:{x:1,y:0,z:1},rotation:{y:0}}]]),exportState:()=>({items:items.map(m=>({...m.userData,position:[2,0,1],rotation:0}))})};
  const saved=setLayoutState(studio,{id:'a'});
- assert.deepEqual(saved.items.map(x=>x.id),[1,3]);
+ assert.deepEqual(saved.items.map(x=>x.id),[1,2,3]);
+ assert.equal(new Set(saved.items.map(x=>x.setSlot)).size,3);
+ assert.equal(saved.setControllers.length,1);
+ assert.equal(saved.setControllers[0].id,'a');
+ assert.deepEqual(items.map(x=>x.userData.setInstanceId),['a','b',null]);
+ assert.deepEqual(setLayoutState({...studio,items:[],exportState:()=>({items:[]})},{id:'a'}).items,[]);
  assert.deepEqual(saved.items[0].position,[1,0,0]);
 });
 test('saved original wood clears a later override while restoring fabric only on the intended set',async()=>{
