@@ -152,7 +152,12 @@ test('saved layouts precede presets and typography is larger',()=>{
  assert.ok(js.indexOf('class="saved-section"',begin)<js.indexOf('class="layout-feed"',begin));
  assert.ok(css.includes('.rooms-integrated .layout-feed{'));
  assert.ok(css.includes('body small,body .step'));
- assert.ok(css.includes('font-size:15px!important'));
+ assert.match(css,/body small,body \.step[^{]*\{[^}]*font-size:16px!important/);
+ for(const file of ['style.css','cloud.css','room-designer.css','material-panel.css','fabric-palette-preview.js']){
+  for(const [,px] of read(file).matchAll(/font-size:\s*(\d+(?:\.\d+)?)px\b/g)){
+   assert.ok(Number(px)>=16,file+' contains undersized text at '+px+'px');
+  }
+ }
 });
 test('expanded map can be collapsed from bottom right and rotates objects',()=>{
  const html=read('index.html'),js=read('minimap.js'),css=read('style.css');
