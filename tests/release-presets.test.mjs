@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {setLayoutState,setColorState,applySetColor} from '../set-instances.js';
+import {setLayoutState,setColorState,applySetColor,normalizeSetControllers,insertSet,applySetLayout,tickSetMotion} from '../set-instances.js';
 import {STATIC_VERSION} from '../offline-files.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const piece=(id,setInstanceId)=>({userData:{id,setInstanceId,index:24,setSlot:'24:1',materialSlotStyles:{}}});
@@ -69,4 +69,39 @@ test('both preset types survive restart offline and retry with the original ID a
  fail=false;await next.flushPresetQueue();
  assert.equal(next.readPresetQueue().length,0);assert.equal(confirmed.length,2);
  assert.equal(set.layouts[0].id,'1');assert.equal(set.colorways[0].id,'2');
+});
+
+test('reopening an existing whole set reuses its controller and deduplicates old hidden references without adding objects',()=>{
+ const first={userData:{setId:'s'}},second={userData:{setId:'s'}};
+ const a=piece(1,'a'),b=piece(2,'b'),removed=[];
+ const studio={items:[a,b],setControllers:new Map([['a',first],['b',second]]),presetControllerId:'b',root:{remove:o=>removed.push(o)}};
+ assert.equal(insertSet(studio,{id:'s'},new Set()),'b');
+ assert.deepEqual([...studio.setControllers.keys()],['b']);
+ assert.deepEqual(removed,[first]);
+ assert.equal(studio.items.length,2);
+ assert.equal(a.userData.setInstanceId,'b');
+ assert.notEqual(a.userData.setSlot,b.userData.setSlot);
+ assert.equal(insertSet(studio,{id:'s'},new Set()),'b');
+});
+test('exact layout restores all scene objects using the existing controller and does not reject saved placement',()=>{
+ const a=piece(1,'a'),b=piece(2,null),extra=piece(3,'other');
+ for(const m of [a,b,extra]){m.position={x:0,y:0,z:0};m.rotation={y:0};m.visible=true;}
+ const frame={position:{x:2,y:0,z:3},rotation:{y:0},userData:{setId:'s'}};
+ const other={userData:{setId:'other'}},removed=[];
+ const studio={items:[a,b,extra],setControllers:new Map([['a',frame],['other',other]]),root:{remove:o=>removed.push(o)},disposeObject(){},refreshAttachments(){},changed(){},select(){},collisionShape(){throw Error('exact snapshot must not run placement collision checks');}};
+ const record={scene_state:{setPresetVersion:3,referenceFrame:'set-controller',setControllers:[{id:'saved',setId:'s',position:[0,0,0],yaw:0}],items:[{id:1,index:24,setSlot:'24:1',position:[1,0,0],rotation:0},{id:2,index:24,setSlot:'scene:24:1',position:[0,0,1],rotation:0}]}};
+ assert.equal(applySetLayout(studio,{id:'a',setId:'s'},record,new Set([24])),true);
+ tickSetMotion(studio,performance.now()+1000);
+ assert.deepEqual(studio.items,[a,b]);
+ assert.deepEqual([...studio.setControllers.keys()],['a']);
+ assert.deepEqual(a.position,{x:3,y:0,z:3});
+ assert.deepEqual(b.position,{x:2,y:0,z:4});
+ assert.ok(removed.includes(extra));
+ assert.ok(removed.includes(other));
+});
+test('preset UI has no controller dropdown and uses one vertical scrolling container',()=>{
+ const app=read('app.js'),style=read('style.css');
+ const panel=app.slice(app.indexOf('function renderSetPresets('),app.indexOf('function showSetSave('));
+ assert.doesNotMatch(panel,/انتخاب ست|body\.insertBefore\(select/);
+ assert.match(style,/Preset sheet: one vertical scrolling surface[\s\S]*overflow-y:auto!important/);
 });
