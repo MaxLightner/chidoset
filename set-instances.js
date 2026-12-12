@@ -33,19 +33,20 @@ export function completeSetInstance(set,instance){const actual=instance?.members
 const productSize=p=>p?.size_m||getCloudProduct(p?.catalog_index)?.size_m||CATALOG[p?.catalog_index]?.size||[1,.8,1];
 export function setRecipe(set,record=defaultLayout(set)){
  const products=(set.products||[]).filter(p=>Number.isInteger(Number(p.catalog_index))),allowed=new Set(products.map(p=>Number(p.catalog_index)));
- const preset=slots((record?.scene_state?.items||[]).filter(x=>allowed.has(Number(x.index))&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation)));
+ const preset=slots((record?.scene_state?.items||[]).filter(x=>(record?.scene_state?.setPresetVersion>=2||allowed.has(Number(x.index)))&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation)));
  const need=[];for(const p of products){const index=Number(p.catalog_index),n=Math.max(1,Math.min(20,Math.floor(Number(p.metadata?.set_quantity??p.quantity)||1)));for(let k=0;k<n;k++)need.push({index,size:productSize(p)});}
  const result=[...preset];let right=Math.max(0,...result.map(x=>x.position[0]+(x.size?.[0]||1)/2));const counts=new Map();for(const x of need){const n=(counts.get(x.index)||0)+1;counts.set(x.index,n);if(result.filter(p=>p.index===x.index).length>=n)continue;const w=x.size[0]||1;right+=w/2+.25;result.push({...x,slot:x.index+':'+n,position:[right,x.size[1]/2,0],rotation:0});right+=w/2;}
  if(!result.length)return [];
+ if(record?.scene_state?.setPresetVersion>=2)return result;
  const cx=result.reduce((n,x)=>n+x.position[0],0)/result.length,cz=result.reduce((n,x)=>n+x.position[2],0)/result.length;
  return result.map(x=>({...x,position:[x.position[0]-cx,x.position[1],x.position[2]-cz]}));
 }
 export function members(studio,id){return (studio?.items||[]).filter(m=>m.userData.setInstanceId===id);}
 export function selectedSet(studio){const d=studio?.selected?.userData;return d?.setInstanceId&&d.setId?{id:d.setInstanceId,setId:d.setId,members:members(studio,d.setInstanceId)}:null;}
 function center(items){return new THREE.Vector3(items.reduce((n,m)=>n+m.position.x,0)/items.length,0,items.reduce((n,m)=>n+m.position.z,0)/items.length);}
-function marker(studio,id,setId,point){studio.setControllers??=new Map();let o=studio.setControllers.get(id);if(!o){o=new THREE.Object3D();o.name='CHIDO Set Controller';o.visible=false;o.userData={setInstanceId:id,setId};studio.root.add(o);studio.setControllers.set(id,o);}o.position.copy(point);return o;}
+function marker(studio,id,setId,point,yaw=0){studio.setControllers??=new Map();let o=studio.setControllers.get(id);if(!o){o=new THREE.Object3D();o.name='CHIDO Set Controller';o.visible=false;o.userData={setInstanceId:id,setId};studio.root.add(o);studio.setControllers.set(id,o);}o.position.copy(point);o.rotation.y=yaw;return o;}
 export function pruneControllers(studio){for(const [id,o] of studio.setControllers||[]){if(!members(studio,id).length){studio.root.remove(o);studio.setControllers.delete(id);}}}
-export function rebuildControllers(studio){for(const o of studio.setControllers?.values()||[])studio.root.remove(o);studio.setControllers=new Map();for(const m of studio.items){const d=m.userData;if(d.setInstanceId&&d.setId&&!studio.setControllers.has(d.setInstanceId))marker(studio,d.setInstanceId,d.setId,center(members(studio,d.setInstanceId)));}}
+export function rebuildControllers(studio,saved=[]){for(const o of studio.setControllers?.values()||[])studio.root.remove(o);studio.setControllers=new Map();for(const m of studio.items){const d=m.userData;if(d.setInstanceId&&d.setId&&!studio.setControllers.has(d.setInstanceId)){const frame=saved.find(x=>x.id===d.setInstanceId&&x.setId===d.setId);marker(studio,d.setInstanceId,d.setId,frame?.position?new THREE.Vector3(...frame.position):center(members(studio,d.setInstanceId)),Number(frame?.yaw)||0);}}}
 function validTargets(studio,targets,group){
  const solid=m=>isFloorSolid(m.userData.index)||['seating','low-tables','dining','workspace','bedroom'].includes(getCloudProduct(m.userData.index)?.metadata?.category);
  const solids=targets.filter(t=>t.mesh.visible&&solid(t.mesh));
@@ -62,7 +63,7 @@ export function insertSet(studio,set,allowed){
  if(studio.items.length+recipe.length>MAX_SCENE_ITEMS)throw Error('ظرفیت این صحنه '+MAX_SCENE_ITEMS+' قطعه است.');
  const id=crypto.randomUUID(),old=studio.selected,created=[],ids=new Map(),origin=studio.virtualMode||!studio.session?new THREE.Vector3():studio.placementPoint?.clone()||new THREE.Vector3();
  try{
-  for(const item of recipe){const m=studio.add(item.index,new THREE.Vector3(...item.position),{silentSelect:true,fabric:item.fabric,materialStyles:item.materialStyles,materialSlotStyles:item.materialSlotStyles,seats:item.seats,cushionPreset:item.cushionPreset,lampOn:item.lampOn});m.userData.setInstanceId=id;m.userData.setId=set.id;m.userData.setSlot=item.slot;m.rotation.y=item.rotation;m.position.x=item.position[0];m.position.z=item.position[2];if(item.tint)studio.tintItem(m,item.tint);if(item.id!=null)ids.set(item.id,m);created.push({mesh:m,item});}
+  for(const item of recipe){const m=studio.add(item.index,new THREE.Vector3(...item.position),{silentSelect:true,fabric:item.fabric,materialStyles:item.materialStyles,materialSlotStyles:item.materialSlotStyles,seats:item.seats,cushionPreset:item.cushionPreset,lampOn:item.lampOn});m.userData.setInstanceId=id;m.userData.setId=set.id;m.userData.setSlot=item.slot;m.rotation.y=item.rotation;m.position.x=item.position[0];m.position.z=item.position[2];m.position.y=item.position[1];m.userData.hidden=!!item.hidden;m.visible=!item.hidden;if(item.tint)studio.tintItem(m,item.tint);if(item.id!=null)ids.set(item.id,m);created.push({mesh:m,item});}
   for(const {mesh,item} of created){if(item.attachment&&ids.has(item.attachment.id))mesh.userData.attachment={...item.attachment,id:ids.get(item.attachment.id).userData.id};if(ids.has(item.tableId))mesh.userData.tableId=ids.get(item.tableId).userData.id;}
   const group=created.map(t=>t.mesh);const candidates=[origin];for(let ring=1;ring<=10;ring++)for(let j=0;j<12;j++){const a=j*Math.PI/6;candidates.push(origin.clone().add(new THREE.Vector3(Math.cos(a)*ring*.65,0,Math.sin(a)*ring*.65)));}
   const at=candidates.find(p=>validTargets(studio,created.map(({mesh,item})=>({mesh,x:p.x+item.position[0],z:p.z+item.position[2],r:item.rotation})),group));
@@ -71,18 +72,51 @@ export function insertSet(studio,set,allowed){
   marker(studio,id,set.id,at);studio.refreshAttachments();studio.select(group[0]);studio.changed();if(studio.virtualMode&&studio.items.length===group.length)studio.fitVirtual?.();return id;
  }catch(error){for(const {mesh} of created){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}pruneControllers(studio);studio.select(old&&studio.items.includes(old)?old:null);studio.changed();throw error;}
 }
-export function applySetLayout(studio,instance,record){
+export function applySetLayout(studio,instance,record,allowed=null){
  const group=members(studio,instance.id);if(!group.length)return false;
- const indexes=new Set(group.map(m=>m.userData.index));const preset=slots((record?.scene_state?.items||[]).filter(x=>indexes.has(x.index)&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation)));if(!preset.length)return false;
- const matching=group.map(mesh=>({mesh,item:preset.find(p=>p.slot===mesh.userData.setSlot&&p.index===mesh.userData.index)})).filter(x=>x.item);
- if(!matching.length)return false;
- const pivot=center(group),cx=preset.reduce((n,x)=>n+x.position[0],0)/preset.length,cz=preset.reduce((n,x)=>n+x.position[2],0)/preset.length;
- const target=matching.map(({mesh,item})=>({mesh,x:pivot.x+item.position[0]-cx,z:pivot.z+item.position[2]-cz,r:item.rotation}));
- const moving=target.map(t=>t.mesh);if(!validTargets(studio,target,moving))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
- studio.setMotion={started:performance.now(),duration:650,targets:target.map(t=>({...t,fromX:t.mesh.position.x,fromZ:t.mesh.position.z,fromR:t.mesh.rotation.y}))};return true;
+ const state=record?.scene_state||{},modern=state.setPresetVersion>=2;
+ const indexes=new Set(group.map(m=>m.userData.index));const preset=slots((state.items||[]).filter(x=>(modern||indexes.has(x.index))&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation)));if(!preset.length)return false;
+ const frame=studio.setControllers?.get(instance.id)||marker(studio,instance.id,instance.setId,center(group));
+ const pivot=frame.position,yaw=frame.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+ const cx=modern?0:preset.reduce((n,x)=>n+x.position[0],0)/preset.length,cz=modern?0:preset.reduce((n,x)=>n+x.position[2],0)/preset.length;
+ const created=[],prior=studio.selected,matched=new Set(),ids=new Map();
+ try{
+  const target=[];
+  for(const item of preset){
+   let mesh=group.find(m=>!matched.has(m)&&m.userData.setSlot===item.slot&&m.userData.index===item.index);
+   if(!mesh&&modern){
+    if(!allowed?.has(item.index))throw Error('یکی از مدل‌های ذخیره‌شده در کتابخانه در دسترس نیست.');
+    if(studio.items.length>=MAX_SCENE_ITEMS)throw Error('ظرفیت صحنه کافی نیست.');
+    mesh=studio.add(item.index,new THREE.Vector3(...item.position),{silentSelect:true,size:item.size,seats:item.seats,cushionPreset:item.cushionPreset,lampOn:item.lampOn});created.push(mesh);mesh.userData.setInstanceId=instance.id;mesh.userData.setId=instance.setId;mesh.userData.setSlot=item.slot;
+   }
+   if(!mesh)continue;
+   matched.add(mesh);ids.set(item.id,mesh);
+   const x=item.position[0]-cx,z=item.position[2]-cz;
+   target.push({mesh,item,x:pivot.x+c*x+s*z,y:modern?pivot.y+item.position[1]:mesh.position.y,z:pivot.z-s*x+c*z,r:item.rotation+yaw});
+  }
+  if(!target.length)return false;
+  // Don't silently remove furniture belonging to other arrangements.
+  const extras=modern?group.filter(m=>!matched.has(m)):[];
+  if(extras.length)throw Error('این ست قطعات اضافه دارد؛ برای بازکردن این چیدمان یک ست تازه وارد کنید.');
+  if(!validTargets(studio,target,target.map(t=>t.mesh)))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
+  if(modern)for(const t of target){const {mesh,item}=t;mesh.userData.hidden=!!item.hidden;mesh.visible=!item.hidden;mesh.userData.attachment=item.attachment&&ids.has(item.attachment.id)?{...item.attachment,id:ids.get(item.attachment.id).userData.id}:null;mesh.userData.tableId=ids.get(item.tableId)?.userData.id||null;}
+  studio.setMotion={started:performance.now(),duration:650,targets:target.map(t=>({...t,fromX:t.mesh.position.x,fromY:t.mesh.position.y,fromZ:t.mesh.position.z,fromR:t.mesh.rotation.y}))};return true;
+ }catch(error){for(const mesh of created){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}studio.select(prior&&studio.items.includes(prior)?prior:null);studio.changed();throw error;}
 }
-export function tickSetMotion(studio,time){const a=studio.setMotion;if(!a)return;const t=Math.max(0,Math.min(1,(time-a.started)/a.duration)),k=t*t*(3-2*t);for(const p of a.targets){if(!studio.items.includes(p.mesh))continue;p.mesh.position.x=p.fromX+(p.x-p.fromX)*k;p.mesh.position.z=p.fromZ+(p.z-p.fromZ)*k;const delta=Math.atan2(Math.sin(p.r-p.fromR),Math.cos(p.r-p.fromR));p.mesh.rotation.y=p.fromR+delta*k;}studio.refreshAttachments();if(t===1){studio.setMotion=null;studio.changed();}}
-export function setLayoutState(studio,instance,{makeDefault=false}={}){const group=members(studio,instance.id);if(!group.length)throw Error('ست را انتخاب کن.');const state=studio.exportState(),pivot=center(group),ids=new Set(group.map(m=>m.userData.id));return {...state,roomPlan:null,architecture:{floor:[],walls:[],windows:[]},whiteFloor:false,setPresetVersion:1,defaultSetLayout:makeDefault,presetUpdatedAt:Date.now(),items:state.items.filter(x=>ids.has(x.id)).map(x=>({...x,setInstanceId:undefined,setId:undefined,position:[x.position[0]-pivot.x,x.position[1],x.position[2]-pivot.z]})),cloudProducts:state.cloudProducts.filter(p=>group.some(m=>m.userData.index===p.catalog_index))};}
+export function tickSetMotion(studio,time){const a=studio.setMotion;if(!a)return;const t=Math.max(0,Math.min(1,(time-a.started)/a.duration)),k=t*t*(3-2*t);for(const p of a.targets){if(!studio.items.includes(p.mesh))continue;p.mesh.position.x=p.fromX+(p.x-p.fromX)*k;p.mesh.position.z=p.fromZ+(p.z-p.fromZ)*k;if(Number.isFinite(p.y))p.mesh.position.y=p.fromY+(p.y-p.fromY)*k;const delta=Math.atan2(Math.sin(p.r-p.fromR),Math.cos(p.r-p.fromR));p.mesh.rotation.y=p.fromR+delta*k;}studio.refreshAttachments();if(t===1){studio.setMotion=null;studio.changed();}}
+export function setLayoutState(studio,instance,{makeDefault=false}={}){
+ const group=members(studio,instance.id);if(!group.length)throw Error('ست را انتخاب کن.');
+ const state=studio.exportState(),frame=studio.setControllers?.get(instance.id)||marker(studio,instance.id,instance.setId,center(group)),p=frame.position,yaw=frame.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+ const used=new Set(group.map(m=>m.userData.setSlot).filter(Boolean)),counts=new Map(),groupIds=new Set(group.map(m=>m.userData.id));
+ const items=state.items.map(x=>{let slot=groupIds.has(x.id)?x.setSlot:null;if(!slot){let n=(counts.get(x.index)||0)+1;while(used.has('scene:'+x.index+':'+n))n++;counts.set(x.index,n);slot='scene:'+x.index+':'+n;}used.add(slot);const dx=x.position[0]-p.x,dz=x.position[2]-p.z;return {...x,setSlot:slot,setInstanceId:null,setId:null,position:[c*dx-s*dz,x.position[1]-p.y,s*dx+c*dz],rotation:angleDelta(x.rotation,yaw)};});
+ return {...state,setControllers:[],roomPlan:null,architecture:{floor:[],walls:[],windows:[]},whiteFloor:false,setPresetVersion:2,referenceFrame:'set-controller',defaultSetLayout:makeDefault,presetUpdatedAt:Date.now(),items};
+}
 export function setColorState(studio,instance){return {version:3,items:members(studio,instance.id).map(m=>({slot:m.userData.setSlot,index:m.userData.index,tint:m.userData.tint||null,fabric:m.userData.fabric||null,materialStyles:structuredClone(m.userData.materialStyles||{}),materialSlotStyles:structuredClone(m.userData.materialSlotStyles||{})}))};}
 export async function applySetColor(studio,instance,record){const map=record.material_map||{},group=members(studio,instance.id);let n=0;const legacy=slots(map.items||[]);for(const m of group){const d=m.userData,spec=map.version===3?map.items?.find(x=>x.slot===d.setSlot&&x.index===d.index):map.version===2?legacy.find(x=>x.slot===d.setSlot&&x.index===d.index):map[String(d.index)];if(!spec)continue;if(d.loadPromise)await d.loadPromise;if(d.disposed||!studio.items.includes(m))continue;if(spec.tint||(!map.version&&spec.color))studio.tintItem(m,spec.tint||spec.color);if(spec.fabric)studio.setSofaFabric(spec.fabric,m);for(const [role,style] of Object.entries(spec.materialStyles||{}))await studio.setMaterialStyle(role,style,m);for(const [index,style] of Object.entries(spec.materialSlotStyles||{}))await studio.setMaterialSlotStyle(Number(index),style,m);n++;}studio.changed();return n;}
-export function planThumbnail(record){const items=(record?.scene_state?.items||[]).filter(x=>Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation));if(!items.length)return '<svg viewBox="0 0 100 64"><text x="50" y="36" text-anchor="middle" font-size="10">پلان</text></svg>';const extent=Math.max(2,...items.map(x=>Math.hypot(x.position[0],x.position[2])+Math.max(x.size?.[0]||1,x.size?.[2]||1)));const scale=25/extent;return '<svg viewBox="0 0 100 64" aria-hidden="true"><rect x="1" y="1" width="98" height="62" rx="4" fill="#efeee8"/>'+items.map(x=>{const w=(Number(x.size?.[0])||1)*scale,d=(Number(x.size?.[2])||1)*scale;return '<rect x="'+(-w/2)+'" y="'+(-d/2)+'" width="'+w+'" height="'+d+'" rx="1.5" fill="#b5c2ad" stroke="#708274" stroke-width=".7" transform="translate('+(50+x.position[0]*scale)+' '+(32+x.position[2]*scale)+') rotate('+(-x.rotation*180/Math.PI)+')"/>';}).join('')+'</svg>';}
+export function planThumbnail(record){
+ const items=(record?.scene_state?.items||[]).filter(x=>!x.hidden&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation));
+ if(!items.length)return '<svg viewBox="0 0 100 64"><text x="50" y="36" text-anchor="middle" font-size="13">پلان</text></svg>';
+ const boxes=items.map(x=>{const w=Number(x.size?.[0])||1,d=Number(x.size?.[2])||1,c=Math.abs(Math.cos(x.rotation)),s=Math.abs(Math.sin(x.rotation));return {x,w,d,hx:(w*c+d*s)/2,hz:(w*s+d*c)/2};});
+ const minX=Math.min(...boxes.map(b=>b.x.position[0]-b.hx)),maxX=Math.max(...boxes.map(b=>b.x.position[0]+b.hx)),minZ=Math.min(...boxes.map(b=>b.x.position[2]-b.hz)),maxZ=Math.max(...boxes.map(b=>b.x.position[2]+b.hz)),cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,scale=Math.min(90/Math.max(.1,maxX-minX),54/Math.max(.1,maxZ-minZ));
+ return '<svg viewBox="0 0 100 64" aria-hidden="true"><rect x="1" y="1" width="98" height="62" rx="4" fill="#efeee8"/>'+boxes.map(({x,w,d})=>'<rect x="'+(-w*scale/2)+'" y="'+(-d*scale/2)+'" width="'+w*scale+'" height="'+d*scale+'" rx="1" fill="#b5c2ad" stroke="#708274" stroke-width=".7" transform="translate('+(50+(x.position[0]-cx)*scale)+' '+(32+(x.position[2]-cz)*scale)+') rotate('+(-x.rotation*180/Math.PI)+')"/>').join('')+'</svg>';
+}
