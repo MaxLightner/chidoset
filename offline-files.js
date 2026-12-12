@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261213-grid25';
+export const STATIC_VERSION='20261213-catalog26';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -160,7 +160,8 @@ export const STATIC_FILES=[
 ];
 
 // Release delta is valid only for this exact target. Older/unknown versions revalidate.
-const gridFiles=['app.js','style.css','index.html','app-bootstrap.js','offline-ui.js','offline-files.js','chido-sw.js'];
+const catalogFiles=['chido-cloud.js','cloud-product-registry.js','asset-metadata.js','app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
+const gridFiles=[...catalogFiles,'app.js','style.css','index.html','app-bootstrap.js','offline-ui.js','offline-files.js','chido-sw.js'];
 const viewFiles=[...gridFiles,'set-instances.js','studio.js','scene.js','app.js','index.html','style.css','app-bootstrap.js','offline-ui.js','offline-files.js','chido-sw.js'];
 const cacheFiles=[...viewFiles,'model-asset-cache.js','cloud-product-registry.js','chido-cloud.js','offline-store.js','style.css','material-roles.js','imported-models.js','material-panel.js','studio.js','scene.js','app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
 const materialFiles=[...cacheFiles,'material-roles.js','imported-models.js','material-panel.js','studio.js','scene.js','app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
@@ -169,7 +170,8 @@ const setFiles=[...anchorFiles,"app.js","scene.js","studio.js","set-instances.js
 const fontFiles=[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js","style.css","cloud.css","material-panel.css","room-designer.css","fabric-palette-preview.js"];
 const repairFiles=[...fontFiles,'material-panel.js','app.js','app-bootstrap.js','set-instances.js','offline-store.js','offline-files.js','offline-ui.js','chido-sw.js','index.html'];
 const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261213-grid25',bases:{
+export const STATIC_DELTA=Object.freeze({target:'20261213-catalog26',bases:{
+ '20261213-grid25':catalogFiles,
  '20261213-view24':gridFiles,
  '20261213-cache23':viewFiles,
  '20261213-material22':cacheFiles,
