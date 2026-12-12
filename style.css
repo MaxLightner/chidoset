@@ -1713,3 +1713,22 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #overlay #arToolSheet .color-presets .set-color-chips i{min-width:0;max-width:120px}
 #overlay #arToolSheet .color-presets .set-color-chips img{display:block!important;width:100%!important;height:100%!important;object-fit:cover}
 #overlay #arToolSheet .preset-save-form select{min-width:0;flex:1 1 200px;border-radius:6px;background:white;padding:3px}
+
+
+/* Preset sheet: one vertical scrolling surface, independent of the AR canvas. */
+#overlay #arToolSheet.set-preset-sheet:not([hidden]){
+ display:block!important;box-sizing:border-box!important;height:auto!important;min-height:0!important;
+ max-height:min(70dvh,540px,calc(100dvh - 74px - env(safe-area-inset-bottom,0px)))!important;
+ overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;
+ touch-action:pan-x pan-y!important;-webkit-overflow-scrolling:touch;
+ padding:8px!important;scrollbar-width:thin;
+}
+#overlay #arToolSheet.set-preset-sheet #arSheetContent{
+ display:block!important;height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important;
+}
+#overlay #arToolSheet.set-preset-sheet .preset-content{
+ height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important;
+}
+#overlay #arToolSheet.set-preset-sheet .preset-tabs{margin-bottom:6px;touch-action:pan-x pan-y!important}
+#overlay #arToolSheet.set-preset-sheet .color-presets{max-height:none!important;overflow-y:visible!important;touch-action:pan-x pan-y!important}
+#overlay #arToolSheet.set-preset-sheet .layout-presets{touch-action:pan-x pan-y!important}
