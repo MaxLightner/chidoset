@@ -87,7 +87,30 @@ function validTargets(studio,targets,group,preserveInternal=false){
  if(!preserveInternal)for(let i=0;i<shapes.length;i++)for(let j=i+1;j<shapes.length;j++){const a=solids[i].mesh,b=solids[j].mesh;if(a.userData.tableId===b.userData.id||b.userData.tableId===a.userData.id)continue;if(footprintsOverlap(shapes[i],shapes[j],0))return false;}
  return true;
 }
+// A set has one invisible reference per scene. Consolidate older duplicate references
+// without moving or deleting any visible furniture.
+export function normalizeSetControllers(studio){
+ const refs=studio?.setControllers;if(!refs?.size)return;
+ const preferred=studio.presetControllerId,ordered=[...refs];
+ if(refs.has(preferred))ordered.sort(([a],[b])=>Number(b===preferred)-Number(a===preferred));
+ const bySet=new Map();
+ for(const [id,ref] of ordered){
+  const setId=ref.userData.setId,keep=bySet.get(setId);
+  if(!keep){bySet.set(setId,id);continue;}
+  const used=new Set(members(studio,keep).map(m=>m.userData.setSlot).filter(Boolean));
+  for(const m of members(studio,id)){
+   const d=m.userData;d.setInstanceId=keep;
+   if(!d.setSlot||used.has(d.setSlot)){let n=1;while(used.has(d.index+':'+n))n++;d.setSlot=d.index+':'+n;}
+   used.add(d.setSlot);
+  }
+  studio.root.remove(ref);refs.delete(id);
+ }
+ if(!refs.has(studio.presetControllerId))studio.presetControllerId=refs.keys().next().value||null;
+}
 export function insertSet(studio,set,allowed){
+ normalizeSetControllers(studio);
+ const existing=[...(studio.setControllers||[])].find(([,ref])=>ref.userData.setId===set.id);
+ if(existing)return existing[0];
  const recipe=setRecipe(set);if((!recipe.length&&!exactLayout(defaultLayout(set)?.scene_state))||recipe.some(x=>!allowed.has(x.index)))throw Error('مدل‌های این ست کامل در دسترس نیستند.');
  if(studio.items.length+recipe.length>MAX_SCENE_ITEMS)throw Error('ظرفیت این صحنه '+MAX_SCENE_ITEMS+' قطعه است.');
  const id=crypto.randomUUID(),old=studio.selected,created=[],ids=new Map(),origin=studio.virtualMode||!studio.session?new THREE.Vector3():studio.placementPoint?.clone()||new THREE.Vector3();
@@ -102,14 +125,15 @@ export function insertSet(studio,set,allowed){
  }catch(error){for(const {mesh} of created){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}const failed=studio.setControllers?.get(id);if(failed){studio.root.remove(failed);studio.setControllers.delete(id);}studio.select(old&&studio.items.includes(old)?old:null);studio.changed();throw error;}
 }
 export function applySetLayout(studio,instance,record,allowed=null){
- const group=members(studio,instance.id);if(!group.length&&!studio.setControllers?.has(instance.id))return false;
- const state=record?.scene_state||{},modern=state.setPresetVersion>=2;
+ const state=record?.scene_state||{},modern=state.setPresetVersion>=2,exact=exactLayout(state);
+ const group=exact?[...studio.items]:members(studio,instance.id);if(!studio.setControllers?.has(instance.id)&&!group.length)return false;
  const indexes=new Set(group.map(m=>m.userData.index));const preset=slots((state.items||[]).filter(x=>(modern||indexes.has(x.index))&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation)));if(!preset.length){
   if(!exactLayout(state)||state.items.length)return false;
   studio.setMotion=null;
   for(const mesh of group){studio.root.remove(mesh);studio.disposeObject(mesh);}
   studio.items=studio.items.filter(m=>!group.includes(m));
   if(group.includes(studio.selected))studio.select(null);
+  for(const [id,ref] of studio.setControllers||[])if(id!==instance.id){studio.root.remove(ref);studio.setControllers.delete(id);}
   studio.refreshAttachments();studio.changed();return true;
  }
  const frame=studio.setControllers?.get(instance.id)||marker(studio,instance.id,instance.setId,center(group));
@@ -119,9 +143,10 @@ export function applySetLayout(studio,instance,record,allowed=null){
  try{
   const target=[];
   for(const item of preset){
-   let mesh=group.find(m=>!matched.has(m)&&m.userData.setSlot===item.slot&&m.userData.index===item.index);
+   let mesh=group.find(m=>!matched.has(m)&&m.userData.setSlot===item.slot&&m.userData.index===item.index&&(!exact||m.userData.setInstanceId===instance.id));
    if(!mesh&&modern)mesh=group.find(m=>!matched.has(m)&&m.userData.index===item.index&&!preset.some(p=>p.slot===m.userData.setSlot&&p.index===item.index));
-   if(!mesh&&modern&&String(item.slot).startsWith('scene:'))mesh=studio.items.find(m=>!matched.has(m)&&!m.userData.setInstanceId&&m.userData.index===item.index&&m.userData.id===item.id);
+   if(!mesh&&modern&&String(item.slot).startsWith('scene:'))mesh=studio.items.find(m=>!matched.has(m)&&m.userData.index===item.index&&m.userData.id===item.id);
+   if(!mesh&&exact)mesh=group.find(m=>!matched.has(m)&&m.userData.index===item.index);
    if(!mesh&&modern){
     if(!allowed?.has(item.index))throw Error('یکی از مدل‌های ذخیره‌شده در کتابخانه در دسترس نیست.');
     if(studio.items.length>=MAX_SCENE_ITEMS)throw Error('ظرفیت صحنه کافی نیست.');
@@ -135,10 +160,11 @@ export function applySetLayout(studio,instance,record,allowed=null){
   if(!target.length)return false;
   // Don't silently remove furniture belonging to other arrangements.
   const extras=modern?group.filter(m=>!matched.has(m)):[];
-  if(!validTargets(studio,target,[...target.map(t=>t.mesh),...extras],modern))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
+  if(!exact&&!validTargets(studio,target,[...target.map(t=>t.mesh),...extras],modern))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
   for(const mesh of extras){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}
   if(extras.includes(studio.selected))studio.select(target[0].mesh);
   if(modern)for(const t of target){const {mesh,item}=t;mesh.userData.setInstanceId=instance.id;mesh.userData.setId=instance.setId;mesh.userData.setSlot=item.slot;mesh.userData.hidden=!!item.hidden;mesh.visible=!item.hidden;mesh.userData.attachment=item.attachment&&ids.has(item.attachment.id)?{...item.attachment,id:ids.get(item.attachment.id).userData.id}:null;mesh.userData.tableId=ids.get(item.tableId)?.userData.id||null;}
+  if(exact)for(const [id,ref] of studio.setControllers||[])if(id!==instance.id){studio.root.remove(ref);studio.setControllers.delete(id);}
   studio.setMotion={started:performance.now(),duration:650,targets:target.map(t=>({...t,fromX:t.mesh.position.x,fromY:t.mesh.position.y,fromZ:t.mesh.position.z,fromR:t.mesh.rotation.y}))};return true;
  }catch(error){for(const mesh of created){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}studio.select(prior&&studio.items.includes(prior)?prior:null);studio.changed();throw error;}
 }
