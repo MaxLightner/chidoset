@@ -294,7 +294,7 @@ async function appMembership(){
   offlineAccess=false;return member;
  }catch(error){if(temporaryNetworkError(error))return offline();throw error;}
 }
-window.addEventListener('online',()=>{membershipCheckedAt=0;catalogRefreshAt=0;if(studio?.interactive){void refreshCatalogIfNeeded();}else void render();});
+window.addEventListener('online',()=>{membershipCheckedAt=0;catalogRefreshAt=0;if(studio?.interactive){void refreshCatalogIfNeeded().then(()=>studio?.retryMissingMaterials?.());}else void render();});
 window.addEventListener('offline',()=>{membershipCheckedAt=0;catalogRefreshAt=0;});
 
 function updateAccountHeader(){
