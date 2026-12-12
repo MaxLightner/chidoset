@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {isFloorSolid,footprintsOverlap} from './collision.js?v=0.16.16';
+import {isFloorSolid,footprintsOverlap,nearestFreeFootprint} from './collision.js?v=0.16.16';
 import {constrainFurnitureToRoom} from './room-plan.js?v=0.18.13';
 import {getCloudProduct} from './cloud-product-registry.js';
 import {CATALOG} from './catalog-data.js?v=0.16.16';
@@ -87,6 +87,34 @@ function validTargets(studio,targets,group,preserveInternal=false){
  if(!preserveInternal)for(let i=0;i<shapes.length;i++)for(let j=i+1;j<shapes.length;j++){const a=solids[i].mesh,b=solids[j].mesh;if(a.userData.tableId===b.userData.id||b.userData.tableId===a.userData.id)continue;if(footprintsOverlap(shapes[i],shapes[j],0))return false;}
  return true;
 }
+// Collision is a placement aid, never a reason to reject a requested layout.
+export function settleLayoutTargets(studio,targets,ignored=[]){
+ if(typeof studio.collisionShape!=='function'||typeof studio.collisionObstacles!=='function')return targets;
+ const solid=t=>!t.item?.hidden&&t.mesh.visible!==false&&(isFloorSolid(t.mesh.userData.index)||['seating','low-tables','dining','workspace','bedroom'].includes(getCloudProduct(t.mesh.userData.index)?.metadata?.category));
+ const fixed=studio.collisionObstacles(null,ignored),placed=[...fixed],solids=targets.filter(solid);
+ for(const t of solids){
+  const shape=studio.collisionShape(t.mesh,t.x,t.z,t.r);
+  const inside=studio.roomPlan?constrainFurnitureToRoom(studio.roomPlan,[shape],{x:t.x,z:t.z}):null;
+  const candidate=inside?{...shape,...inside}:shape;
+  const fits=p=>!placed.some(o=>footprintsOverlap({...shape,...p},o));
+  let spot=null;
+  if(studio.roomPlan){
+   const plan=studio.roomPlan;
+   const candidates=[candidate];
+   for(let x=-plan.w/2+.1;x<=plan.w/2;x+=.25)for(let z=-plan.d/2+.1;z<=plan.d/2;z+=.25)candidates.push({x,z});
+   candidates.sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z));
+   spot=candidates.find(p=>{const b=constrainFurnitureToRoom(plan,[shape],p);return b&&Math.hypot(b.x-p.x,b.z-p.z)<.002&&fits(p);});
+  }
+  // If the room is full, allow furniture outside instead of removing it.
+  if(!spot)spot=nearestFreeFootprint(shape,placed,3);
+  if(!spot){
+   const edge=placed.reduce((n,p)=>Math.max(n,p.x+Math.hypot(p.hx,p.hz)),shape.x);
+   spot={x:edge+Math.hypot(shape.hx,shape.hz)+.05,z:shape.z};
+  }
+  t.x=spot.x;t.z=spot.z;placed.push({...shape,x:t.x,z:t.z});
+ }
+ return targets;
+}
 // A set has one invisible reference per scene. Consolidate older duplicate references
 // without moving or deleting any visible furniture.
 export function normalizeSetControllers(studio){
@@ -119,9 +147,11 @@ export function insertSet(studio,set,allowed){
   for(const {mesh,item} of created){if(item.attachment&&ids.has(item.attachment.id))mesh.userData.attachment={...item.attachment,id:ids.get(item.attachment.id).userData.id};if(ids.has(item.tableId))mesh.userData.tableId=ids.get(item.tableId).userData.id;}
   const group=created.map(t=>t.mesh);const candidates=[origin];for(let ring=1;ring<=10;ring++)for(let j=0;j<12;j++){const a=j*Math.PI/6;candidates.push(origin.clone().add(new THREE.Vector3(Math.cos(a)*ring*.65,0,Math.sin(a)*ring*.65)));}
   const at=candidates.find(p=>validTargets(studio,created.map(({mesh,item})=>({mesh,x:p.x+item.position[0],z:p.z+item.position[2],r:item.rotation,item})),group,defaultLayout(set)?.scene_state?.setPresetVersion>=2));
-  if(!at)throw Error('برای قراردادن کل ست فضای خالی کافی نیست.');
-  for(const {mesh,item} of created){mesh.position.x=at.x+item.position[0];mesh.position.z=at.z+item.position[2];}
-  marker(studio,id,set.id,at);studio.refreshAttachments();studio.select(group[0]||null);studio.changed();if(group.length&&studio.virtualMode&&studio.items.length===group.length)studio.fitVirtual?.();return id;
+  const anchor=at||origin;
+  const targets=created.map(({mesh,item})=>({mesh,item,x:anchor.x+item.position[0],z:anchor.z+item.position[2],r:item.rotation}));
+  if(!at)settleLayoutTargets(studio,targets,group);
+  for(const t of targets){t.mesh.position.x=t.x;t.mesh.position.z=t.z;}
+  marker(studio,id,set.id,anchor);studio.refreshAttachments();studio.select(group[0]||null);studio.changed();if(group.length&&studio.virtualMode&&studio.items.length===group.length)studio.fitVirtual?.();return id;
  }catch(error){for(const {mesh} of created){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}const failed=studio.setControllers?.get(id);if(failed){studio.root.remove(failed);studio.setControllers.delete(id);}studio.select(old&&studio.items.includes(old)?old:null);studio.changed();throw error;}
 }
 export function applySetLayout(studio,instance,record,allowed=null){
@@ -160,7 +190,7 @@ export function applySetLayout(studio,instance,record,allowed=null){
   if(!target.length)return false;
   // Don't silently remove furniture belonging to other arrangements.
   const extras=modern?group.filter(m=>!matched.has(m)):[];
-  if(!exact&&!validTargets(studio,target,[...target.map(t=>t.mesh),...extras],modern))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
+  if(typeof studio.collisionObstacles==='function'&&!validTargets(studio,target,[...target.map(t=>t.mesh),...extras],modern))settleLayoutTargets(studio,target,[...target.map(t=>t.mesh),...extras]);
   for(const mesh of extras){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}
   if(extras.includes(studio.selected))studio.select(target[0].mesh);
   if(modern)for(const t of target){const {mesh,item}=t;mesh.userData.setInstanceId=instance.id;mesh.userData.setId=instance.setId;mesh.userData.setSlot=item.slot;mesh.userData.hidden=!!item.hidden;mesh.visible=!item.hidden;mesh.userData.attachment=item.attachment&&ids.has(item.attachment.id)?{...item.attachment,id:ids.get(item.attachment.id).userData.id}:null;mesh.userData.tableId=ids.get(item.tableId)?.userData.id||null;}
