@@ -1,4 +1,4 @@
-import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261211showroom2';
+import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261212live21';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {supabase} from './chido-cloud.js';
 import {approvedLiveTopic} from './live-broadcast.js?v=0.16.3';
@@ -52,7 +52,7 @@ export class LiveApprovalHost{
    if(request.status==='requested')this.current=await changeLiveViewRequest(request.id,{status:'seen',host_client_id:this.clientId,host_message:''},'requested');
    if(!studio.interactive||this.getStudio()!==studio){void changeLiveViewRequest(request.id,{status:'ended'}).catch(()=>{});this.current=null;this.card.hidden=true;return;}
    this.accept.disabled=this.reject.disabled=false;
-  }catch(error){this.failedPolling=true;recordRuntimeError('live-request-poll-failed',error);this.card.hidden=false;this.title.textContent='ارتباط نمایش برقرار نیست';this.message.textContent='دریافت درخواست نمایش انجام نشد؛ در حال تلاش مجدد هستیم.';this.accept.disabled=this.reject.disabled=true;}
+  }catch(error){this.failedPolling=true;recordRuntimeError('live-request-poll-failed',error);if(this.getStudio()!==studio||!studio.interactive||!this.current){this.card.hidden=true;return;}this.title.textContent='ارتباط نمایش برقرار نیست';this.message.textContent='دریافت درخواست نمایش انجام نشد؛ در حال تلاش مجدد هستیم.';this.accept.disabled=this.reject.disabled=true;}
   finally{this.busy=false;}
  }
  async decide(approve){
