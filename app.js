@@ -5,9 +5,9 @@ import {liveSession} from './live-approval.js?v=20261211showroom2';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261212font16';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=0.19.4';
 import {rememberAccount,accountName} from './auth-storage.js';
-import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members} from './set-instances.js?v=20261212anchor18';
+import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members} from './set-instances.js?v=20261212layout19';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261212font16';
-import {restoreCatalog,mountOfflineTools} from './offline-ui.js?v=20261212anchor18';
+import {restoreCatalog,mountOfflineTools} from './offline-ui.js?v=20261212layout19';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -127,7 +127,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261212anchor18');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261212layout19');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -821,11 +821,11 @@ function renderSetPresets(body,title,mode){
    if(target&&!confirm('«'+prior.name+'» با تغییرات فعلی جایگزین شود؟'))return;
    const wasDefault=target&&target===defaultId;
    if(layouts){
-    const state=setLayoutState(current,live,{makeDefault:!all.length||!!wasDefault});if(!target&&all.some(r=>equivalentLayout(state,r.scene_state)))throw Error('این چیدمان مشابه چیدمان موجود است.');
+    const state=setLayoutState(current,live,{makeDefault:!all.length||!!wasDefault});
     state.items=state.items.map(({tint,fabric,materialStyles,materialSlotStyles,...item})=>item);
     if(state.defaultSetLayout)state.defaultSelectedAt=Date.now();
     enqueuePreset('layout',set.id,{layoutId:target||null,setId:set.id,name,room:space,templateKind:'empty',capacity:state.items.length,sceneState:state},{name,room:space,template_kind:'empty',capacity:state.items.length,scene_state:state});
-    for(const item of state.items){const mesh=current.items.find(m=>m.userData.id===item.id);if(mesh&&!mesh.userData.setInstanceId){mesh.userData.setInstanceId=instance.id;mesh.userData.setId=set.id;mesh.userData.setSlot=item.setSlot;}}current.changed();
+    // Saving is a snapshot; it must not alter the membership or pose of live objects.
    }else{
     const state=setColorState(current,live);if(all.some(r=>r.id!==target&&equivalentColorway(state,r.material_map)))throw Error('این ترکیب رنگ قبلاً ذخیره شده است.');
     state.presetUpdatedAt=Date.now();if(!all.length||wasDefault){state.defaultSetColorway=true;state.defaultSelectedAt=Date.now();}
