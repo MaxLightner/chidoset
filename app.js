@@ -764,12 +764,6 @@ $('#arToolSheet').addEventListener('wheel',event=>{
  const sheet=event.currentTarget;if(!sheet.classList.contains('set-preset-sheet')||sheet.hidden)return;
  event.stopPropagation();event.preventDefault();
  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?sheet.clientHeight:1);
- const header=event.target.closest('#arPresetHeader');
- if(header&&header.scrollWidth>header.clientWidth){header.scrollLeft-=event.deltaX||delta;return;}
- const rail=event.target.closest('.layout-presets');
- if(rail&&(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||sheet.scrollHeight<=sheet.clientHeight+1)){
-  rail.scrollLeft-=event.deltaX||delta;return;
- }
  sheet.scrollTop+=delta;
 },{passive:false});
 function renderSetPresets(body,title,mode){
