@@ -132,7 +132,7 @@ export async function loadDemoLibrary(membership) {
   return records.filter(p=>p.catalog_index<32||p.asset_url);
 }
 
-export async function saveOfficialLayout({ setId, layoutId = null, name, room, templateKind, capacity, sceneState }) {
+export async function saveOfficialLayout({ setId, layoutId = null, clientId = null, name, room, templateKind, capacity, sceneState }) {
   const membership = await getMembership();
   if (!membership || membership.role !== 'company_admin') throw new Error('ذخیره چیدمان رسمی فقط برای مدیر شرکت فعال است.');
   const { data: set, error: setError } = await supabase
@@ -141,6 +141,8 @@ export async function saveOfficialLayout({ setId, layoutId = null, name, room, t
     .eq('id', setId)
     .single();
   if (setError) throw setError;
+  if(set.company_id!==membership.company_id)throw Error('دسترسی به این ست مجاز نیست.');
+  if(clientId&&!layoutId){const {data:existing,error}=await supabase.from('layouts').select('*').eq('set_id',setId).eq('id',clientId).maybeSingle();if(error)throw error;if(existing){if(existing.status!=='published')throw Error('این مورد دیگر منتشر نیست.');return existing;}}
   const limit = set.companies?.max_layouts_per_set ?? 3;
   if (!layoutId) {
     const { count, error: countError } = await supabase
@@ -164,20 +166,20 @@ export async function saveOfficialLayout({ setId, layoutId = null, name, room, t
   if (layoutId) {
     const { data, error } = await supabase.from('layouts').update(row).eq('id', layoutId).select().single();
     if (error) throw error;
-    await logActivity(membership, 'official_layout_updated', { set_id: setId, layout_id: data.id });
+    void logActivity(membership, 'official_layout_updated', { set_id: setId, layout_id: data.id }).catch(()=>{});
     return data;
   }
   const { data, error } = await supabase
     .from('layouts')
-    .insert({ ...row, created_by: membership.user.id })
+    .insert({ ...row, ...(clientId?{id:clientId}:{}), created_by: membership.user.id })
     .select()
     .single();
   if (error) throw error;
-  await logActivity(membership, 'official_layout_created', { set_id: setId, layout_id: data.id });
+  void logActivity(membership, 'official_layout_created', { set_id: setId, layout_id: data.id }).catch(()=>{});
   return data;
 }
 
-export async function saveOfficialColorway({ setId, colorwayId = null, name, materialMap }) {
+export async function saveOfficialColorway({ setId, colorwayId = null, clientId = null, name, materialMap }) {
   const membership = await getMembership();
   if (!membership || membership.role !== 'company_admin') throw new Error('ذخیره رنگ‌بندی رسمی فقط برای مدیر شرکت فعال است.');
   const { data: set, error: setError } = await supabase
@@ -186,6 +188,8 @@ export async function saveOfficialColorway({ setId, colorwayId = null, name, mat
     .eq('id', setId)
     .single();
   if (setError) throw setError;
+  if(set.company_id!==membership.company_id)throw Error('دسترسی به این ست مجاز نیست.');
+  if(clientId&&!colorwayId){const {data:existing,error}=await supabase.from('colorways').select('*').eq('set_id',setId).eq('id',clientId).maybeSingle();if(error)throw error;if(existing){if(existing.status!=='published')throw Error('این مورد دیگر منتشر نیست.');return existing;}}
   const limit = set.companies?.max_colorways_per_set ?? 5;
   if (!colorwayId) {
     const { count, error: countError } = await supabase
@@ -200,16 +204,16 @@ export async function saveOfficialColorway({ setId, colorwayId = null, name, mat
   if (colorwayId) {
     const { data, error } = await supabase.from('colorways').update(row).eq('id', colorwayId).select().single();
     if (error) throw error;
-    await logActivity(membership, 'official_colorway_updated', { set_id: setId, colorway_id: data.id });
+    void logActivity(membership, 'official_colorway_updated', { set_id: setId, colorway_id: data.id }).catch(()=>{});
     return data;
   }
   const { data, error } = await supabase
     .from('colorways')
-    .insert({ ...row, created_by: membership.user.id })
+    .insert({ ...row, ...(clientId?{id:clientId}:{}), created_by: membership.user.id })
     .select()
     .single();
   if (error) throw error;
-  await logActivity(membership, 'official_colorway_created', { set_id: setId, colorway_id: data.id });
+  void logActivity(membership, 'official_colorway_created', { set_id: setId, colorway_id: data.id }).catch(()=>{});
   return data;
 }
 
