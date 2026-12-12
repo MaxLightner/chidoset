@@ -1,7 +1,7 @@
 import {STATIC_VERSION} from './offline-files.js?v=20261213grid25';
 import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js?v=20261213cache23';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
-import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies} from './cloud-product-registry.js';
+import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts} from './cloud-product-registry.js';
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
 let installPrompt=null,preparing=null,registration=null,workerUpdateCheck=0,workerReg=null,manualUpdate=null;
 const onHome=()=>!location.hash||location.hash==='#welcome'||location.hash==='#access';
@@ -124,10 +124,12 @@ async function shellReady(){
 export function restoreCatalog(record){
  const c=record.catalog;
  registerSyncManifest(c.unified.manifestRows||[]);
- registerCloudProducts([...c.sets.flatMap(s=>s.products||[]),...c.demo]);
- registerCloudProducts(c.unified.products,{unified:true});
+ const companyId=record.owner?.split(':')[0],companyCode=record.lease?.membership?.company?.code;
+ const sets=(c.sets||[]).filter(s=>!s.company_id||s.company_id===companyId);
+ const rows=showroomProducts([...(c.unified.products||[]),...sets.flatMap(s=>s.products||[])],{companyId,companyCode,sets});
+ registerCloudProducts(rows,{unified:true});
  registerCloudMaterials(c.unified.materials||[],{owner:record.owner});
- return {sets:c.sets,demo:c.demo};
+ return {sets,demo:[]};
 }
 async function leaseFor(member){
  const {data,error}=await supabase.auth.getSession();if(error||!data.session?.access_token)throw Error('برای فعال‌سازی آفلاین یک‌بار وارد حساب شو.');
@@ -162,7 +164,8 @@ export function prepareOffline(member,progress=()=>{}){
   progress('در حال دریافت مجوز آفلاین…');const {grant,lease}=await leaseFor(current);
   try{await navigator.storage?.persist?.();}catch{}
   progress('در حال دریافت فهرست محصولات و کالیته‌ها…');
-  const [sets,demo,unified]=await Promise.all([loadCompanySets(current.company_id),loadDemoLibrary(current),loadUnifiedCatalogV3({strictOffline:true})]);
+  const sets=await loadCompanySets(current.company_id),demo=[];
+  const unified=await loadUnifiedCatalogV3({strictOffline:true,membership:current,sets});
   const catalog={sets,demo,unified},owner=ownerKey(current);
   const cacheName=previous?.owner===owner&&previous.cacheName?.startsWith(PRIVATE_PREFIX+owner+'-')?previous.cacheName:PRIVATE_PREFIX+owner+'-'+crypto.randomUUID();
   const confirmed=await getMembership({offlineAware:true});if(!confirmed||ownerKey(confirmed)!==owner)throw Error('حساب در زمان آماده‌سازی تغییر کرده است.');
