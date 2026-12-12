@@ -757,10 +757,21 @@ function setColorPreview(record){const map=record.material_map||{},items=Array.i
  const oldFabric={creme:'creme',dark:'dark',gray:'gray'}[item.fabric];
  if(oldFabric&&!Object.keys(item.materialSlotStyles||{}).length)swatches.push({url:'assets/chido/'+oldFabric+'-fabric.jpg'});
  for(const style of [...Object.values(item.materialStyles||{}),...Object.values(item.materialSlotStyles||{})]){if(style?.source?.startsWith('cloud:')){const sw=getCloudMaterialSwatch(style.source.slice(6));if(sw)swatches.push({color:sw.hexColor,url:sw.colorOnly?'':sw.thumbUrl||sw.albedoUrl});}}if(/^#[0-9a-f]{6}$/i.test(item.tint||item.color||''))swatches.push({color:item.tint||item.color});}const distinct=[...new Map(swatches.map(s=>[(s.url||'')+(s.color||''),s])).values()].slice(0,5);return distinct.length?'<span class="set-color-chips">'+distinct.map(s=>'<i style="background:'+(/^#[0-9a-f]{6}$/i.test(s.color||'')?s.color:'#c9c2b4')+'">'+(s.url?'<img src="'+escSet(s.url)+'" alt="" loading="lazy">':'')+'</i>').join('')+'</span>':'<span class="set-color-preview">رنگ اصلی</span>';}
+// Wheel input over the panel belongs to the panel, not the 3D camera.
+$('#arToolSheet').addEventListener('wheel',event=>{
+ const sheet=event.currentTarget;if(!sheet.classList.contains('set-preset-sheet')||sheet.hidden)return;
+ event.stopPropagation();event.preventDefault();
+ const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?sheet.clientHeight:1);
+ const rail=event.target.closest('.layout-presets');
+ if(rail&&(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||sheet.scrollHeight<=sheet.clientHeight+1)){
+  rail.scrollLeft-=event.deltaX||delta;return;
+ }
+ sheet.scrollTop+=delta;
+},{passive:false});
 function renderSetPresets(body,title,mode){
  const current=studio,instance=currentPresetInstance(),set=instance&&cloudSets.find(s=>s.id===instance.setId),layouts=mode==='set-layouts';
  const manager=cloudMembership?.role==='company_admin',kind=layouts?'چیدمان':'ترکیب رنگ';
- title.textContent=set?.name||'چیدمان‌ها';$('#arToolSheet').classList.add('set-preset-sheet');
+ title.textContent='';$('#arToolSheet').classList.add('set-preset-sheet');
  body.innerHTML='<div class="set-tabs preset-tabs"><button type="button" data-preset-tab="set-layouts" class="'+(layouts?'selected':'')+'">چیدمان</button><button type="button" data-preset-tab="set-colors" class="'+(!layouts?'selected':'')+'">رنگ</button></div><div class="preset-content"></div>';
  body.querySelectorAll('[data-preset-tab]').forEach(btn=>btn.onclick=()=>{arSheetMode=btn.dataset.presetTab;renderSetPresets(body,title,arSheetMode);});
  const content=body.querySelector('.preset-content');
@@ -774,13 +785,14 @@ function renderSetPresets(body,title,mode){
  const tiles=[...content.querySelectorAll('[data-set-preset]')];
  const status=document.createElement('small');status.setAttribute('role','status');status.style.cssText='display:block;white-space:normal;overflow-wrap:anywhere;padding:3px 8px';
  content.prepend(status);
+ const admin=content.querySelector('.preset-admin');if(admin)body.querySelector('.preset-tabs').after(admin);
  const report=message=>{status.textContent=message;toast(message);};
  const failed=records.find(r=>r.syncError);
  if(failed)status.textContent=failed.name+' · فقط روی دستگاه ذخیره شده است. '+failed.syncError;
  else if(records.some(r=>r.syncPending))status.textContent='روی دستگاه ذخیره شد. در انتظار ثبت سرور…';
- const control=name=>content.querySelector('[data-preset-'+name+']');
+ const control=name=>body.querySelector('[data-preset-'+name+']');
  function sync(){for(const btn of tiles){btn.classList.toggle('selected',records[Number(btn.dataset.setPreset)]?.id===selectedId);btn.disabled=busy;}if(manager){for(const k of ['default','delete'])control(k).disabled=busy||!selectMode||!selectedId||records.some(r=>r.id===selectedId&&r.syncPending)||navigator.onLine===false;control('save').disabled=busy;control('select').disabled=busy;control('confirm').disabled=busy;}}
- tiles.forEach(btn=>btn.onclick=async()=>{const record=records[Number(btn.dataset.setPreset)];if(busy)return;if(selectMode){selectedId=record.id;sync();return;}if(record.recovered)report('چیدمان قدیمی ناقص بود و با قطعات همین ست تکمیل شد.');if(record.syncPending&&record.syncError&&navigator.onLine!==false)void flushPresetQueue();busy=true;sync();try{if(layouts){if(!applySetLayout(current,instance,record,publishedCatalogIndexes()))throw Error('قطعه مشترک با این چیدمان وجود ندارد.');}else if(!await applySetColor(current,instance,record))throw Error('رنگ‌بندی با قطعات این ست تطابق ندارد.');selectedId=record.id;status.textContent=record.name+(record.syncPending?' · فقط روی دستگاه':'');}catch(error){report(error.message||'اعمال تنظیمات انجام نشد.');}finally{busy=false;sync();}});
+ tiles.forEach(btn=>btn.onclick=async()=>{const record=records[Number(btn.dataset.setPreset)];if(busy)return;if(selectMode){selectedId=record.id;sync();return;}if(record.recovered)report('چیدمان قدیمی ناقص بود و با قطعات همین ست تکمیل شد.');if(record.syncPending&&record.syncError&&navigator.onLine!==false)void flushPresetQueue();busy=true;sync();try{if(layouts){if(!applySetLayout(current,instance,record,publishedCatalogIndexes()))throw Error('قطعه مشترک با این چیدمان وجود ندارد.');}else if(!await applySetColor(current,instance,record))throw Error('رنگ‌بندی با قطعات این ست تطابق ندارد.');selectedId=record.id;status.textContent=record.syncPending?'فقط روی دستگاه ذخیره شده است.':'';}catch(error){report(error.message||'اعمال تنظیمات انجام نشد.');}finally{busy=false;sync();}});
  if(!manager)return;
  control('select').onchange=()=>{selectMode=control('select').checked;selectedId=null;control('save').disabled=false;sync();};
  control('target').onchange=()=>{
