@@ -146,7 +146,7 @@ export function insertSet(studio,set,allowed){
   for(const item of recipe){const m=studio.add(item.index,new THREE.Vector3(...item.position),{silentSelect:true,size:item.size,fabric:item.fabric,materialStyles:item.materialStyles,materialSlotStyles:item.materialSlotStyles,seats:item.seats,cushionPreset:item.cushionPreset,lampOn:item.lampOn});m.userData.setInstanceId=id;m.userData.setId=set.id;m.userData.setSlot=item.slot;m.rotation.y=item.rotation;m.position.x=item.position[0];m.position.z=item.position[2];m.position.y=item.position[1];m.userData.hidden=!!item.hidden;m.visible=!item.hidden;if(item.tint)studio.tintItem(m,item.tint);if(item.id!=null)ids.set(item.id,m);created.push({mesh:m,item});}
   for(const {mesh,item} of created){if(item.attachment&&ids.has(item.attachment.id))mesh.userData.attachment={...item.attachment,id:ids.get(item.attachment.id).userData.id};if(ids.has(item.tableId))mesh.userData.tableId=ids.get(item.tableId).userData.id;}
   const group=created.map(t=>t.mesh);const candidates=[origin];for(let ring=1;ring<=10;ring++)for(let j=0;j<12;j++){const a=j*Math.PI/6;candidates.push(origin.clone().add(new THREE.Vector3(Math.cos(a)*ring*.65,0,Math.sin(a)*ring*.65)));}
-  const at=candidates.find(p=>validTargets(studio,created.map(({mesh,item})=>({mesh,x:p.x+item.position[0],z:p.z+item.position[2],r:item.rotation,item})),group,defaultLayout(set)?.scene_state?.setPresetVersion>=2));
+  const at=candidates.find(p=>validTargets(studio,created.map(({mesh,item})=>({mesh,x:p.x+item.position[0],z:p.z+item.position[2],r:item.rotation,item})),group,false));
   const anchor=at||origin;
   const targets=created.map(({mesh,item})=>({mesh,item,x:anchor.x+item.position[0],z:anchor.z+item.position[2],r:item.rotation}));
   if(!at)settleLayoutTargets(studio,targets,group);
@@ -190,7 +190,7 @@ export function applySetLayout(studio,instance,record,allowed=null){
   if(!target.length)return false;
   // Don't silently remove furniture belonging to other arrangements.
   const extras=modern?group.filter(m=>!matched.has(m)):[];
-  if(typeof studio.collisionObstacles==='function'&&!validTargets(studio,target,[...target.map(t=>t.mesh),...extras],modern))settleLayoutTargets(studio,target,[...target.map(t=>t.mesh),...extras]);
+  if(typeof studio.collisionObstacles==='function'&&!validTargets(studio,target,[...target.map(t=>t.mesh),...extras],false))settleLayoutTargets(studio,target,[...target.map(t=>t.mesh),...extras]);
   for(const mesh of extras){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}
   if(extras.includes(studio.selected))studio.select(target[0].mesh);
   if(modern)for(const t of target){const {mesh,item}=t;mesh.userData.setInstanceId=instance.id;mesh.userData.setId=instance.setId;mesh.userData.setSlot=item.slot;mesh.userData.hidden=!!item.hidden;mesh.visible=!item.hidden;mesh.userData.attachment=item.attachment&&ids.has(item.attachment.id)?{...item.attachment,id:ids.get(item.attachment.id).userData.id}:null;mesh.userData.tableId=ids.get(item.tableId)?.userData.id||null;}
