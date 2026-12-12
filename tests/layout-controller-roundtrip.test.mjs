@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import {setLayoutState,setRecipe,planThumbnail,completeSetInstance,applySetLayout,tickSetMotion} from '../set-instances.js';
+import {setLayoutState,setRecipe,planThumbnail,applySetLayout,tickSetMotion} from '../set-instances.js';
 const fixture=()=>{
  const root=new THREE.Group(),frame=new THREE.Object3D();frame.position.set(5,0,8);frame.rotation.y=Math.PI/2;
  const a=new THREE.Object3D();a.position.set(5,.5,6);a.rotation.y=Math.PI/2;a.userData={id:1,index:101,setSlot:'101:1',setInstanceId:'g',setId:'set'};
@@ -10,7 +10,7 @@ const fixture=()=>{
 };
 test('official layout uses controller coordinates, not a moving centroid; captures loose accessories',()=>{
  const {studio,instance}=fixture(),state=setLayoutState(studio,instance);
- assert.equal(state.setPresetVersion,2);assert.equal(state.items.length,2);
+ assert.equal(state.setPresetVersion,3);assert.equal(state.items.length,2);
  assert.ok(Math.abs(state.items[0].position[0]-2)<1e-8);
  assert.ok(Math.abs(state.items[1].position[2]-1)<1e-8);
  assert.equal(state.items[1].setSlot,'scene:202:1');
@@ -18,7 +18,7 @@ test('official layout uses controller coordinates, not a moving centroid; captur
  assert.equal((planThumbnail({scene_state:state}).match(/<rect/g)||[]).length,3);
  const set={products:[{catalog_index:101,size_m:[2,1,1]}]};
  assert.equal(setRecipe(set,{scene_state:state}).length,2);
- assert.equal(completeSetInstance(set,instance),true);
+ assert.deepEqual(state.setControllers,[{id:'g',setId:'set',position:[5,0,8],yaw:Math.PI/2}]);
 });
 test('saved controller-relative layout round trips position and angle for all objects',()=>{
  const {studio,instance,a,b}=fixture(),state=setLayoutState(studio,instance);
