@@ -6,7 +6,7 @@ const code=readFileSync(new URL('../chido-sw.js',import.meta.url),'utf8').replac
 function worker(fetcher,{hasRelease=true}={}){
  const handlers={}, cached=new Response('offline',{status:200});
  const self={location:{href:'https://chidoset.ir/chido-sw.js'},addEventListener:(n,fn)=>handlers[n]=fn};
- const context={self,STATIC_VERSION:'test',STATIC_FILES:['index.html','app.js'],assetIdentity:u=>u.includes('/private/')?'asset':null,validRecord:async()=>({cacheName:'private',assetKeys:['asset']}),privateCacheKey:k=>k,URL,Request,Headers,Response,AbortSignal,fetch:fetcher,caches:{open:async()=>({match:async key=>hasRelease||key==='asset'?cached.clone():undefined})}};
+ const context={self,STATIC_VERSION:'test',STATIC_FILES:['index.html','app.js'],assetIdentity:u=>u.includes('/private/')?'asset':null,validRecord:async()=>({cacheName:'private',assetKeys:['asset']}),privateCacheKey:k=>k,URL,Request,Headers,Response,AbortSignal,fetch:fetcher,caches:{open:async()=>({match:async key=>hasRelease||key==='asset'?cached.clone():undefined,put:async()=>{}})}};
  vm.runInNewContext(code,context);
  return (url,mode='cors')=>{let result;handlers.fetch({request:mode==='navigate'?{url,mode,method:'GET'}:new Request(url,{mode}),respondWith:p=>{result=p;}});return result;};
 }
