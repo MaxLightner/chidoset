@@ -1742,3 +1742,6 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #overlay #arToolSheet.set-preset-sheet .preset-content{flex:1 0 100%;width:100%;padding:2px!important}
 #overlay #arToolSheet.set-preset-sheet .preset-content>small:empty{display:none!important}
 #overlay #arToolSheet.set-preset-sheet .layout-presets{overflow-x:auto!important;overflow-y:hidden!important}
+
+#resetVirtualView{display:none;white-space:nowrap;font:inherit;font-size:13px;min-height:32px;padding:3px 8px;border:1px solid #a8b3aa;border-radius:7px;background:#f4f0e5;color:#284c40}
+#overlay.virtual-mode #resetVirtualView{display:inline-flex;align-items:center;justify-content:center}
