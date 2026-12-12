@@ -1,3 +1,21 @@
+
+// Signed URLs are transport credentials, not asset identity. Renew an expired
+// URL through Storage under the current authenticated user's RLS permissions.
+export async function fetchAsset(url,options={}){
+ const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
+ const prefix='/storage/v1/object/sign/chido-assets/';
+ const signed=u.origin==='https://zeeztpblibcqtxompvxa.supabase.co'&&u.pathname.startsWith(prefix);
+ const response=await fetch(u.href,options);
+ if(!signed||![400,401,403].includes(response.status)||globalThis.navigator?.onLine===false)return response;
+ const path=decodeURIComponent(u.pathname.slice(prefix.length));
+ const {supabase}=await import('./chido-cloud.js');
+ const {data,error}=await supabase.storage.from('chido-assets').createSignedUrl(path,3600);
+ if(error||!data?.signedUrl)return response;
+ const fresh=new URL(data.signedUrl);
+ if(fresh.origin!==u.origin||fresh.pathname!==u.pathname)return response;
+ if(u.searchParams.has('v'))fresh.searchParams.set('v',u.searchParams.get('v'));
+ return fetch(fresh.href,{...options,cache:'no-store'});
+}
 // The AR tablet and the read-only web viewer use the same immutable GLB bytes.
 const CACHE_NAME='chido-models-v1';
 const MAX_MODELS=48;
@@ -34,7 +52,7 @@ async function readModelBytes(url,onProgress){
    }
   }catch(error){console.warn('GLB cache read failed',error);}
  }
- const response=await fetch(url,{mode:'cors',cache:'force-cache'});
+ const response=await fetchAsset(url,{mode:'cors',cache:'default'});
  if(!response.ok)throw Error('GLB download failed ('+response.status+')');
  const cacheResponse=cache?response.clone():null;
  const total=Number(response.headers.get('content-length'))||0;
@@ -81,7 +99,7 @@ export async function loadTextureBlob(url,hash=''){
   try{if(globalThis.caches&&u.origin===globalThis.location?.origin){cache=await caches.open(TEXTURE_CACHE_NAME);key=textureCacheKey(url,hash);}}
   catch(error){console.warn('CHIDO texture cache unavailable',error);}
   if(cache){try{const hit=await cache.match(key);if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
-  const response=await fetch(u.href,{mode:'cors',cache:'force-cache'});
+  const response=await fetchAsset(u.href,{mode:'cors',cache:'default'});
   if(!response.ok)throw Error('Texture download failed ('+response.status+')');
   const type=response.headers.get('content-type')||'';
   if(type&&!type.startsWith('image/')&&!type.startsWith('application/octet-stream'))
