@@ -1,7 +1,7 @@
-import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from './offline-files.js?v=20261213cache23';
+import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from './offline-files.js?v=20261213view24';
 import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js';
 // Include the release in the worker entry so installed clients also detect CSS-only changes.
-// 20261213-cache23
+// 20261213-view24
 const CACHE='chido-app-'+STATIC_VERSION,root=new URL('./',self.location.href),files=new Set(STATIC_FILES.map(p=>new URL(p,root).pathname));
 const canonical=u=>new URL(u.pathname,u.origin).href;
 // Stage a complete version; never overwrite the previous working app on a failed download.
