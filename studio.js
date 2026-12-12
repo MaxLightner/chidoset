@@ -614,13 +614,15 @@ void main(){
   const applied=await applyMaterialSlot(visual,index,style);
   if(!applied||mesh.userData.disposed)return false;
   mesh.userData.materialSlotStyles??={};
+  mesh.userData.retryMaterialSlots?.delete(String(index));
   if(style)mesh.userData.materialSlotStyles[index]={source:style.source};
   else delete mesh.userData.materialSlotStyles[index];
   this.changed();return true;
  }
  restoreMaterialStyles(mesh){const styles=copyMaterialStyles(mesh.userData.materialStyles);if(mesh.userData.fabric&&!styles.fabric){const visual=mesh.getObjectByName('imported-visual');if(visual)void applySofaFabric(visual,mesh.userData.fabric).catch(error=>this.onHint?.(error.message||'تکسچر بارگذاری نشد.'));}for(const [role,style] of Object.entries(styles))void this.setMaterialStyle(role,style,mesh).catch(error=>this.onHint?.(error.message||'تکسچر بارگذاری نشد.'));}
  restoreMaterialSlots(mesh){for(const [index,style] of Object.entries(mesh.userData.materialSlotStyles||{}))
-  void this.setMaterialSlotStyle(Number(index),style,mesh).catch(error=>this.onHint?.(error.message||'متریال اسلات بارگذاری نشد.'));}
+  void this.setMaterialSlotStyle(Number(index),style,mesh).then(ok=>{if(ok)mesh.userData.retryMaterialSlots?.delete(index);else (mesh.userData.retryMaterialSlots??=new Set()).add(index);}).catch(error=>{(mesh.userData.retryMaterialSlots??=new Set()).add(index);this.onHint?.(error.message||'متریال اسلات بارگذاری نشد.');});}
+ retryMissingMaterials(){for(const mesh of this.items){for(const index of mesh.userData.retryMaterialSlots||[]){const style=mesh.userData.materialSlotStyles?.[index];if(!style){mesh.userData.retryMaterialSlots.delete(index);continue;}void this.setMaterialSlotStyle(Number(index),style,mesh).then(ok=>{if(ok)mesh.userData.retryMaterialSlots.delete(index);}).catch(()=>{});}}}
 
  setSofaFabric(id,mesh=this.selected,{preserveRoles=false}={}){
   if(!mesh?.userData.imported)return false;
