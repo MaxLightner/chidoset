@@ -46,7 +46,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  // Older app shells may have no auto-update UI at all. Activate in a safe
  // home-only session without depending on code cached in that old shell.
  const windows=await appClients();
- if(windows.every(homeClient)){autoActivate=true;await self.skipWaiting();}
+ if(windows.every(homeClient)){autoActivate=!!self.registration.active;await self.skipWaiting();}
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE)await caches.delete(name);
@@ -57,7 +57,7 @@ self.addEventListener('message',e=>{
  if(e.data?.type==='CHIDO_ACTIVATE_UPDATE'){e.waitUntil((async()=>{
   const windows=await appClients();
   if(windows.some(c=>!homeClient(c))){e.ports[0]?.postMessage({ok:false});return;}
-  e.ports[0]?.postMessage({ok:true});autoActivate=true;await self.skipWaiting();
+  e.ports[0]?.postMessage({ok:true});await self.skipWaiting();
  })());return;}
  if(e.data?.type==='CHIDO_OFFLINE_STATUS'){e.waitUntil((async()=>{const c=await caches.open(CACHE),keys=await c.keys();e.ports[0]?.postMessage({ready:STATIC_FILES.every(p=>keys.some(k=>k.url===new URL(p,root).href)),version:STATIC_VERSION});})());}
 });
