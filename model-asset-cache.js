@@ -5,7 +5,7 @@ export async function fetchAsset(url,options={}){
  const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
  const prefix='/storage/v1/object/sign/chido-assets/';
  const signed=u.origin==='https://zeeztpblibcqtxompvxa.supabase.co'&&u.pathname.startsWith(prefix);
- const response=await fetch(u.href,options);
+ let response;try{response=await fetch(u.href,options);}catch(error){if(globalThis.navigator?.onLine===false)throw Error('این فایل هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.');throw error;}
  if(!signed||![400,401,403].includes(response.status)||globalThis.navigator?.onLine===false)return response;
  const path=decodeURIComponent(u.pathname.slice(prefix.length));
  const {supabase}=await import('./chido-cloud.js');
@@ -53,7 +53,7 @@ async function readModelBytes(url,onProgress){
   }catch(error){console.warn('GLB cache read failed',error);}
  }
  const response=await fetchAsset(url,{mode:'cors',cache:'default'});
- if(!response.ok)throw Error('GLB download failed ('+response.status+')');
+ if(!response.ok)throw Error(response.status===503||globalThis.navigator?.onLine===false?'این مدل هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.':'دریافت مدل ناموفق بود ('+response.status+')');
  const cacheResponse=cache?response.clone():null;
  const total=Number(response.headers.get('content-length'))||0;
  let bytes;
@@ -100,7 +100,7 @@ export async function loadTextureBlob(url,hash=''){
   catch(error){console.warn('CHIDO texture cache unavailable',error);}
   if(cache){try{const hit=await cache.match(key);if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
   const response=await fetchAsset(u.href,{mode:'cors',cache:'default'});
-  if(!response.ok)throw Error('Texture download failed ('+response.status+')');
+  if(!response.ok)throw Error(response.status===503||globalThis.navigator?.onLine===false?'این تکسچر هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.':'دریافت تکسچر ناموفق بود ('+response.status+')');
   const type=response.headers.get('content-type')||'';
   if(type&&!type.startsWith('image/')&&!type.startsWith('application/octet-stream'))
     throw Error('Invalid texture response');
