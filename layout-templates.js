@@ -143,7 +143,7 @@ export function layoutPreviewSvg(layout){
   const fill=o.index===7?'#ded0bd':isSofa?'#d8c7b6':isTable?'#ab9179':o.index===11?'#dac1ae':o.index===6?'#869987':o.index===4?'#789b7e':'#c9b9a8';
   const rect=`<rect x="${(-w*scale/2).toFixed(1)}" y="${(-d*scale/2).toFixed(1)}" width="${(w*scale).toFixed(1)}" height="${(d*scale).toFixed(1)}" rx="${isSofa?7:isTable?4:3}" fill="${fill}" stroke="#827267" stroke-width="1.4"/>`;
   const lines=isSofa?`<path d="M${-w*scale*.42} ${-d*scale*.28}h${w*scale*.84}M${-w*scale*.42} 0h${w*scale*.84}" stroke="#9c8a7c" stroke-width="1.2"/>`:o.index===11?`<path d="M${-w*scale*.4} ${-d*scale*.32}h${w*scale*.8}" stroke="#8c7e71" stroke-width="2"/>`:'';
-  return `<g transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${(o.rotation*180/Math.PI).toFixed(1)})">${rect}${lines}</g>`;
+  return `<g transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${(-o.rotation*180/Math.PI).toFixed(1)})">${rect}${lines}</g>`;
  }).join('');
  return `<svg viewBox="0 0 318 231" role="img" aria-label="پلان واقعی چیدمان ${layout.capacity} نفره" xmlns="http://www.w3.org/2000/svg">${room}${svgItems}</svg>`;
 }
