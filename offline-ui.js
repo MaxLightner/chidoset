@@ -126,7 +126,7 @@ export function restoreCatalog(record){
  registerSyncManifest(c.unified.manifestRows||[]);
  registerCloudProducts([...c.sets.flatMap(s=>s.products||[]),...c.demo]);
  registerCloudProducts(c.unified.products,{unified:true});
- registerCloudMaterials(c.unified.materials);
+ registerCloudMaterials(c.unified.materials||[],{owner:record.owner});
  return {sets:c.sets,demo:c.demo};
 }
 async function leaseFor(member){
