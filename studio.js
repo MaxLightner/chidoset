@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js?v=20261212layout20';
+import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js?v=20261213view24';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=20261213cache23';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
@@ -261,7 +261,41 @@ void main(){
   const half=THREE.MathUtils.degToRad(this.camera.fov/2),lim=Math.min(half,Math.atan(Math.tan(half)*Math.max(.15,this.camera.aspect)));const distance=Math.max(3,radius/Math.sin(lim)*1.12);
   this.camera.position.copy(this.virtualTarget).add(new THREE.Vector3(.72,.85,.92).normalize().multiplyScalar(distance));this.camera.far=Math.max(150,distance*4);this.camera.updateProjectionMatrix();this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.drawVirtualFrame();
  }
- updateRoomCutaway(reset=false){const plan=this.roomPlan,group=this.architecture?.group;if(!group)return;const p=this.root.worldToLocal(this.camera.position.clone());const outside=!!plan&&(Math.abs(p.x)>plan.w/2||Math.abs(p.z)>plan.d/2||p.y>3);for(const obj of group.children){const side=obj.userData.wallId?.replace(/^room-/,'');if(obj.userData.roomCeiling)obj.visible=reset||!outside;else if(['north','south','west','east'].includes(side)){const hide=outside&&((side==='north'&&p.z<0)||(side==='south'&&p.z>0)||(side==='west'&&p.x<0)||(side==='east'&&p.x>0));obj.visible=reset||!hide;}}}
+ resetVirtualView(){
+  if(!this.virtualMode)return false;
+  this.cancelGesture();this.camera.up.set(0,1,0);this.camera.zoom=1;
+  this.camera.fov=55;this.wideMode='ar';this.resize();this.fitVirtual();return true;
+ }
+ updateRoomCutaway(reset=false){
+  const group=this.architecture?.group;if(!group)return;
+  const now=performance.now();if(!reset&&now-(this.lastCutawayAt??-Infinity)<100)return;this.lastCutawayAt=now;
+  const plan=this.roomPlan,p=this.root.worldToLocal(this.camera.position.clone()),outside=!!plan&&(Math.abs(p.x)>plan.w/2||Math.abs(p.z)>plan.d/2||p.y>3);
+  group.updateWorldMatrix(true,true);
+  const camera=this.camera.getWorldPosition(new THREE.Vector3()),points=reset?[]:this.items.filter(m=>m.visible).map(m=>m.getWorldPosition(new THREE.Vector3()));
+  const ray=new THREE.Ray(),hit=new THREE.Vector3(),direction=new THREE.Vector3();
+  for(const obj of group.children){
+   if(obj.userData.roomCeiling){obj.visible=reset||!outside;continue;}
+   if(!obj.userData.wallId)continue;
+   obj.visible=true;
+   obj.traverse(mesh=>{
+    if(!mesh.isMesh||mesh.userData.archKind!=='wall')return;
+    const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
+    const bounds=new THREE.Box3().setFromObject(mesh);
+    const faded=!reset&&points.some(point=>{
+     direction.subVectors(point,camera);const distance=direction.length();if(distance<.001)return false;
+     ray.set(camera,direction.multiplyScalar(1/distance));const intersection=ray.intersectBox(bounds,hit);
+     return !!intersection&&camera.distanceTo(intersection)<distance-.025;
+    });
+    for(const m of materials){
+     if(!m)continue;
+     const state=m.userData.chidoWallOpacity??={opacity:m.opacity,transparent:m.transparent,depthWrite:m.depthWrite};
+     const transparent=faded||state.transparent,depthWrite=faded?false:state.depthWrite;
+     if(m.transparent!==transparent||m.depthWrite!==depthWrite)m.needsUpdate=true;
+     m.transparent=transparent;m.depthWrite=depthWrite;m.opacity=faded?Math.min(state.opacity,.32):state.opacity;
+    }
+   });
+  }
+ }
  drawVirtualFrame(){if(!this.virtualMode||this.contextLost||this.renderer.xr.isPresenting)return;this.updateRoomCutaway();this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;this.renderer.render(this.scene,this.camera);}
  leaveVirtual(){this.updateRoomCutaway(true);this.virtualMode=false;this.renderer.xr.enabled=true;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
  orbitVirtual(dx,dy,zoom=1,pan=false){
