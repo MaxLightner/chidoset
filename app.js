@@ -516,6 +516,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
 let arSheetMode=null;
 $('#arSettingsBin').append($('#arSettings'));
 function closeArSheet(){
+ const header=$('#arPresetHeader');header.replaceChildren();header.hidden=true;
  document.querySelector('#roomPropertyKeypad')?.remove();
  const settings=$('#arSettings');if(settings.parentElement===$('#arSheetContent'))$('#arSettingsBin').append(settings);
  settings.open=false;settings.hidden=true;
@@ -763,6 +764,8 @@ $('#arToolSheet').addEventListener('wheel',event=>{
  const sheet=event.currentTarget;if(!sheet.classList.contains('set-preset-sheet')||sheet.hidden)return;
  event.stopPropagation();event.preventDefault();
  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?sheet.clientHeight:1);
+ const header=event.target.closest('#arPresetHeader');
+ if(header&&header.scrollWidth>header.clientWidth){header.scrollLeft-=event.deltaX||delta;return;}
  const rail=event.target.closest('.layout-presets');
  if(rail&&(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)||sheet.scrollHeight<=sheet.clientHeight+1)){
   rail.scrollLeft-=event.deltaX||delta;return;
@@ -773,8 +776,10 @@ function renderSetPresets(body,title,mode){
  const current=studio,instance=currentPresetInstance(),set=instance&&cloudSets.find(s=>s.id===instance.setId),layouts=mode==='set-layouts';
  const manager=cloudMembership?.role==='company_admin',kind=layouts?'چیدمان':'ترکیب رنگ';
  title.textContent='';$('#arToolSheet').classList.add('set-preset-sheet');
- body.innerHTML='<div class="set-tabs preset-tabs"><button type="button" data-preset-tab="set-layouts" class="'+(layouts?'selected':'')+'">چیدمان</button><button type="button" data-preset-tab="set-colors" class="'+(!layouts?'selected':'')+'">رنگ</button></div><div class="preset-content"></div>';
- body.querySelectorAll('[data-preset-tab]').forEach(btn=>btn.onclick=()=>{arSheetMode=btn.dataset.presetTab;renderSetPresets(body,title,arSheetMode);});
+ const header=$('#arPresetHeader');header.replaceChildren();header.hidden=false;
+ header.innerHTML='<div class="set-tabs preset-tabs"><button type="button" data-preset-tab="set-layouts" class="'+(layouts?'selected':'')+'">چیدمان</button><button type="button" data-preset-tab="set-colors" class="'+(!layouts?'selected':'')+'">رنگ</button></div>';
+ body.innerHTML='<div class="preset-content"></div>';
+ header.querySelectorAll('[data-preset-tab]').forEach(btn=>btn.onclick=()=>{arSheetMode=btn.dataset.presetTab;renderSetPresets(body,title,arSheetMode);});
  const content=body.querySelector('.preset-content');
  if(!set){content.textContent='لطفاً از «کل ست» برای ایجاد مرجع استفاده کنید.';return;}
  const records=pendingPresets(set,layouts).map(r=>layouts?completeLayout(set,r):r),defaultId=(layouts?defaultLayout({...set,layouts:records}):defaultColorway({...set,colorways:records}))?.id;
@@ -786,12 +791,12 @@ function renderSetPresets(body,title,mode){
  const tiles=[...content.querySelectorAll('[data-set-preset]')];
  const status=document.createElement('small');status.setAttribute('role','status');status.style.cssText='display:block;white-space:normal;overflow-wrap:anywhere;padding:3px 8px';
  content.prepend(status);
- const admin=content.querySelector('.preset-admin');if(admin)body.querySelector('.preset-tabs').after(admin);
+ const admin=content.querySelector('.preset-admin');if(admin)header.append(admin);
  const report=message=>{status.textContent=message;toast(message);};
  const failed=records.find(r=>r.syncError);
- if(failed)status.textContent=failed.name+' · فقط روی دستگاه ذخیره شده است. '+failed.syncError;
+ if(failed)status.textContent='فقط روی دستگاه ذخیره شده است. '+failed.syncError;
  else if(records.some(r=>r.syncPending))status.textContent='روی دستگاه ذخیره شد. در انتظار ثبت سرور…';
- const control=name=>body.querySelector('[data-preset-'+name+']');
+ const control=name=>header.querySelector('[data-preset-'+name+']')||content.querySelector('[data-preset-'+name+']');
  function sync(){for(const btn of tiles){btn.classList.toggle('selected',records[Number(btn.dataset.setPreset)]?.id===selectedId);btn.disabled=busy;}if(manager){for(const k of ['default','delete'])control(k).disabled=busy||!selectMode||!selectedId||records.some(r=>r.id===selectedId&&r.syncPending)||navigator.onLine===false;control('save').disabled=busy;control('select').disabled=busy;control('confirm').disabled=busy;}}
  tiles.forEach(btn=>btn.onclick=async()=>{const record=records[Number(btn.dataset.setPreset)];if(busy)return;if(selectMode){selectedId=record.id;sync();return;}if(record.recovered)report('چیدمان قدیمی ناقص بود و با قطعات همین ست تکمیل شد.');if(record.syncPending&&record.syncError&&navigator.onLine!==false)void flushPresetQueue();busy=true;sync();try{if(layouts){if(!applySetLayout(current,instance,record,publishedCatalogIndexes()))throw Error('قطعه مشترک با این چیدمان وجود ندارد.');}else if(!await applySetColor(current,instance,record))throw Error('رنگ‌بندی با قطعات این ست تطابق ندارد.');selectedId=record.id;status.textContent=record.syncPending?'فقط روی دستگاه ذخیره شده است.':'';}catch(error){report(error.message||'اعمال تنظیمات انجام نشد.');}finally{busy=false;sync();}});
  if(!manager)return;
