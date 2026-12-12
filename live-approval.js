@@ -9,10 +9,10 @@ export const changeLiveViewRequest=(id,values,expected)=>{
  return checked(query.select(fields).maybeSingle());
 };
 export async function pendingHostViews(clientId){
- const select=fields+',live_sessions!inner(expires_at)';
+ const select=fields+',live_sessions!inner(expires_at)',now=new Date().toISOString();
  const [approved,pending]=await Promise.all([
-  checked(supabase.from('live_view_requests').select(select).eq('status','approved').eq('host_client_id',clientId).limit(200)),
-  checked(supabase.from('live_view_requests').select(select).in('status',['requested','seen']).or('host_client_id.is.null,host_client_id.eq.'+clientId).order('created_at',{ascending:false}).limit(20))
+  checked(supabase.from('live_view_requests').select(select).gt('live_sessions.expires_at',now).eq('status','approved').eq('host_client_id',clientId).limit(200)),
+  checked(supabase.from('live_view_requests').select(select).gt('live_sessions.expires_at',now).in('status',['requested','seen']).or('host_client_id.is.null,host_client_id.eq.'+clientId).order('created_at',{ascending:false}).limit(20))
  ]);return [...approved,...pending];
 }
 export const liveSession=id=>checked(supabase.from('live_sessions').select('id,expires_at').eq('id',id).single());
