@@ -1,4 +1,4 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261213catalog26';
+import {STATIC_VERSION} from './offline-files.js?v=20261213sets27';
 import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js?v=20261213cache23';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts} from './cloud-product-registry.js';
