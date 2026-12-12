@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-anchor18';
+export const STATIC_VERSION='20261212-layout19';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -194,7 +194,8 @@ const setFiles=[...anchorFiles,"app.js","scene.js","studio.js","set-instances.js
 const fontFiles=[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js","style.css","cloud.css","material-panel.css","room-designer.css","fabric-palette-preview.js"];
 const repairFiles=[...fontFiles,'material-panel.js','app.js','app-bootstrap.js','set-instances.js','offline-store.js','offline-files.js','offline-ui.js','chido-sw.js','index.html'];
 const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261212-anchor18',bases:{
+export const STATIC_DELTA=Object.freeze({target:'20261212-layout19',bases:{
+ '20261212-anchor18':anchorFiles,
  '20261212-sets17':anchorFiles,
  '20261212-font16':setFiles,
  "20261212-font15":[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
