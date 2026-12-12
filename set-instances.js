@@ -47,15 +47,15 @@ function center(items){return new THREE.Vector3(items.reduce((n,m)=>n+m.position
 function marker(studio,id,setId,point,yaw=0){studio.setControllers??=new Map();let o=studio.setControllers.get(id);if(!o){o=new THREE.Object3D();o.name='CHIDO Set Controller';o.visible=false;o.userData={setInstanceId:id,setId};studio.root.add(o);studio.setControllers.set(id,o);}o.position.copy(point);o.rotation.y=yaw;return o;}
 export function pruneControllers(studio){for(const [id,o] of studio.setControllers||[]){if(!members(studio,id).length){studio.root.remove(o);studio.setControllers.delete(id);}}}
 export function rebuildControllers(studio,saved=[]){for(const o of studio.setControllers?.values()||[])studio.root.remove(o);studio.setControllers=new Map();for(const m of studio.items){const d=m.userData;if(d.setInstanceId&&d.setId&&!studio.setControllers.has(d.setInstanceId)){const frame=saved.find(x=>x.id===d.setInstanceId&&x.setId===d.setId);marker(studio,d.setInstanceId,d.setId,frame?.position?new THREE.Vector3(...frame.position):center(members(studio,d.setInstanceId)),Number(frame?.yaw)||0);}}}
-function validTargets(studio,targets,group){
+function validTargets(studio,targets,group,preserveInternal=false){
  const solid=m=>isFloorSolid(m.userData.index)||['seating','low-tables','dining','workspace','bedroom'].includes(getCloudProduct(m.userData.index)?.metadata?.category);
- const solids=targets.filter(t=>t.mesh.visible&&solid(t.mesh));
+ const solids=targets.filter(t=>(t.item?t.item.hidden!==true:t.mesh.visible)&&solid(t.mesh));
  const shapes=solids.map(t=>studio.collisionShape(t.mesh,t.x,t.z,t.r));
  const fixed=studio.collisionObstacles(null,group).concat(studio.items.filter(m=>!group.includes(m)&&m.visible&&!isFloorSolid(m.userData.index)&&solid(m)).map(m=>studio.collisionShape(m)));
  for(let i=0;i<shapes.length;i++){if(fixed.some(o=>footprintsOverlap(shapes[i],o)))return false;if(studio.roomPlan){const p=shapes[i],b=constrainFurnitureToRoom(studio.roomPlan,[p],{x:p.x,z:p.z});if(!b||Math.hypot(b.x-p.x,b.z-p.z)>.002)return false;}}
  // Legacy presets may intentionally contain overlapping table/rug or support items;
  // only reject new overlaps between solid furniture if not linked.
- for(let i=0;i<shapes.length;i++)for(let j=i+1;j<shapes.length;j++){const a=solids[i].mesh,b=solids[j].mesh;if(a.userData.tableId===b.userData.id||b.userData.tableId===a.userData.id)continue;if(footprintsOverlap(shapes[i],shapes[j],0))return false;}
+ if(!preserveInternal)for(let i=0;i<shapes.length;i++)for(let j=i+1;j<shapes.length;j++){const a=solids[i].mesh,b=solids[j].mesh;if(a.userData.tableId===b.userData.id||b.userData.tableId===a.userData.id)continue;if(footprintsOverlap(shapes[i],shapes[j],0))return false;}
  return true;
 }
 export function insertSet(studio,set,allowed){
@@ -66,7 +66,7 @@ export function insertSet(studio,set,allowed){
   for(const item of recipe){const m=studio.add(item.index,new THREE.Vector3(...item.position),{silentSelect:true,size:item.size,fabric:item.fabric,materialStyles:item.materialStyles,materialSlotStyles:item.materialSlotStyles,seats:item.seats,cushionPreset:item.cushionPreset,lampOn:item.lampOn});m.userData.setInstanceId=id;m.userData.setId=set.id;m.userData.setSlot=item.slot;m.rotation.y=item.rotation;m.position.x=item.position[0];m.position.z=item.position[2];m.position.y=item.position[1];m.userData.hidden=!!item.hidden;m.visible=!item.hidden;if(item.tint)studio.tintItem(m,item.tint);if(item.id!=null)ids.set(item.id,m);created.push({mesh:m,item});}
   for(const {mesh,item} of created){if(item.attachment&&ids.has(item.attachment.id))mesh.userData.attachment={...item.attachment,id:ids.get(item.attachment.id).userData.id};if(ids.has(item.tableId))mesh.userData.tableId=ids.get(item.tableId).userData.id;}
   const group=created.map(t=>t.mesh);const candidates=[origin];for(let ring=1;ring<=10;ring++)for(let j=0;j<12;j++){const a=j*Math.PI/6;candidates.push(origin.clone().add(new THREE.Vector3(Math.cos(a)*ring*.65,0,Math.sin(a)*ring*.65)));}
-  const at=candidates.find(p=>validTargets(studio,created.map(({mesh,item})=>({mesh,x:p.x+item.position[0],z:p.z+item.position[2],r:item.rotation})),group));
+  const at=candidates.find(p=>validTargets(studio,created.map(({mesh,item})=>({mesh,x:p.x+item.position[0],z:p.z+item.position[2],r:item.rotation,item})),group,defaultLayout(set)?.scene_state?.setPresetVersion>=2));
   if(!at)throw Error('برای قراردادن کل ست فضای خالی کافی نیست.');
   for(const {mesh,item} of created){mesh.position.x=at.x+item.position[0];mesh.position.z=at.z+item.position[2];}
   marker(studio,id,set.id,at);studio.refreshAttachments();studio.select(group[0]);studio.changed();if(studio.virtualMode&&studio.items.length===group.length)studio.fitVirtual?.();return id;
@@ -97,9 +97,10 @@ export function applySetLayout(studio,instance,record,allowed=null){
   }
   if(!target.length)return false;
   // Don't silently remove furniture belonging to other arrangements.
-  const extras=modern?group.filter(m=>!matched.has(m)&&String(m.userData.setSlot).startsWith('scene:')):[];
-  if(!validTargets(studio,target,[...target.map(t=>t.mesh),...extras]))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
+  const extras=modern?group.filter(m=>!matched.has(m)):[];
+  if(!validTargets(studio,target,[...target.map(t=>t.mesh),...extras],modern))throw Error('این چیدمان با دیوار یا محصولات دیگر برخورد دارد.');
   for(const mesh of extras){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}
+  if(extras.includes(studio.selected))studio.select(target[0].mesh);
   if(modern)for(const t of target){const {mesh,item}=t;mesh.userData.setInstanceId=instance.id;mesh.userData.setId=instance.setId;mesh.userData.setSlot=item.slot;mesh.userData.hidden=!!item.hidden;mesh.visible=!item.hidden;mesh.userData.attachment=item.attachment&&ids.has(item.attachment.id)?{...item.attachment,id:ids.get(item.attachment.id).userData.id}:null;mesh.userData.tableId=ids.get(item.tableId)?.userData.id||null;}
   studio.setMotion={started:performance.now(),duration:650,targets:target.map(t=>({...t,fromX:t.mesh.position.x,fromY:t.mesh.position.y,fromZ:t.mesh.position.z,fromR:t.mesh.rotation.y}))};return true;
  }catch(error){for(const mesh of created){studio.items=studio.items.filter(m=>m!==mesh);studio.root.remove(mesh);studio.disposeObject(mesh);}studio.select(prior&&studio.items.includes(prior)?prior:null);studio.changed();throw error;}
