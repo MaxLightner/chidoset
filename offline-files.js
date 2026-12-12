@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-live21';
+export const STATIC_VERSION='20261213-material22';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -189,13 +189,15 @@ export const STATIC_FILES=[
 ];
 
 // Release delta is valid only for this exact target. Older/unknown versions revalidate.
-const anchorFiles=['live-approval.js','live-approval-host.js',"style.css","app.js","set-instances.js","studio.js","chido-cloud.js","scene.js","offline-files.js","offline-ui.js","chido-sw.js","index.html","app-bootstrap.js"];
+const materialFiles=['material-roles.js','imported-models.js','material-panel.js','studio.js','scene.js','app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
+const anchorFiles=[...materialFiles,'live-approval.js','live-approval-host.js',"style.css","app.js","set-instances.js","studio.js","chido-cloud.js","scene.js","offline-files.js","offline-ui.js","chido-sw.js","index.html","app-bootstrap.js"];
 const setFiles=[...anchorFiles,"app.js","scene.js","studio.js","set-instances.js","imported-models.js","model-asset-cache.js","style.css","chido-sw.js","offline-ui.js","offline-files.js","app-bootstrap.js","index.html"];
 const fontFiles=[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js","style.css","cloud.css","material-panel.css","room-designer.css","fabric-palette-preview.js"];
 const repairFiles=[...fontFiles,'material-panel.js','app.js','app-bootstrap.js','set-instances.js','offline-store.js','offline-files.js','offline-ui.js','chido-sw.js','index.html'];
 const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261212-live21',bases:{
- '20261212-layout20':['app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js','live-approval.js','live-approval-host.js'],
+export const STATIC_DELTA=Object.freeze({target:'20261213-material22',bases:{
+ '20261212-live21':materialFiles,
+ '20261212-layout20':[...materialFiles,'app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js','live-approval.js','live-approval-host.js'],
  '20261212-layout19':[...anchorFiles,'style.css'],
  '20261212-anchor18':[...anchorFiles,'style.css'],
  '20261212-sets17':anchorFiles,
