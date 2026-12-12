@@ -5,7 +5,7 @@ import {loadTextureBlob} from './model-asset-cache.js?v=0.19.0';
 export const MATERIAL_ROLES=['fabric','wood','metal','glass','gold'];
 const SUPPORTED_ROLES=[...MATERIAL_ROLES,'detail'];
 export const ROLE_LABELS={fabric:'پارچه',wood:'چوب',metal:'فلز',glass:'شیشه',gold:'طلاکاری'};
-export function materialRole(name){const lower=String(name||'').toLowerCase(),matches=MATERIAL_ROLES.filter(role=>lower.includes(role));if(!matches.length&&/gilt|patina|accent/.test(lower))return 'gold';if(!matches.length&&lower.includes('body'))return 'wood';if(!matches.length&&lower.includes('detail'))return 'detail';return matches.length===1?matches[0]:null;}
+export function materialRole(name){const lower=String(name||'').toLowerCase(),tokens=lower.split(/[^a-z]+/),matches=MATERIAL_ROLES.filter(role=>tokens.includes(role));if(!matches.length&&/gilt|patina|accent/.test(lower))return 'gold';if(!matches.length&&lower.includes('body'))return 'wood';if(!matches.length&&lower.includes('detail'))return 'detail';return matches.length===1?matches[0]:null;}
 const fabricPresets=[['dark','آبی تیره'],['creme','کرم'],['gray','خاکستری']].map(([id,label])=>({source:'fabric:'+id,label,url:'assets/chido/'+id+'-fabric.jpg'}));
 const woodColors={oak:[174,130,77],walnut:[95,58,35],black:[44,39,34]},woodLabels={oak:'بلوط روشن',walnut:'گردویی',black:'چوب تیره'},woodImages=new Map();
 function woodImage(id){return librarySwatch('wood',id)||'assets/chido/wood-'+id+'.jpg?v=0.16.19';}
@@ -20,6 +20,7 @@ function baseMaterialPresets(role){
   return role==='wood'?woods:[...fabricPresets,...woods];
 }
 export function materialPresets(role){
+  if(!role)return [];
   const cloud=listCloudMaterialFamilies(role).flatMap(f=>f.swatches
     .filter(sw=>!!sw.albedoUrl||sw.colorOnly)
     .map(sw=>({source:'cloud:'+sw.code,label:f.name+' · '+sw.name,url:sw.thumbUrl||sw.albedoUrl||solidColorURL(sw.hexColor)})));
@@ -200,8 +201,13 @@ async function applyMaterialEntries(visual,entries,role,style){
   restoreOriginalMaterial(m);
   // Preserve baked lighting / AO and all authored normal, roughness and metallic maps.
   if(!m.userData.chido_baked_lighting_v1){m.map=null;m.color?.set(0xffffff);}
-  if(solid){m.color?.set(solid);applyFamilySurface(m,pbr);}
-  else{
+  if(solid){
+   m.color?.set(solid);applyFamilySurface(m,pbr);
+   if(node.geometry.getAttribute('chidoTileUv')&&(pbr?.normalUrl||pbr?.roughnessUrl)){
+    const white=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;
+    installBakedRoleTexture(m,white,pbr);
+   }
+  }else{
    const texture=entry.texture.clone();texture.repeat.setScalar(1);texture.needsUpdate=true;
    installBakedRoleTexture(m,texture,pbr);
   }
@@ -209,7 +215,7 @@ async function applyMaterialEntries(visual,entries,role,style){
  }
  if(entry&&!entry.shared)entry.texture.dispose();
  // Optional maps never delay or veto the albedo. Late results are ignored after a new selection.
- if(pbr&&applied&&!solid)for(const [field,url] of [['normal',pbr.normalUrl],['roughness',pbr.roughnessUrl]]){
+ if(pbr&&applied)for(const [field,url] of [['normal',pbr.normalUrl],['roughness',pbr.roughnessUrl]]){
   if(!url)continue;
   void loadFamilyMap(url).then(texture=>{
    pbr[field]=texture;
