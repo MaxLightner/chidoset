@@ -36,7 +36,7 @@ test('offline preset commits update both collections without replacing products 
  const record={ready:true,owner:'a',catalog:{sets:[{id:'s',products:[1]}]}};
  let writes=0;
  const operation=async(mode,cb)=>{const req=cb({get:()=>({result:record}),put:()=>writes++});req.onsuccess();};
- const cache=new Function('operation',"const KEY='current';"+src.slice(src.indexOf('export async function cachePresets'),src.indexOf('export const deleteRecord')).replace('export ','')+';return cachePresets')(operation);
+ const cache=new Function('operation',"const KEY='current';"+src.slice(src.indexOf('export async function cachePresets'),src.indexOf('export async function cacheCatalogSnapshot')).replace('export ','')+';return cachePresets')(operation);
  const rows=[{id:'s',layouts:[{id:1}],colorways:[{id:2}]}];
  await cache('b',rows);assert.equal(writes,0);
  await cache('a',rows);assert.equal(writes,1);
