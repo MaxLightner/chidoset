@@ -33,7 +33,7 @@
 #overlay .ar-minimap.expanded .room-design-toolbar button,
 #overlay .ar-minimap.expanded .room-design-toolbar select{
  min-height:37px!important;height:37px!important;border:1px solid #c7cfc4;
- padding:5px 8px!important;border-radius:8px!important;font-size:13px!important;
+ padding:5px 8px!important;border-radius:8px!important;font-size:16px!important;
  background:#fdfbf6!important;color:#294b3d!important;font-weight:650;
  box-shadow:none!important;max-width:none;cursor:pointer
 }
@@ -45,14 +45,14 @@
 }
 #overlay .ar-minimap.expanded .room-design-toolbar label{
  display:inline-flex;align-items:center;gap:4px;min-height:37px;padding:0 5px;
- color:#3e544d;font-size:13px;font-weight:700
+ color:#3e544d;font-size:16px;font-weight:700
 }
 #overlay .ar-minimap.expanded .room-design-toolbar input{
  width:53px;min-width:53px;height:32px!important;padding:2px 4px;border:1px solid #d0c8b9;
- background:#fffaf0;color:#283c36;direction:ltr;text-align:center;font-size:13px!important;border-radius:7px
+ background:#fffaf0;color:#283c36;direction:ltr;text-align:center;font-size:16px!important;border-radius:7px
 }
 #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-model]{
- min-width:110px;max-width:170px;direction:rtl;font-size:13px!important
+ min-width:110px;max-width:170px;direction:rtl;font-size:16px!important
 }
 #overlay .ar-minimap.expanded .room-design-toolbar .plan-tool-sep{
  width:1px;height:28px;background:#bbbcb5;margin:0 2px
@@ -78,7 +78,7 @@
 #overlay:not(.room-design-offline) .room-design-toolbar [data-plan-start-ar]{display:none!important}
 @media(max-width:650px){
  #overlay .ar-minimap.expanded .room-design-toolbar{height:43px;max-height:43px;gap:4px}
- #overlay .ar-minimap.expanded .room-design-toolbar button,#overlay .ar-minimap.expanded .room-design-toolbar select{min-height:34px!important;height:34px!important;font-size:13px!important;padding:3px 6px!important}
+ #overlay .ar-minimap.expanded .room-design-toolbar button,#overlay .ar-minimap.expanded .room-design-toolbar select{min-height:34px!important;height:34px!important;font-size:16px!important;padding:3px 6px!important}
  #overlay .ar-minimap.expanded .map-title{min-height:32px!important;max-height:34px}
  #overlay .ar-minimap.expanded .map-meta{font-size:16px!important;min-height:24px!important;max-height:27px!important}
 }
@@ -123,7 +123,7 @@
 #overlay .ar-minimap.expanded .room-design-toolbar button,
 #overlay .ar-minimap.expanded .room-design-toolbar select,
 #overlay.floor-ready .ar-minimap.expanded .room-design-toolbar button{
- min-height:47px!important;height:47px!important;font-size:14px!important;
+ min-height:47px!important;height:47px!important;font-size:16px!important;
  padding:8px 12px!important;scroll-snap-align:start;white-space:nowrap;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar input{
@@ -131,7 +131,7 @@
  font-size:16px!important;padding:4px 6px!important;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar label{
- font-size:13px!important;min-height:47px!important;gap:6px!important;
+ font-size:16px!important;min-height:47px!important;gap:6px!important;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-model]{
  min-width:145px!important;max-width:195px!important;
@@ -186,9 +186,9 @@
  #overlay .ar-minimap.expanded .room-design-toolbar button,
  #overlay .ar-minimap.expanded .room-design-toolbar select,
  #overlay.floor-ready .ar-minimap.expanded .room-design-toolbar button{
-  min-height:44px!important;height:44px!important;padding:7px 10px!important;font-size:13px!important;
+  min-height:44px!important;height:44px!important;padding:7px 10px!important;font-size:16px!important;
  }
- #overlay .ar-minimap.expanded .room-design-toolbar input{height:39px!important;font-size:15px!important;}
+ #overlay .ar-minimap.expanded .room-design-toolbar input{height:39px!important;font-size:16px!important;}
  #overlay .ar-minimap.expanded .map-title{min-height:38px!important;max-height:38px!important;}
  #overlay .ar-minimap.expanded .map-meta{min-height:31px!important;max-height:38px!important;font-size:16px!important;}
  #overlay .ar-minimap.expanded .map-meta [data-map-selected]{font-size:16px!important;}
@@ -223,27 +223,27 @@
 #overlay.floor-ready .ar-minimap.expanded .room-design-toolbar .room-design-row button,
 #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row select{
  width:100%!important;height:39px!important;min-height:39px!important;max-height:39px!important;
- padding:4px 2px!important;font-size:13px!important;line-height:1.2!important;
+ padding:4px 2px!important;font-size:16px!important;line-height:1.2!important;
  text-align:center;border-radius:8px!important;scroll-snap-align:none!important;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row label{
  display:flex!important;gap:3px!important;align-items:center;justify-content:center;
  height:39px!important;min-height:39px!important;min-width:0;
- margin:0;padding:0 2px!important;font-size:13px!important;white-space:nowrap;
+ margin:0;padding:0 2px!important;font-size:16px!important;white-space:nowrap;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row input{
  width:100%!important;max-width:66px!important;min-width:0!important;flex:1 1 0;
  height:34px!important;min-height:34px!important;padding:2px!important;
- font-size:14px!important;border-radius:6px;
+ font-size:16px!important;border-radius:6px;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar button[hidden]{display:none!important;}
 #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-model],
 #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-tool-select]{
- min-width:0!important;max-width:none!important;font-size:13px!important;direction:rtl;
+ min-width:0!important;max-width:none!important;font-size:16px!important;direction:rtl;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-tool-select]{text-align:right;padding-right:4px!important;}
-#overlay .ar-minimap.expanded .room-design-toolbar [data-plan-delete]{font-size:13px!important;}
+#overlay .ar-minimap.expanded .room-design-toolbar [data-plan-delete]{font-size:16px!important;}
 #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-3d]{background:#d7ab58!important;}
 #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-fit]{font-size:19px!important;}
 #overlay .ar-minimap.expanded .room-finish-picker[hidden]{display:none!important;}
@@ -255,7 +255,7 @@
  border-radius:14px;box-shadow:0 15px 40px #1828243a;gap:8px;
 }
 #overlay .ar-minimap.expanded .room-finish-picker strong{
- font-size:15px;color:#2e483c;
+ font-size:16px;color:#2e483c;
 }
 #overlay .ar-minimap.expanded .room-finish-picker .finish-options{
  display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:7px;
@@ -263,7 +263,7 @@
 #overlay .ar-minimap.expanded .room-finish-picker .finish-options button{
  display:grid;grid-template-columns:50px 1fr;gap:6px;align-items:center;text-align:right;
  border:2px solid #d3d5ca;min-height:57px;border-radius:9px;background:#f3f1e9;
- padding:4px 6px;font-size:13px;color:#334c3f;white-space:normal;
+ padding:4px 6px;font-size:16px;color:#334c3f;white-space:normal;
 }
 #overlay .ar-minimap.expanded .room-finish-picker .finish-options button.selected{
  border-color:#338062;background:#e7f2e8;
@@ -275,7 +275,7 @@
  display:flex;justify-content:space-between;align-items:center;gap:6px;
 }
 #overlay .ar-minimap.expanded .room-finish-picker .picker-header button{
- min-height:32px;border-radius:8px;padding:4px 10px;font-size:13px;
+ min-height:32px;border-radius:8px;padding:4px 10px;font-size:16px;
 }
 @media(max-width:400px){
  #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row{gap:2px!important;}
@@ -286,25 +286,25 @@
   grid-template-columns:minmax(70px,1fr) minmax(70px,1fr) 34px minmax(91px,1.2fr);
  }
  #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row button,
- #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row select{font-size:13px!important;}
+ #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row select{font-size:16px!important;}
 }
 
 /* Contextual TV editing keeps the upper 2-row CAD toolbar unchanged. */
 #overlay .ar-minimap.expanded .room-finish-picker .tv-settings{display:grid;gap:11px;}
 #overlay .ar-minimap.expanded .room-finish-picker .tv-group{display:grid;gap:6px;}
-#overlay .ar-minimap.expanded .room-finish-picker .tv-group b{font-size:13px;color:#445c4c;}
+#overlay .ar-minimap.expanded .room-finish-picker .tv-group b{font-size:16px;color:#445c4c;}
 #overlay .ar-minimap.expanded .room-finish-picker .tv-options{
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
 }
 #overlay .ar-minimap.expanded .room-finish-picker .tv-options button{
  min-height:42px;padding:6px 4px;border:1px solid #c1c7bd;
- border-radius:9px;background:#f1f0e9;font-size:13px;color:#3d554a;
+ border-radius:9px;background:#f1f0e9;font-size:16px;color:#3d554a;
 }
 #overlay .ar-minimap.expanded .room-finish-picker .tv-options button.selected{
  border:2px solid #36745d;background:#dbe8dc;font-weight:700;
 }
 #overlay .ar-minimap.expanded .room-finish-picker .tv-power{
- display:flex;gap:8px;align-items:center;font-size:13px;font-weight:650;color:#355345;
+ display:flex;gap:8px;align-items:center;font-size:16px;font-weight:650;color:#355345;
 }
 #overlay .ar-minimap.expanded .room-finish-picker .tv-power input{width:18px;height:18px;accent-color:#3b8567;}
 
@@ -335,17 +335,17 @@
 #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row select,
 #overlay.floor-ready .ar-minimap.expanded .room-design-toolbar .room-design-row button{
  height:41px!important;min-height:41px!important;max-height:41px!important;
- font-size:15px!important;font-weight:700!important;line-height:1.25!important;
+ font-size:16px!important;font-weight:700!important;line-height:1.25!important;
  padding:5px 5px!important;min-width:0!important;overflow:hidden!important;
  text-overflow:ellipsis!important;white-space:nowrap!important;
 }
 #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row label{
  height:41px!important;min-height:41px!important;max-height:41px!important;
  display:flex!important;align-items:center!important;justify-content:space-between!important;
- gap:5px!important;font-size:15px!important;font-weight:700!important;
+ gap:5px!important;font-size:16px!important;font-weight:700!important;
  padding:2px 7px!important;white-space:nowrap!important;min-width:0!important;
 }
-#overlay .ar-minimap.expanded .room-design-toolbar .room-design-row label span{font-size:15px!important;}
+#overlay .ar-minimap.expanded .room-design-toolbar .room-design-row label span{font-size:16px!important;}
 #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row input{
  width:62px!important;min-width:49px!important;max-width:70px!important;
  height:36px!important;min-height:36px!important;font-size:16px!important;
@@ -374,15 +374,15 @@
  #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row button,
  #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row select,
  #overlay.floor-ready .ar-minimap.expanded .room-design-toolbar .room-design-row button{
-  font-size:13px!important;height:36px!important;min-height:36px!important;max-height:36px!important;padding:2px!important;
+  font-size:16px!important;height:36px!important;min-height:36px!important;max-height:36px!important;padding:2px!important;
  }
  #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row label{
-  font-size:13px!important;height:36px!important;min-height:36px!important;max-height:36px!important;gap:2px!important;padding:1px 2px!important;
+  font-size:16px!important;height:36px!important;min-height:36px!important;max-height:36px!important;gap:2px!important;padding:1px 2px!important;
  }
- #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row label span{font-size:13px!important;}
+ #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row label span{font-size:16px!important;}
  #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row input{
   width:39px!important;min-width:34px!important;max-width:49px!important;
-  font-size:14px!important;height:32px!important;min-height:32px!important;padding:1px!important;
+  font-size:16px!important;height:32px!important;min-height:32px!important;padding:1px!important;
  }
  #overlay .ar-minimap.expanded .room-design-toolbar [data-plan-fit]{font-size:17px!important;}
  #overlay .ar-minimap.expanded .room-finish-picker{top:calc(env(safe-area-inset-top,0px) + 179px)!important;}
@@ -390,7 +390,7 @@
 
 /* v0.18.5 — future cross-app room templates, no misleading local save. */
 #overlay .ar-minimap.expanded .map-title [data-plan-templates]{
- margin-inline-start:auto;font-size:14px;min-height:35px;
+ margin-inline-start:auto;font-size:16px;min-height:35px;
  border:1px solid #a9b7aa;background:#edf4eb;color:#2e654d;
  border-radius:8px;padding:4px 10px;font-weight:700;
 }
@@ -422,11 +422,11 @@
  grid-template-columns:minmax(80px,1fr) minmax(80px,1fr) minmax(70px,.48fr) 34px!important;
  gap:3px!important;justify-content:start!important
 }
-#overlay .ar-minimap.expanded .room-design-row-main [data-plan-create]{font-size:13px!important;padding:3px!important;min-width:0!important}
+#overlay .ar-minimap.expanded .room-design-row-main [data-plan-create]{font-size:16px!important;padding:3px!important;min-width:0!important}
 #overlay .ar-minimap.expanded .room-design-toolbar .room-design-row-mode{
  display:flex!important;gap:4px!important;overflow:visible!important;height:auto!important;min-height:35px!important
 }
-#overlay .room-design-row-mode button{flex:1;min-width:0;border-radius:8px;padding:5px!important;font-size:13px!important;min-height:32px!important}
+#overlay .room-design-row-mode button{flex:1;min-width:0;border-radius:8px;padding:5px!important;font-size:16px!important;min-height:32px!important}
 #overlay .room-design-row-mode button.active{background:#b6d7c6!important}
 #overlay .room-design-toolbar [data-room-width],#overlay .room-design-toolbar [data-room-depth]{cursor:pointer;background:#fff!important;min-width:45px!important}
 #overlay .room-number-pad{position:absolute;z-index:80;inset:auto 10px 8px auto;width:min(260px,calc(100% - 20px));max-height:85%;overflow:auto;background:#f8f7f1;border:1px solid #a9bdb1;border-radius:12px;box-shadow:0 8px 30px #0004;padding:10px;pointer-events:auto}
@@ -464,7 +464,7 @@
  border-radius:7px;overflow:hidden
 }
 #overlay .ar-minimap.expanded .room-design-row-architecture button span{
- display:block!important;font-size:13px!important;line-height:1.2!important;font-weight:600!important;
+ display:block!important;font-size:16px!important;line-height:1.2!important;font-weight:600!important;
  white-space:normal!important;text-align:center!important
 }
 @media(min-width:1000px){#overlay .ar-minimap.expanded .room-design-toolbar .room-design-row-architecture{
@@ -585,7 +585,7 @@
  width:min(100%,88px)!important;height:56px!important;flex:0 0 56px!important;
 }
 #overlay.cad-active #arMiniMap .room-design-row-architecture button span{
- color:#34383a!important;font-size:13px!important;font-weight:500!important;
+ color:#34383a!important;font-size:16px!important;font-weight:500!important;
 }
 #overlay.cad-active #arMiniMap .room-number-pad:not([hidden]){z-index:500!important;pointer-events:auto!important}
 
@@ -698,7 +698,7 @@
  border:1px solid #c7cec8!important;border-radius:8px!important;
  padding:5px 6px!important;box-shadow:none!important;
  background:#fffdfa!important;color:#34483e!important;
- font-size:13px!important;font-weight:550!important;
+ font-size:16px!important;font-weight:550!important;
  text-overflow:ellipsis!important;white-space:nowrap!important;
  pointer-events:auto!important;touch-action:manipulation!important;
 }
@@ -708,7 +708,7 @@
 #overlay.cad-active #arMiniMap .room-design-toolbar [data-plan-3d]{
  min-width:113px!important;width:100%!important;
  background:#dce8df!important;border-color:#91ac9b!important;
- color:#24513b!important;font-size:14px!important;font-weight:700!important;
+ color:#24513b!important;font-size:16px!important;font-weight:700!important;
  white-space:nowrap!important;overflow:visible!important;
 }
 #overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-architecture{
@@ -722,8 +722,8 @@
 #overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-architecture button,
 #overlay.cad-active.floor-ready #arMiniMap .room-design-toolbar .room-design-row-architecture button{
  display:flex!important;flex-direction:column!important;align-items:center!important;
- justify-content:center!important;flex:0 0 81px!important;
- width:81px!important;min-width:81px!important;max-width:81px!important;
+ justify-content:center!important;flex:0 0 126px!important;
+ width:126px!important;min-width:126px!important;max-width:126px!important;
  height:68px!important;min-height:68px!important;max-height:68px!important;
  gap:2px!important;padding:4px 3px!important;
  background:#fffdfa!important;border:1px solid #d4d9d3!important;
@@ -736,13 +736,13 @@
  background:#edf3ee!important;border:1px solid #608874!important;
 }
 #overlay.cad-active #arMiniMap .room-design-row-architecture .plan-tool-thumb{
- display:block!important;width:43px!important;height:38px!important;
- min-width:0!important;min-height:0!important;max-height:38px!important;
- flex:0 0 38px!important;stroke-width:1.65!important;
+ display:block!important;width:43px!important;height:34px!important;
+ min-width:0!important;min-height:0!important;max-height:34px!important;
+ flex:0 0 34px!important;stroke-width:1.65!important;
  color:#45534b!important;pointer-events:none!important;
 }
 #overlay.cad-active #arMiniMap .room-design-row-architecture button span{
- font-size:13px!important;font-weight:500!important;line-height:1.15!important;
+ font-size:16px!important;font-weight:500!important;line-height:1.15!important;
  white-space:normal!important;overflow:hidden!important;text-overflow:ellipsis!important;
  pointer-events:none!important;
 }
@@ -997,11 +997,11 @@
     max-height: min(60dvh, calc(100dvh - 180px)) !important;
     padding: 9px !important;
   }
-  #overlay .ar-tool-sheet .ar-sheet-head strong { font-size: 15px!important; }
+  #overlay .ar-tool-sheet .ar-sheet-head strong { font-size:16px!important; }
   #overlay .ar-tool-sheet .ar-sheet-head { min-height: 32px !important; }
-  #overlay .ar-tool-sheet .ar-category-tabs button { font-size: 13px!important; padding: 5px 7px !important; min-height: 38px !important; }
+  #overlay .ar-tool-sheet .ar-category-tabs button { font-size:16px!important; padding: 5px 7px !important; min-height: 38px !important; }
   #overlay .ar-tool-sheet .catalog-tile { min-height: 66px !important; padding: 4px 3px !important; }
-  #overlay .ar-tool-sheet .catalog-tile .catalog-name { font-size: 13px!important; }
+  #overlay .ar-tool-sheet .catalog-tile .catalog-name { font-size:16px!important; }
   #overlay .ar-tool-sheet .catalog-preview { height: 42px !important; }
 }
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
@@ -1018,20 +1018,20 @@
 
 #overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet,#overlay.floor-ready:not([data-ui-orientation=landscape]) #arToolSheet.set-catalog-sheet{height:auto!important;max-height:min(480px,72dvh)!important;z-index:250!important}#overlay.cad-active #arToolSheet.set-catalog-sheet{display:flex!important;z-index:300!important}#overlay #arToolSheet.set-catalog-sheet[hidden]{display:none!important}
 
-#overlay.cad-active #arMiniMap .room-design-row-actions{display:none!important}#overlay.cad-active #arMiniMap .room-design-row-mode button{font-size:13px!important;min-height:25px!important;padding:2px 4px!important;flex:1;min-width:0}#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-undo],#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-redo]{flex:0 0 28px;font-size:17px!important}#overlay.cad-active #cadAddCatalog{display:block!important;position:absolute;z-index:299;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);pointer-events:auto;padding:7px 16px;background:#315b46;color:white;border-radius:8px;font-size:14px}#overlay:not(.cad-active) #cadAddCatalog{display:none!important}#overlay.cad-active #arToolSheet.set-catalog-sheet{z-index:300!important;bottom:calc(48px + env(safe-area-inset-bottom,0px))!important;left:8px!important;right:8px!important;max-width:860px!important;width:auto!important;top:auto!important}#overlay.cad-active #arToolSheet.set-catalog-sheet[hidden]{display:none!important}#overlay.cad-active #arMiniMap [data-plan-3d]{font-size:13px!important;min-height:28px!important;display:inline-flex!important}#overlay.cad-active #arMiniMap .room-design-row-main{flex-wrap:nowrap!important}
+#overlay.cad-active #arMiniMap .room-design-row-actions{display:none!important}#overlay.cad-active #arMiniMap .room-design-row-mode button{font-size:16px!important;min-height:25px!important;padding:2px 4px!important;flex:1;min-width:0}#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-undo],#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-redo]{flex:0 0 28px;font-size:17px!important}#overlay.cad-active #cadAddCatalog{display:block!important;position:absolute;z-index:299;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);pointer-events:auto;padding:7px 16px;background:#315b46;color:white;border-radius:8px;font-size:16px}#overlay:not(.cad-active) #cadAddCatalog{display:none!important}#overlay.cad-active #arToolSheet.set-catalog-sheet{z-index:300!important;bottom:calc(48px + env(safe-area-inset-bottom,0px))!important;left:8px!important;right:8px!important;max-width:860px!important;width:auto!important;top:auto!important}#overlay.cad-active #arToolSheet.set-catalog-sheet[hidden]{display:none!important}#overlay.cad-active #arMiniMap [data-plan-3d]{font-size:16px!important;min-height:28px!important;display:inline-flex!important}#overlay.cad-active #arMiniMap .room-design-row-main{flex-wrap:nowrap!important}
 
 /* Compact CAD toolbar: content-sized controls, then one horizontal architecture strip. */
 #overlay.cad-active #arMiniMap .room-design-toolbar{max-height:min(42dvh,250px)!important;gap:4px!important;padding:4px!important;overflow-y:auto!important}
 #overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main,#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-mode{display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:4px!important;grid-template-columns:none!important;height:auto!important;min-height:30px!important;max-height:none!important}
-#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main label{flex:0 0 auto!important;display:flex!important;align-items:center!important;width:auto!important;min-width:0!important;gap:4px!important;margin:0!important;font-size:13px!important}
-#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main input{width:53px!important;min-width:0!important;max-width:53px!important;font-size:13px!important}
-#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main button,#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-mode button{flex:0 0 auto!important;width:auto!important;min-width:29px!important;max-width:none!important;min-height:30px!important;height:30px!important;padding:3px 8px!important;font-size:13px!important;overflow:visible!important}
+#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main label{flex:0 0 auto!important;display:flex!important;align-items:center!important;width:auto!important;min-width:0!important;gap:4px!important;margin:0!important;font-size:16px!important}
+#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main input{width:65px!important;min-width:0!important;max-width:65px!important;font-size:16px!important}
+#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main button,#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-mode button{flex:0 0 auto!important;width:auto!important;min-width:29px!important;max-width:none!important;min-height:30px!important;height:30px!important;padding:3px 8px!important;font-size:16px!important;overflow:visible!important}
 #overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-mode [data-plan-undo],#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-mode [data-plan-redo]{font-size:19px!important;min-width:32px!important;padding:2px 6px!important}
-#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-mode [data-plan-3d]{min-width:64px!important;display:inline-flex!important;align-items:center;justify-content:center;font-size:13px!important}
+#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-mode [data-plan-3d]{min-width:64px!important;display:inline-flex!important;align-items:center;justify-content:center;font-size:16px!important}
 #overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-actions{display:none!important}
-#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-architecture [data-plan-delete]{flex:0 0 64px!important;width:64px!important;min-width:64px!important;max-width:64px!important;font-size:13px!important;white-space:normal!important;color:#994a40!important}
+#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-architecture [data-plan-delete]{flex:0 0 64px!important;width:64px!important;min-width:64px!important;max-width:64px!important;font-size:16px!important;white-space:normal!important;color:#994a40!important}
 
-/* App chrome typography: the surrounding interface is 16px; compact tool panels may use 13px. */
+/* App chrome typography: the surrounding interface is 16px; tool panel text uses the same minimum. */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body>header nav a,body>header nav a span,body>header #appIdentity,body>header #appSignOut,body>header .app-account-bar,.welcome-screen .chido-offline-tools button,.welcome-screen .chido-offline-tools small,body[data-route=welcome] .welcome-bottom .quick-ar{font-size:16px!important;text-shadow:none!important}
 body>header #appIdentity{max-width:min(210px,44vw)!important}body>header #appSignOut{min-height:36px!important}
