@@ -71,6 +71,19 @@ export function registerCloudMaterials(families=[],{owner='',preserveUnavailable
   }
 }
 
+// The general library is not a showroom catalog. Only the company's own
+// products, explicit set assignments, and explicitly shared accessories enter it.
+export function showroomProducts(rows=[],{companyId,companyCode,sets=[]}={}){
+ const assigned=new Set(sets.flatMap(s=>(s.products||[]).map(p=>p.id)).filter(Boolean));
+ const indexes=new Set(sets.flatMap(s=>(s.products||[]).map(p=>Number(p.catalog_index))));
+ return rows.filter(p=>{
+  if(p.active===false||(p.status&&p.status!=='live'))return false;
+  const own=!!companyId&&p.company_id===companyId;
+  const legacyOwn=!!companyCode&&!Object.hasOwn(p,'company_id')&&p.companies?.code===companyCode;
+  const shared=p.metadata?.chido_placement_kind==='accessory'&&p.metadata?.show_all_companies===true;
+  return own||legacyOwn||assigned.has(p.id)||indexes.has(Number(p.catalog_index))||shared;
+ });
+}
 export function registerCloudProducts(records=[],{unified=false}={}) {
   if (unified) { unifiedCatalogLoaded=true; liveLegacyIndexes.clear(); products.clear();productsByCode.clear();catalogInfo.clear(); }
   for(const p of records) {
@@ -88,7 +101,7 @@ export function registerCloudProducts(records=[],{unified=false}={}) {
     const status=p.status||(p.active===false?'archived':'live');
     if(unified && index>=22 && index<=32 && status==='live') liveLegacyIndexes.add(index);
     catalogInfo.set(index,{catalog_index:index,product_code:p.product_code||null,
-      name:p.name.slice(0,160),thumbnail_url:thumbnail,metadata,status});
+      name:p.name.slice(0,160),thumbnail_url:thumbnail,metadata,status,company_id:p.company_id??null,asset_path:p.live_glb_path||p.asset_path||''});
     // Legacy bundled GLBs are still loaded by imported-models.js.
     if(p.status==='archived'||p.active===false){products.delete(index);if(p.product_code)productsByCode.delete(p.product_code);continue;}
     const raw=p.asset_url||'';
