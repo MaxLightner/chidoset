@@ -37,9 +37,30 @@ async function fill(){
  const failed=results.find(result=>result.status==='rejected');
  if(failed){await caches.delete(CACHE);throw failed.reason;}
 }
-self.addEventListener('install',e=>e.waitUntil(fill()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE)await caches.delete(name);await self.clients.claim();})()));
-self.addEventListener('message',e=>{if(e.data?.type==='CHIDO_ACTIVATE_UPDATE'){e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const appWindows=windows.filter(c=>new URL(c.url).pathname===new URL('index.html',root).pathname);if(appWindows.length>1){e.ports[0]?.postMessage({ok:false});return;}e.ports[0]?.postMessage({ok:true});await self.skipWaiting();})());return;}if(e.data?.type==='CHIDO_OFFLINE_STATUS'){e.waitUntil((async()=>{const c=await caches.open(CACHE),keys=await c.keys();e.ports[0]?.postMessage({ready:STATIC_FILES.every(p=>keys.some(k=>k.url===new URL(p,root).href)),version:STATIC_VERSION});})());}});
+const appPath=new URL('index.html',root).pathname;
+const homeClient=c=>{const u=new URL(c.url);return u.pathname===appPath&&(!u.hash||u.hash==='#welcome'||u.hash==='#access');};
+const appClients=async()=> (await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>new URL(c.url).pathname===appPath);
+let autoActivate=false;
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ await fill();
+ // Older app shells may have no auto-update UI at all. Activate in a safe
+ // home-only session without depending on code cached in that old shell.
+ const windows=await appClients();
+ if(windows.every(homeClient)){autoActivate=true;await self.skipWaiting();}
+})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE)await caches.delete(name);
+ await self.clients.claim();
+ if(autoActivate){for(const client of await appClients())if(homeClient(client))try{await client.navigate(client.url);}catch{}}
+})()));
+self.addEventListener('message',e=>{
+ if(e.data?.type==='CHIDO_ACTIVATE_UPDATE'){e.waitUntil((async()=>{
+  const windows=await appClients();
+  if(windows.some(c=>!homeClient(c))){e.ports[0]?.postMessage({ok:false});return;}
+  e.ports[0]?.postMessage({ok:true});autoActivate=true;await self.skipWaiting();
+ })());return;}
+ if(e.data?.type==='CHIDO_OFFLINE_STATUS'){e.waitUntil((async()=>{const c=await caches.open(CACHE),keys=await c.keys();e.ports[0]?.postMessage({ready:STATIC_FILES.every(p=>keys.some(k=>k.url===new URL(p,root).href)),version:STATIC_VERSION});})());}
+});
 // The application is a coherent installed release; live data uses the network on demand.
 // Do not write fresh network responses into the staged release cache.
 async function networkFirst(req, fallback, {htmlAllowed=true,timeout=6500}={}){
