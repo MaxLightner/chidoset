@@ -10,9 +10,24 @@ let reloading=false;
 function reloadOnHome(){if(!reloading&&onHome()&&!document.hidden&&!preparing){reloading=true;location.reload();}}
 navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(previousController&&navigator.serviceWorker.controller!==previousController)reloadOnHome();});
 const safeToActivate=()=>onHome()&&!document.hidden&&!preparing;
+let checkLabel='';
+function showCheck(label){
+ checkLabel=label;
+ window.dispatchEvent(new Event('chido-check-status'));
+}
+async function serverVersion(){
+ const url=new URL('./offline-files.js',location.href);
+ url.searchParams.set('release-check',String(Date.now()));
+ const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});
+ const version=response.ok&&(await response.text()).match(/export\s+const\s+STATIC_VERSION\s*=\s*['"]([\w.-]+)['"]/);
+ if(!version)throw Error('نسخهٔ سرور مشخص نشد. دوباره سینک کنید.');
+ return version[1];
+}
+window.setInterval(()=>{if(onHome())checkWorkerUpdate();},300000);
 function checkWorkerUpdate(force=false){
- if(!workerReg||navigator.onLine===false||document.hidden)return;
- if(!force&&!workerReg.waiting&&Date.now()-workerUpdateCheck<300000)return;
+ if(navigator.onLine===false||document.hidden)return;
+ if(previousController&&navigator.serviceWorker?.controller&&navigator.serviceWorker.controller!==previousController){reloadOnHome();return;}
+ if(!force&&!workerReg?.waiting&&Date.now()-workerUpdateCheck<300000)return;
  void updateChido({force}).catch(error=>console.warn('CHIDO sync deferred',error));
 }
 window.addEventListener('online',()=>checkWorkerUpdate(true));
@@ -51,13 +66,30 @@ async function applyWorkerUpdate(reg){
 export function updateChido({force=false}={}){
  if(manualUpdate)return manualUpdate;
  manualUpdate=(async()=>{
-  if(navigator.onLine===false)throw Error('اینترنت در دسترس نیست.');
+  showCheck('در حال بررسی نسخهٔ برنامه…');
+  if(navigator.onLine===false)throw Error('آفلاین هستید. با اتصال اینترنت نسخه بررسی می‌شود.');
+  workerUpdateCheck=Date.now();
   const reg=await startWorker();
-  if(!reg.waiting&&!reg.installing&&(force||Date.now()-workerUpdateCheck>=300000)){workerUpdateCheck=Date.now();await reg.update();}
+  const remote=await serverVersion();
+  if(remote!==STATIC_VERSION||reg.installing||reg.waiting)showCheck('دریافت نسخهٔ '+remote+'…');
+  if(!reg.waiting&&!reg.installing&&(force||remote!==STATIC_VERSION)){
+   let timer;
+   try{await Promise.race([reg.update(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('بررسی نسخه طول کشید. دوباره سینک کنید.')),30000);})]);}
+   finally{clearTimeout(timer);}
+  }
   if(reg.installing)await awaitInstall(reg);
-  if(reg.waiting){if(safeToActivate()){await applyWorkerUpdate(reg);return 'updated';}return 'pending';}
-  return 'current';
- })().finally(()=>{manualUpdate=null;});
+  if(reg.waiting){
+   if(safeToActivate()){await applyWorkerUpdate(reg);return 'updated';}
+   showCheck('نسخهٔ جدید آماده است. پس از پایان کار در صفحهٔ اصلی فعال می‌شود.');return 'pending';
+  }
+  if(previousController&&navigator.serviceWorker.controller!==previousController){reloadOnHome();return 'updated';}
+  if(remote!==STATIC_VERSION)throw Error('نسخهٔ '+remote+' روی سرور است. نصب هنوز تأیید نشده، دوباره سینک کنید.');
+  await shellReady();
+  showCheck('نسخهٔ '+STATIC_VERSION+' به‌روز است.');return 'current';
+ })().catch(error=>{
+  showCheck(error.name==='TimeoutError'?'سرور پاسخ نداد. نسخهٔ قبلی محفوظ است.':error.message||'بررسی نسخه انجام نشد.');
+  throw error;
+ }).finally(()=>{manualUpdate=null;});
  return manualUpdate;
 }
 const notify=()=>window.dispatchEvent(new Event('chido-install-change'));
@@ -131,17 +163,19 @@ export function prepareOffline(member,progress=()=>{}){
    for(const name of await caches.keys())if(name.startsWith(PRIVATE_PREFIX)&&name!==cacheName)await caches.delete(name);
    return {...record,lease};
   }catch(error){await caches.delete(cacheName);throw error;}
- })().finally(()=>{preparing=null;if(workerReg?.waiting&&safeToActivate())queueMicrotask(()=>checkWorkerUpdate());});
+ })().finally(()=>{preparing=null;if(safeToActivate()&&(workerReg?.waiting||(previousController&&navigator.serviceWorker?.controller!==previousController)))queueMicrotask(()=>checkWorkerUpdate());});
  return preparing;
 }
 export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}={}){
  const panel=document.createElement('div');panel.className='chido-offline-tools';
  const update=document.createElement('button');update.type='button';update.className='offline-install chido-sync';update.textContent='↻ سینک';update.title='همگام‌سازی نسخه برنامه · '+STATIC_VERSION;update.setAttribute('aria-label','سینک برنامه');panel.append(update);
  const version=document.createElement('small');version.className='chido-release-label';version.textContent='نسخه '+STATIC_VERSION;panel.append(version);
- const showUpdate=()=>{update.hidden=!installed()&&!workerReg?.waiting;version.hidden=!installed();};
+ const check=document.createElement('small');check.className='offline-update-status';check.setAttribute('role','status');panel.append(check);
+ const showUpdate=()=>{update.hidden=false;version.hidden=false;check.textContent=checkLabel;check.hidden=!checkLabel;update.textContent=update.disabled?'بررسی…':'↻ سینک برنامه';};
  const listeners=new AbortController();const observer=new MutationObserver(()=>{if(!panel.isConnected){listeners.abort();observer.disconnect();}});
+ window.addEventListener('chido-check-status',showUpdate,{signal:listeners.signal});
  showUpdate();window.addEventListener('chido-worker-change',showUpdate,{signal:listeners.signal});window.addEventListener('chido-install-change',showUpdate,{signal:listeners.signal});
- update.onclick=async()=>{if(update.disabled)return;update.disabled=true;try{const result=await updateChido({force:true});if(result==='current')onMessage('برنامه همگام است.');else if(result==='pending')onMessage('سینک آماده است؛ پس از پایان کار آفلاین فعال می‌شود.');}catch(error){onMessage(error.message||'سینک انجام نشد.');}finally{update.disabled=false;showUpdate();}};
+ update.onclick=async()=>{if(update.disabled)return;update.disabled=true;showUpdate();try{await updateChido({force:true});}catch{onMessage(checkLabel);}finally{update.disabled=false;showUpdate();}};
  const install=document.createElement('button');install.type='button';install.className='offline-install';install.textContent='＋ نصب چیدو روی گوشی';panel.append(install);
  const updateInstall=()=>{install.hidden=installed()||!installPrompt;};updateInstall();window.addEventListener('chido-install-change',updateInstall,{signal:listeners.signal});install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
  if(member){

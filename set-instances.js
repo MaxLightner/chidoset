@@ -110,11 +110,33 @@ export function setLayoutState(studio,instance,{makeDefault=false}={}){
  const group=members(studio,instance.id);if(!group.length)throw Error('ست را انتخاب کن.');
  const state=studio.exportState(),frame=studio.setControllers?.get(instance.id)||marker(studio,instance.id,instance.setId,center(group)),p=frame.position,yaw=frame.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
  const used=new Set(group.map(m=>m.userData.setSlot).filter(Boolean)),counts=new Map(),groupIds=new Set(group.map(m=>m.userData.id));
- const items=state.items.map(x=>{let slot=groupIds.has(x.id)?x.setSlot:null;if(!slot){let n=(counts.get(x.index)||0)+1;while(used.has('scene:'+x.index+':'+n))n++;counts.set(x.index,n);slot='scene:'+x.index+':'+n;}used.add(slot);const dx=x.position[0]-p.x,dz=x.position[2]-p.z;return {...x,setSlot:slot,setInstanceId:null,setId:null,position:[c*dx-s*dz,x.position[1]-p.y,s*dx+c*dz],rotation:angleDelta(x.rotation,yaw)};});
- return {...state,setControllers:[],roomPlan:null,architecture:{floor:[],walls:[],windows:[]},whiteFloor:false,setPresetVersion:2,referenceFrame:'set-controller',defaultSetLayout:makeDefault,presetUpdatedAt:Date.now(),items};
+ const items=state.items.filter(x=>!x.setInstanceId||groupIds.has(x.id)).map(x=>{let slot=groupIds.has(x.id)?x.setSlot:null;if(!slot){let n=(counts.get(x.index)||0)+1;while(used.has('scene:'+x.index+':'+n))n++;counts.set(x.index,n);slot='scene:'+x.index+':'+n;}used.add(slot);const dx=x.position[0]-p.x,dz=x.position[2]-p.z;return {...x,setSlot:slot,setInstanceId:null,setId:null,position:[c*dx-s*dz,x.position[1]-p.y,s*dx+c*dz],rotation:angleDelta(x.rotation,yaw)};});
+ return {...state,cloudProducts:(state.cloudProducts||[]).filter(p=>items.some(i=>i.index===p.catalog_index)),setControllers:[],roomPlan:null,architecture:{floor:[],walls:[],windows:[]},whiteFloor:false,setPresetVersion:2,referenceFrame:'set-controller',defaultSetLayout:makeDefault,presetUpdatedAt:Date.now(),items};
 }
 export function setColorState(studio,instance){return {version:3,items:members(studio,instance.id).map(m=>({slot:m.userData.setSlot,index:m.userData.index,tint:m.userData.tint||null,fabric:m.userData.fabric||null,materialStyles:structuredClone(m.userData.materialStyles||{}),materialSlotStyles:structuredClone(m.userData.materialSlotStyles||{})}))};}
-export async function applySetColor(studio,instance,record){const map=record.material_map||{},group=members(studio,instance.id);let n=0;const legacy=slots(map.items||[]);for(const m of group){const d=m.userData,spec=map.version===3?map.items?.find(x=>x.slot===d.setSlot&&x.index===d.index):map.version===2?legacy.find(x=>x.slot===d.setSlot&&x.index===d.index):map[String(d.index)];if(!spec)continue;if(d.loadPromise)await d.loadPromise;if(d.disposed||!studio.items.includes(m))continue;if(spec.tint||(!map.version&&spec.color))studio.tintItem(m,spec.tint||spec.color);if(spec.fabric)studio.setSofaFabric(spec.fabric,m);for(const [role,style] of Object.entries(spec.materialStyles||{}))await studio.setMaterialStyle(role,style,m);for(const [index,style] of Object.entries(spec.materialSlotStyles||{}))await studio.setMaterialSlotStyle(Number(index),style,m);n++;}studio.changed();return n;}
+export async function applySetColor(studio,instance,record){
+ const map=record.material_map||{},group=members(studio,instance.id),legacy=slots(map.items||[]);
+ let n=0;
+ const ensure=async work=>{if(await work===false)throw Error('اعمال رنگ‌بندی کامل نشد. دوباره تلاش کنید.');};
+ for(const m of group){
+  const d=m.userData,spec=map.version===3?map.items?.find(x=>x.slot===d.setSlot&&x.index===d.index):map.version===2?legacy.find(x=>x.slot===d.setSlot&&x.index===d.index):map[String(d.index)];
+  if(!spec)continue;
+  if(d.loadPromise)await d.loadPromise;
+  if(d.disposed||!studio.items.includes(m))continue;
+  if(d.loadError)throw Error('مدل برای اعمال رنگ‌بندی بارگذاری نشده است.');
+  // A saved v3 sample describes the whole material selection, including original slots.
+  if(map.version===3){
+   for(const index of Object.keys(d.materialSlotStyles||{}))if(!spec.materialSlotStyles?.[index])await ensure(studio.setMaterialSlotStyle(Number(index),null,m));
+   for(const role of Object.keys(d.materialStyles||{}))if(!spec.materialStyles?.[role])await ensure(studio.setMaterialStyle(role,null,m));
+  }
+  if(spec.tint||(!map.version&&spec.color))studio.tintItem(m,spec.tint||spec.color);
+  if(spec.fabric&&spec.fabric!==d.fabric)studio.setSofaFabric(spec.fabric,m);
+  for(const [role,style] of Object.entries(spec.materialStyles||{}))await ensure(studio.setMaterialStyle(role,style,m));
+  for(const [index,style] of Object.entries(spec.materialSlotStyles||{}))await ensure(studio.setMaterialSlotStyle(Number(index),style,m));
+  n++;
+ }
+ studio.changed();return n;
+}
 export function planThumbnail(record){
  const items=(record?.scene_state?.items||[]).filter(x=>!x.hidden&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation));
  if(!items.length)return '<svg viewBox="0 0 100 64"><text x="50" y="36" text-anchor="middle" font-size="13">پلان</text></svg>';

@@ -32,14 +32,16 @@ async function fill(){
   const path=paths.shift(),url=new URL(path,root),old=prior?await prior.match(url.href):null;
   // New/changed files must come from the server; only a declared unchanged file may be copied blindly.
   const res=old&&changed&&!changed.has(path)?old:await fetchStatic(path,url,changed?null:old);
+  if(path==='offline-files.js'&&!(await res.clone().text()).includes("STATIC_VERSION='"+STATIC_VERSION+"'"))throw Error('Release changed during installation');
   await cache.put(url.href,res);
  }}));
  const failed=results.find(result=>result.status==='rejected');
  if(failed){await caches.delete(CACHE);throw failed.reason;}
 }
 const appPath=new URL('index.html',root).pathname;
-const homeClient=c=>{const u=new URL(c.url);return u.pathname===appPath&&(!u.hash||u.hash==='#welcome'||u.hash==='#access');};
-const appClients=async()=> (await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>new URL(c.url).pathname===appPath);
+const isApp=u=>u.origin===root.origin&&(u.pathname===appPath||(u.hostname==='app.chidoset.ir'&&u.pathname===root.pathname));
+const homeClient=c=>{const u=new URL(c.url);return isApp(u)&&(!u.hash||u.hash==='#welcome'||u.hash==='#access');};
+const appClients=async()=> (await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>isApp(new URL(c.url)));
 let autoActivate=false;
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  await fill();
@@ -85,9 +87,11 @@ self.addEventListener('fetch',event=>{
  // The marketing website at / and /website/ must always go directly to its host.
  // The installed PWA starts at /index.html; never substitute it for the marketing site.
  if(u.origin===root.origin&&req.mode==='navigate'){
-  if(u.pathname!==new URL('index.html',root).pathname)return;
+  if(!isApp(u))return;
   event.respondWith(releaseFile(req,new URL('index.html',root).href,true));return;
  }
+ // Never satisfy the release probe from the installed shell.
+ if(u.origin===root.origin&&u.pathname===new URL('offline-files.js',root).pathname&&u.searchParams.has('release-check'))return;
  if(u.origin===root.origin&&files.has(u.pathname)){
   event.respondWith(releaseFile(req,canonical(u),u.pathname.endsWith('.html')));return;
  }

@@ -8,6 +8,31 @@ async function database(){return new Promise((resolve,reject)=>{const request=in
 async function operation(mode,action){const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('records',mode),req=action(tx.objectStore('records'));tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
 export const readRecord=()=>operation('readonly',s=>s.get(KEY));
 export const writeRecord=value=>operation('readwrite',s=>s.put(value,KEY));
+// Update only presets in an existing prepared library. Never rewrite the lease
+// or resurrect an account that signed out during a network request.
+export async function cachePresets(owner,sets){
+ if(!owner||!sets.length)return;
+ const byId=new Map(sets.map(s=>[s.id,s]));
+ await operation('readwrite',store=>{
+  const req=store.get(KEY);
+  req.onsuccess=()=>{
+   const record=req.result;
+   if(!record?.ready||record.owner!==owner||!record.catalog?.sets)return;
+   let changed=false;
+   for(const cached of record.catalog.sets){
+    const latest=byId.get(cached.id);
+    if(!latest)continue;
+    for(const field of ['layouts','colorways']){
+     if(Array.isArray(latest[field])&&JSON.stringify(cached[field])!==JSON.stringify(latest[field])){
+      cached[field]=latest[field];changed=true;
+     }
+    }
+   }
+   if(changed)store.put(record,KEY);
+  };
+  return req;
+ });
+}
 export const deleteRecord=()=>operation('readwrite',s=>s.delete(KEY));
 export async function verifyOfflineGrant(grant,{device,now=Date.now(),lastSeen=0}={}){
  try{

@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261212-sync11';
+export const STATIC_VERSION='20261212-sync12';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -189,9 +189,10 @@ export const STATIC_FILES=[
 ];
 
 // Release delta is valid only for this exact target. Older/unknown versions revalidate.
-const repairFiles=['offline-files.js','offline-ui.js','chido-sw.js','index.html'];
+const repairFiles=['material-panel.js','app.js','app-bootstrap.js','set-instances.js','offline-store.js','offline-files.js','offline-ui.js','chido-sw.js','index.html'];
 const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261212-sync11',bases:{
+export const STATIC_DELTA=Object.freeze({target:'20261212-sync12',bases:{
+ '20261212-sync11':repairFiles,
  '20261212-layout10':repairFiles,
  '20261212-font9':[...repairFiles,...layoutFiles],
  '20261212-sync8':[...repairFiles,...layoutFiles,'cloud.css','room-designer.css'],
