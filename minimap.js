@@ -351,7 +351,7 @@ export class LiveMiniMap{
     if(!mesh)return;
     let delta=Math.atan2(b.y-a.y,b.x-a.x)-g.startAngle;
     delta=Math.atan2(Math.sin(delta),Math.cos(delta));
-    s.select(mesh);s.rotate((g.rotation+delta)*180/Math.PI);
+    s.select(mesh);s.rotate((g.rotation-delta)*180/Math.PI);
    }else if(g.type==='pinch'){
     this.zoom=clamp(g.zoom*len(a,b)/Math.max(20,g.distance),.55,7);
     const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
@@ -507,8 +507,8 @@ export class LiveMiniMap{
    const id=mesh.userData.id,index=mesh.userData.index,wall=index>=16&&index<=21;
    const selected=mesh===studio.selected,isRug=index===7;
    const color=selected?'#478a80':wall?'#a47b63':isRug?'#e2caa9':[0,1,3,22,23,24].includes(index)?'#bda691':'#879d8d';
-   const title=esc(mesh.userData.product.name),caption=this.expanded?'<text text-anchor="middle" y="'+(-d*50-12)+'" font-size="16" fill="#655749" transform="rotate('+(-angle*180/Math.PI)+')">'+title+'</text>':'';
-   return '<g data-object-id="'+id+'" aria-label="'+title+'" transform="translate('+x*100+' '+z*100+') rotate('+angle*180/Math.PI+')" style="cursor:grab;opacity:'+(mesh.visible?1:.4)+'">'+
+   const title=esc(mesh.userData.product.name),caption=this.expanded?'<text text-anchor="middle" y="'+(-d*50-12)+'" font-size="16" fill="#655749" transform="rotate('+(angle*180/Math.PI)+')">'+title+'</text>':'';
+   return '<g data-object-id="'+id+'" aria-label="'+title+'" transform="translate('+x*100+' '+z*100+') rotate('+(-angle*180/Math.PI)+')" style="cursor:grab;opacity:'+(mesh.visible?1:.4)+'">'+
     '<rect x="'+(-w*50)+'" y="'+(-d*50)+'" width="'+w*100+'" height="'+Math.max(wall?6:4,d*100)+'" rx="'+(isRug?1:4)+'" fill="'+color+'" stroke="'+(selected?'#245b53':'#786b60')+'" stroke-width="'+(selected?4:1.6)+'"/>'+caption+'</g>';
   }).join('');
   this.svg.innerHTML=gridPattern+'<rect x="'+left*100+'" y="'+top*100+'" width="'+width*100+'" height="'+height*100+'" fill="url(#chido-plan-grid)"/>'+grid+architecture+marks+objects;
