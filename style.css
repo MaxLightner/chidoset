@@ -1651,7 +1651,7 @@ body[data-route=welcome] .chido-offline-tools{top:max(7px,env(safe-area-inset-to
 #overlay #arToolSheet.set-preset-sheet:not([hidden]){z-index:250!important;left:8px!important;right:8px!important;width:auto!important;max-width:620px!important;margin:0 auto!important;bottom:calc(58px + env(safe-area-inset-bottom,0px))!important;max-height:min(60dvh,440px)!important;overflow:hidden!important}
 #overlay #arToolSheet.set-preset-sheet #arSheetContent{display:flex!important;flex-direction:column;gap:6px;min-height:0;overflow:auto!important}
 #overlay .preset-content{min-width:0;min-height:0;overflow:auto;font-size:16px;padding:3px}
-#overlay .layout-presets{width:100%;gap:6px!important;scroll-snap-type:x mandatory;overflow-x:auto!important}
+#overlay .layout-presets{width:100%;gap:6px!important;scroll-snap-type:none;overflow-x:hidden!important}
 #overlay .layout-presets button{flex:0 0 calc((100% - 12px)/3)!important;width:calc((100% - 12px)/3)!important;min-width:0!important;min-height:0!important;aspect-ratio:1.3;scroll-snap-align:start;padding:3px!important}
 #overlay .layout-presets button svg{width:100%!important;height:100%!important}
 #overlay .color-presets{display:flex!important;flex-direction:column!important;overflow-x:hidden!important;overflow-y:auto!important;max-height:34dvh!important;gap:5px!important}
@@ -1733,15 +1733,31 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #overlay #arToolSheet.set-preset-sheet .color-presets{max-height:none!important;overflow-y:visible!important;touch-action:pan-x pan-y!important}
 #overlay #arToolSheet.set-preset-sheet .layout-presets{touch-action:pan-x pan-y!important}
 
-/* Compact preset header: tabs and manager actions share one row when space permits. */
-#overlay #arToolSheet.set-preset-sheet .ar-sheet-head{justify-content:flex-end!important;min-height:20px!important}
-#overlay #arToolSheet.set-preset-sheet #arSheetTitle:empty{display:none!important}
-#overlay #arToolSheet.set-preset-sheet #arSheetContent{display:flex!important;flex-wrap:wrap;flex-direction:row;align-items:center;gap:4px!important}
-#overlay #arToolSheet.set-preset-sheet .preset-tabs{flex:0 0 auto!important;margin:0!important}
-#overlay #arToolSheet.set-preset-sheet .preset-admin{flex:1 1 auto;justify-content:flex-end;margin:0!important}
-#overlay #arToolSheet.set-preset-sheet .preset-content{flex:1 0 100%;width:100%;padding:2px!important}
+/* Presets have a single top toolbar and one vertical scrolling surface.
+   Three layout cards per row, including on narrow screens. */
+#arPresetHeader[hidden]{display:none!important}
+#overlay #arToolSheet.set-preset-sheet:not([hidden]){max-width:760px!important;overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y!important}
+#overlay #arToolSheet.set-preset-sheet .ar-sheet-head{display:flex!important;flex-direction:row!important;direction:rtl;justify-content:space-between!important;align-items:center!important;min-height:34px!important;height:auto!important;gap:4px!important;padding:0 0 4px!important;margin:0 0 4px!important}
+#overlay #arToolSheet.set-preset-sheet #arSheetTitle{display:none!important}
+#overlay #arToolSheet.set-preset-sheet #arPresetHeader{display:flex;flex:1 1 0;min-width:0;flex-flow:row wrap;align-items:center;gap:4px;overflow:visible;touch-action:pan-y}
+#overlay #arToolSheet.set-preset-sheet #arSheetClose{flex:0 0 24px;height:32px!important;min-height:32px!important}
+#overlay #arToolSheet.set-preset-sheet #arSheetContent{display:block!important;overflow:visible!important}
+#overlay #arToolSheet.set-preset-sheet .preset-tabs{display:flex!important;flex:0 0 auto!important;overflow:visible!important;margin:0!important;touch-action:pan-y!important}
+#overlay #arToolSheet.set-preset-sheet .preset-admin{flex:1 1 auto;justify-content:flex-start;margin:0!important;gap:3px!important}
+#overlay #arToolSheet.set-preset-sheet .preset-content{width:100%;padding:0!important;box-sizing:border-box;overflow:visible!important}
 #overlay #arToolSheet.set-preset-sheet .preset-content>small:empty{display:none!important}
-#overlay #arToolSheet.set-preset-sheet .layout-presets{overflow-x:auto!important;overflow-y:hidden!important}
+#overlay #arToolSheet.set-preset-sheet .layout-presets{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:row;gap:6px!important;
+ width:100%;max-width:100%;height:auto!important;max-height:none!important;min-width:0;
+ overflow:visible!important;scroll-snap-type:none!important;touch-action:pan-y!important;box-sizing:border-box;
+}
+#overlay #arToolSheet.set-preset-sheet .layout-presets button{
+ display:grid!important;grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-items:center;
+ flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ height:auto!important;aspect-ratio:1.3;min-height:0!important;box-sizing:border-box;scroll-snap-align:none!important;overflow:hidden;
+}
+#overlay #arToolSheet.set-preset-sheet .layout-presets button svg{width:100%!important;height:100%!important;min-height:0;max-height:100%;display:block}
+#overlay #arToolSheet.set-preset-sheet .color-presets{overflow:visible!important;touch-action:pan-y!important}
 
 #resetVirtualView{display:none;white-space:nowrap;font:inherit;font-size:16px;min-height:32px;padding:3px 8px;border:1px solid #a8b3aa;border-radius:7px;background:#f4f0e5;color:#284c40}
 #overlay.virtual-mode #resetVirtualView{display:inline-flex;align-items:center;justify-content:center}
