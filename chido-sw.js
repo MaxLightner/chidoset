@@ -1,7 +1,7 @@
-import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from './offline-files.js';
+import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from './offline-files.js?v=20261212font16';
 import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js';
 // Include the release in the worker entry so installed clients also detect CSS-only changes.
-// 20261212-font15
+// 20261212-font16
 const CACHE='chido-app-'+STATIC_VERSION,root=new URL('./',self.location.href),files=new Set(STATIC_FILES.map(p=>new URL(p,root).pathname));
 const canonical=u=>new URL(u.pathname,u.origin).href;
 // Stage a complete version; never overwrite the previous working app on a failed download.
@@ -10,7 +10,10 @@ async function fetchStatic(path,url,previous=null){
  for(let attempt=0;attempt<3;attempt++){
   try{
    const etag=previous?.headers.get('ETag');
-   const res=await fetch(url.href,{cache:'no-store',headers:etag?{'If-None-Match':etag}:{},signal:AbortSignal.timeout(30000)});
+   // Cache under the stable key but request the files of this specific release.
+   const download=new URL(url.href);
+   if(!previous && /\.(?:js|css|html|webmanifest)$/.test(path))download.searchParams.set('release',STATIC_VERSION);
+   const res=await fetch(download.href,{cache:'no-store',headers:etag?{'If-None-Match':etag}:{},signal:AbortSignal.timeout(30000)});
    if(res.status===304&&previous)return previous;
    if(!res.ok)throw Error('HTTP '+res.status+' for '+path);
    if(!path.endsWith('.html')&&/text\/html/i.test(res.headers.get('Content-Type')||''))throw Error('Unexpected HTML for '+path);

@@ -1,5 +1,5 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261212font15';
-import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js?v=20261212font15';
+import {STATIC_VERSION} from './offline-files.js?v=20261212font16';
+import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js?v=20261212font16';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
@@ -69,13 +69,17 @@ export function updateChido({force=false}={}){
   showCheck('در حال بررسی نسخهٔ برنامه…');
   if(navigator.onLine===false)throw Error('آفلاین هستید. با اتصال اینترنت نسخه بررسی می‌شود.');
   workerUpdateCheck=Date.now();
-  const reg=await startWorker();
+  let reg=await startWorker();
   const remote=await serverVersion();
   if(remote!==STATIC_VERSION||reg.installing||reg.waiting)showCheck('دریافت نسخهٔ '+remote+'…');
   if(!reg.waiting&&!reg.installing&&(force||remote!==STATIC_VERSION)){
    let timer;
    try{await Promise.race([reg.update(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('بررسی نسخه طول کشید. دوباره سینک کنید.')),30000);})]);}
    finally{clearTimeout(timer);}
+  }
+  if(remote!==STATIC_VERSION&&!reg.waiting&&!reg.installing&&navigator.serviceWorker?.register&&navigator.serviceWorker.controller===previousController){
+   // A CDN may still serve unchanged bytes at the worker's stable URL.
+   reg=await navigator.serviceWorker.register('./chido-sw.js?release='+encodeURIComponent(remote),{type:'module',scope:'./',updateViaCache:'none'});
   }
   if(reg.installing)await awaitInstall(reg);
   if(reg.waiting){
@@ -106,7 +110,7 @@ export async function installChido(){
 }
 export function startWorker(){
  if(!('serviceWorker' in navigator)||!isSecureContext)return Promise.reject(Error('مرورگر از نصب آفلاین پشتیبانی نمی‌کند.'));
- if(!registration)registration=navigator.serviceWorker.register('./chido-sw.js',{type:'module',scope:'./',updateViaCache:'none'}).then(trackWorker).catch(error=>{registration=null;throw error;});
+ if(!registration)registration=navigator.serviceWorker.getRegistration('./').then(reg=>reg?.active?reg:navigator.serviceWorker.register('./chido-sw.js?release='+encodeURIComponent(STATIC_VERSION),{type:'module',scope:'./',updateViaCache:'none'})).then(trackWorker).catch(error=>{registration=null;throw error;});
  return registration;
 }
 void startWorker().catch(error=>console.warn('CHIDO offline shell unavailable',error));

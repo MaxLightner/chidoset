@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>به‌روزرسانی چیدو</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f5ef;color:#264b39;font:17px/1.8 Tahoma,sans-serif;display:grid;min-height:95svh;place-items:center}main{width:min(95%,440px);padding:24px}h1{font-size:23px}button,a{font:inherit;color:inherit}button{background:#28533d;color:white;border:0;border-radius:8px;min-height:48px;padding:5px 20px;cursor:pointer}button:disabled{opacity:.6}a{margin:12px}p{overflow-wrap:anywhere}
+</style></head><body><main><strong>CHIDO</strong><h1>به‌روزرسانی چیدو</h1>
+<p>اگر نسخهٔ نصب‌شده به‌روز نمی‌شود، به صفحهٔ اصلی چیدو برگردید، سپس در این صفحه سینک را بزنید.</p>
+<button>سینک برنامه</button><a href="./index.html#welcome">ورود به چیدو</a>
+<p role="status"></p></main>
+<script>
+const statusLine=document.querySelector('[role=status]'),button=document.querySelector('button');
+button.onclick=async()=>{
+ button.disabled=true;
+ statusLine.textContent='در حال بررسی نسخهٔ سرور…';
+ try{
+  const response=await fetch('./offline-files.js?release-check='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const v=response.ok&&(await response.text()).match(/STATIC_VERSION\s*=\s*['"]([\w.-]+)['"]/)?.[1];
+  if(!v)throw Error();
+  statusLine.textContent='دریافت نسخهٔ '+v+'…';
+  const reg=await navigator.serviceWorker.register('./chido-sw.js?release='+encodeURIComponent(v),{scope:'./',type:'module',updateViaCache:'none'});
+  const worker=reg.installing||reg.waiting||reg.active;
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>finish(false),150000);
+   function finish(ok){clearTimeout(timer);worker.removeEventListener('statechange',check);ok?resolve():reject(Error());}
+   function check(){if(worker.state==='activated')finish(true);else if(worker.state==='redundant')finish(false);else if(worker.state==='installed')statusLine.textContent='برای فعال شدن نسخه، سایر پنجره‌های چیدو را پس از ذخیرهٔ کار ببندید.';}
+   worker.addEventListener('statechange',check);check();
+  });
+  const state=await new Promise((resolve,reject)=>{
+   const channel=new MessageChannel(),timer=setTimeout(()=>reject(Error()),10000);
+   channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data);};
+   worker.postMessage({type:'CHIDO_OFFLINE_STATUS'},[channel.port2]);
+  });
+  if(state?.version!==v||!state.ready)throw Error();
+  statusLine.textContent='نسخهٔ '+v+' آماده است.';
+ }catch{statusLine.textContent='نصب نسخه تأیید نشد. اتصال را بررسی و دوباره تلاش کنید.';}
+ finally{button.disabled=false;}
+};
+</script></body></html>
