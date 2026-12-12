@@ -82,7 +82,10 @@ export function updateChido({force=false}={}){
    if(safeToActivate()){await applyWorkerUpdate(reg);return 'updated';}
    showCheck('نسخهٔ جدید آماده است. پس از پایان کار در صفحهٔ اصلی فعال می‌شود.');return 'pending';
   }
-  if(previousController&&navigator.serviceWorker.controller!==previousController){reloadOnHome();return 'updated';}
+  if(previousController&&navigator.serviceWorker.controller!==previousController){
+   if(!safeToActivate()){showCheck('نسخهٔ جدید با بازگشت به صفحهٔ اصلی فعال می‌شود.');return 'pending';}
+   reloadOnHome();return 'updated';
+  }
   if(remote!==STATIC_VERSION)throw Error('نسخهٔ '+remote+' روی سرور است. نصب هنوز تأیید نشده، دوباره سینک کنید.');
   await shellReady();
   showCheck('نسخهٔ '+STATIC_VERSION+' به‌روز است.');return 'current';
@@ -171,7 +174,7 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}=
  const update=document.createElement('button');update.type='button';update.className='offline-install chido-sync';update.textContent='↻ سینک';update.title='همگام‌سازی نسخه برنامه · '+STATIC_VERSION;update.setAttribute('aria-label','سینک برنامه');panel.append(update);
  const version=document.createElement('small');version.className='chido-release-label';version.textContent='نسخه '+STATIC_VERSION;panel.append(version);
  const check=document.createElement('small');check.className='offline-update-status';check.setAttribute('role','status');panel.append(check);
- const showUpdate=()=>{update.hidden=false;version.hidden=false;check.textContent=checkLabel;check.hidden=!checkLabel;update.textContent=update.disabled?'بررسی…':'↻ سینک برنامه';};
+ const showUpdate=()=>{update.hidden=false;version.hidden=checkLabel.includes(STATIC_VERSION)&&checkLabel.includes('به‌روز است');check.textContent=checkLabel;check.hidden=!checkLabel;update.textContent=update.disabled?'بررسی…':'↻ سینک برنامه';};
  const listeners=new AbortController();const observer=new MutationObserver(()=>{if(!panel.isConnected){listeners.abort();observer.disconnect();}});
  window.addEventListener('chido-check-status',showUpdate,{signal:listeners.signal});
  showUpdate();window.addEventListener('chido-worker-change',showUpdate,{signal:listeners.signal});window.addEventListener('chido-install-change',showUpdate,{signal:listeners.signal});

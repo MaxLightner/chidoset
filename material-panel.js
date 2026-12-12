@@ -4,10 +4,10 @@ import {listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=0.19.4';
 
 const activePanels=new WeakMap();
-async function applyTracked(studio,index,style,mesh){
+async function applyTracked(studio,slotIndex,style,mesh){
  const data=mesh.userData;
  data.pendingMaterialChanges=(data.pendingMaterialChanges||0)+1;
- try{return await studio.setMaterialSlotStyle(index,style,mesh);}
+ try{return await studio.setMaterialSlotStyle(slotIndex,style,mesh);}
  finally{data.pendingMaterialChanges--;}
 }
 

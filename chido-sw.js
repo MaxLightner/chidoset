@@ -39,6 +39,7 @@ async function fill(){
  if(failed){await caches.delete(CACHE);throw failed.reason;}
 }
 const appPath=new URL('index.html',root).pathname;
+// Include the app subdomain root, where Cloudflare serves the same entry point.
 const isApp=u=>u.origin===root.origin&&(u.pathname===appPath||(u.hostname==='app.chidoset.ir'&&u.pathname===root.pathname));
 const homeClient=c=>{const u=new URL(c.url);return isApp(u)&&(!u.hash||u.hash==='#welcome'||u.hash==='#access');};
 const appClients=async()=> (await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>isApp(new URL(c.url)));
