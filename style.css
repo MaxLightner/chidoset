@@ -1732,3 +1732,13 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #overlay #arToolSheet.set-preset-sheet .preset-tabs{margin-bottom:6px;touch-action:pan-x pan-y!important}
 #overlay #arToolSheet.set-preset-sheet .color-presets{max-height:none!important;overflow-y:visible!important;touch-action:pan-x pan-y!important}
 #overlay #arToolSheet.set-preset-sheet .layout-presets{touch-action:pan-x pan-y!important}
+
+/* Compact preset header: tabs and manager actions share one row when space permits. */
+#overlay #arToolSheet.set-preset-sheet .ar-sheet-head{justify-content:flex-end!important;min-height:20px!important}
+#overlay #arToolSheet.set-preset-sheet #arSheetTitle:empty{display:none!important}
+#overlay #arToolSheet.set-preset-sheet #arSheetContent{display:flex!important;flex-wrap:wrap;flex-direction:row;align-items:center;gap:4px!important}
+#overlay #arToolSheet.set-preset-sheet .preset-tabs{flex:0 0 auto!important;margin:0!important}
+#overlay #arToolSheet.set-preset-sheet .preset-admin{flex:1 1 auto;justify-content:flex-end;margin:0!important}
+#overlay #arToolSheet.set-preset-sheet .preset-content{flex:1 0 100%;width:100%;padding:2px!important}
+#overlay #arToolSheet.set-preset-sheet .preset-content>small:empty{display:none!important}
+#overlay #arToolSheet.set-preset-sheet .layout-presets{overflow-x:auto!important;overflow-y:hidden!important}
