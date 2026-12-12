@@ -57,7 +57,19 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  if(windows.every(homeClient)){await self.skipWaiting();}
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
- for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE)await caches.delete(name);
+ for(const name of await caches.keys())if(name.startsWith('chido-app-')&&name!==CACHE){
+  try{
+   const prior=await caches.open(name),assets=await caches.open('chido-public-assets-v1');
+   for(const key of await prior.keys()){
+    const url=new URL(key.url);
+    if(!files.has(url.pathname)&&/\/assets\/(chido|library)\//.test(url.pathname)){
+     const existing=await assets.match(key);
+     if(!existing){const response=await prior.match(key);if(response)await assets.put(key,response);}
+    }
+   }
+  }catch(error){console.warn('Prior asset cache migration failed',error);}
+  await caches.delete(name);
+ }
  await self.clients.claim();
  // The page reloads on controllerchange. Never wait for navigation inside activation.
 })()));
