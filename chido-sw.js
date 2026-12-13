@@ -23,7 +23,10 @@ async function verified(path,response){
  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===expected;
 }
 const marker=new URL('__chido_release_verified__',root).href;
-const clientReleases=new Map();
+const PIN_CACHE='chido-client-releases-v1';
+const pinKey=id=>new URL('__chido_client_release__/'+encodeURIComponent(id),root).href;
+async function pin(id,release){if(id)await (await caches.open(PIN_CACHE)).put(pinKey(id),new Response(release));}
+async function pinned(id){if(!id)return null;const value=await (await caches.open(PIN_CACHE)).match(pinKey(id));return value?await value.text():null;}
 // Stage a complete version; never overwrite the previous working app on a failed download.
 async function fetchStatic(path,url,previous=null){
  if(previous&&await verified(path,previous))return previous;
@@ -77,14 +80,26 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const older=(await caches.keys()).filter(name=>name.startsWith('chido-app-')&&name!==CACHE);
- // Keep one previous coherent release for already-open clients until next update.
- const keep=older.length?older[older.length-1]:null;
- for(const name of older)if(name!==keep){
+ const previous=older.length?older[older.length-1]:null;
+ const existing=await appClients(),live=new Set(existing.map(client=>client.id)),needed=new Set();
+ // Persist pins across worker termination/restart, not just in worker memory.
+ for(const client of existing){
+  const old=await pinned(client.id);
+  const selected=old&&older.includes(old)?old:previous;
+  if(selected){await pin(client.id,selected);needed.add(selected);}
+ }
+ const pins=await caches.open(PIN_CACHE);
+ for(const key of await pins.keys()){
+  const id=decodeURIComponent(new URL(key.url).pathname.split('/').pop());
+  if(!live.has(id))await pins.delete(key);
+ }
+ if(previous)needed.add(previous); // rollback safety, even with no open app
+ for(const name of older)if(!needed.has(name)){
   try{
    const prior=await caches.open(name),assets=await caches.open('chido-public-assets-v1');
    for(const key of await prior.keys()){
     const url=new URL(key.url);
-    if(!files.has(url.pathname)&&/\/assets\/(chido|library)\//.test(url.pathname)){
+    if(!files.has(url.pathname)&&/\\/assets\\/(chido|library)\\//.test(url.pathname)){
      const existing=await assets.match(key);
      if(!existing){const response=await prior.match(key);if(response)await assets.put(key,response);}
     }
@@ -92,8 +107,6 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
   }catch(error){console.warn('Prior asset cache migration failed',error);}
   await caches.delete(name);
  }
- const existing=await appClients();
- for(const client of existing)if(keep)clientReleases.set(client.id,keep);
  await self.clients.claim();
  // The page reloads on controllerchange. Never wait for navigation inside activation.
 })()));
@@ -135,13 +148,15 @@ self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET')return;const u=new URL(req.url);
  if(u.origin===root.origin&&req.mode==='navigate'){
   if(!isApp(u))return;
-  if(event.resultingClientId)clientReleases.set(event.resultingClientId,CACHE);
-  event.respondWith(releaseFile(req,new URL('index.html',root).href,true));return;
+  event.respondWith((async()=>{
+   await pin(event.resultingClientId,CACHE);
+   return releaseFile(req,new URL('index.html',root).href,true);
+  })());return;
  }
  // No SW cache use for public website, login, admin or company clients.
  if(u.origin===root.origin&&u.pathname===new URL('offline-files.js',root).pathname&&u.searchParams.has('release-check'))return;
- if(u.origin===root.origin&&files.has(u.pathname)){
-  scoped(event,()=>releaseFile(req,canonical(u),u.pathname.endsWith('.html'),clientReleases.get(event.clientId)||CACHE));return;
+ if(u.origin===root.origin&&(files.has(u.pathname)||(/\.(?:m?js|css)$/.test(u.pathname)&&(!u.pathname.slice(root.pathname.length).includes('/')||u.pathname.startsWith(new URL('vendor/',root).pathname))))){
+  scoped(event,async()=>releaseFile(req,canonical(u),u.pathname.endsWith('.html'),await pinned(event.clientId)||CACHE));return;
  }
  // Bundled product assets are demand-loaded too; keep their own versioned
  // cache separate from the small program shell.
