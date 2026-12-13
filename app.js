@@ -6,8 +6,8 @@ import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails}
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261213cache23';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261213view24';
-import {cacheCatalogSnapshot,cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261213cache23';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261213sets27';
+import {cacheCatalogSnapshot,cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey,cacheMaterialSnapshot} from './offline-store.js?v=20261213cache23';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog,materialAssetKeys} from './offline-ui.js?v=20261213sets27';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -26,7 +26,7 @@ import {LiveMiniMap} from './minimap.js?v=20261211showroom2';
 import {defaultRoomPlan} from './room-plan.js?v=20261211showroom2';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
 let catalogRefreshAt=0,refreshingCatalog=null;
@@ -296,8 +296,9 @@ async function appMembership(){
   offlineAccess=false;return member;
  }catch(error){if(temporaryNetworkError(error))return offline();throw error;}
 }
-window.addEventListener('online',()=>{membershipCheckedAt=0;catalogRefreshAt=0;if(studio){void refreshCatalogIfNeeded().then(()=>studio?.retryMissingMaterials?.());}else void refreshCatalogIfNeeded();});
-window.addEventListener('offline',()=>{membershipCheckedAt=0;catalogRefreshAt=0;});
+window.addEventListener('online',()=>{membershipCheckedAt=0;catalogRefreshAt=0;if(studio){void refreshCatalogIfNeeded().then(()=>studio?.retryMissingMaterials?.());}else if(cloudMembership)void refreshCatalogIfNeeded();else void render();});
+window.addEventListener('offline',()=>{membershipCheckedAt=0;catalogRefreshAt=0;persistDraft();});
+window.addEventListener('chido-catalog-sync',()=>void refreshCloudSets({force:true}).catch(error=>toast(error.message||'همگام‌سازی ناموفق بود.')));
 
 function updateAccountHeader(){
  const identity=$('#appIdentity'),member=cloudMembership;
@@ -347,7 +348,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  if(route==='welcome'){
   app.innerHTML=`<section class="welcome-screen"><div class="welcome-title"><h1>CHIDO</h1><p>خانه را جور دیگری ببینید</p></div><img class="welcome-photo" src="assets/welcome.webp?v=0.16.10" width="853" height="1280" fetchpriority="high" alt="صندلی کرم و گلدان در فضایی آرام">${cloudMembership?`<div class="welcome-bottom"><button class="primary" id="welcome">ورود به نمایشگاه <span>→</span></button><button class="quick-ar" id="startRoomDesigner">▣ طراحی اتاق (نقشه دوبعدی)</button></div>`:`<form id="accountLoginForm" class="entry-login"><h2>ورود به اپ چیدو</h2><label for="accountUsername">نام کاربری</label><input id="accountUsername" name="username" autocomplete="username" dir="ltr" required maxlength="254"><label for="accountPassword">رمز عبور</label><input id="accountPassword" name="password" type="password" autocomplete="current-password" dir="ltr" required maxlength="128"><label class="remember-line"><input id="appRemember" type="checkbox" checked> مرا به خاطر بسپار</label><button class="primary" type="submit">ورود به اپلیکیشن</button><p id="accessMessage" role="status" aria-live="polite"></p></form>`}</section>`;
   recordRuntime('home-dom-ready');
-  if(cloudMembership&&navigator.onLine!==false&&readPresetQueue().length)void refreshCloudSets({force:true}).catch(error=>console.warn('Preset retry deferred',error));
+  if(cloudMembership&&navigator.onLine!==false)void refreshCloudSets().catch(error=>console.warn('Preset retry deferred',error));
   mountOfflineTools(document.querySelector('.welcome-screen'),cloudMembership,{onReady:r=>{if(r.owner!==ownerKey(cloudMembership))return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=r.owner;},onMessage:toast});
   if(!cloudMembership){
    $('#accountUsername').value=accountName('chido-auth-v1');
@@ -657,7 +658,9 @@ async function refreshCloudSets({force=false}={}){
    const startedAt=Date.now(),beforeFetch=presetRevision;
    const sets=await withNetworkDeadline(loadCompanySets(member.company_id)),demo=[];
    if(ownerKey(cloudMembership)!==owner)return;
-   const unified=await withNetworkDeadline(loadUnifiedCatalogV3({membership:member,sets}));
+   let unified;
+   try{unified=await withNetworkDeadline(loadUnifiedCatalogV3({membership:member,sets,includeMaterials:false}));}
+   catch(error){const previous=await readRecord().catch(()=>null);const old=previous?.owner===owner?previous.catalog?.unified:null;const byIndex=new Map([...(old?.products||[]),...sets.flatMap(s=>s.products||[])].map(p=>[Number(p.catalog_index),p]));unified={products:[...byIndex.values()],materials:null,manifestRows:old?.manifestRows||[]};console.warn('Product refresh partially unavailable',error);}
    if(ownerKey(cloudMembership)!==owner)return;
    if(beforeFetch!==presetRevision){catalogRefreshAt=0;return;}
    // Publish exactly the data which will be restored when the connection is lost.
@@ -665,6 +668,7 @@ async function refreshCloudSets({force=false}={}){
    const catalog={sets,demo,unified};
    try{await persistAuthorizedCatalog(member,catalog,startedAt);}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
    void flushPresetQueue();
+   const paletteStartedAt=Date.now();void refreshCloudMaterialsV3().then(async materials=>{if(ownerKey(cloudMembership)!==owner)return;await cacheMaterialSnapshot(owner,materials,materialAssetKeys(),paletteStartedAt);studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));
    const set=getActiveCloudSet();if(set){activeCloudLayout=set.layouts.find(x=>x.id===activeCloudLayout?.id)||activeCloudLayout;activeCloudColorway=set.colorways.find(x=>x.id===activeCloudColorway?.id)||activeCloudColorway;}
   }catch(error){if(!temporaryNetworkError(error))throw error;await restore();}
  })().finally(()=>{refreshingCatalog=null;});
