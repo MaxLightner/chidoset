@@ -13,8 +13,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --check chido-sw.js && node --check offline-ui.js && node --check app-bootstrap.js
-      - run: node scripts/update-offline-hashes.mjs --print
-      - run: node scripts/update-offline-hashes.mjs
       - run: node scripts/update-offline-hashes.mjs --check
       - run: npm run check
+      - run: node --test tests/pwa-network-first.test.mjs tests/sync28-catalog.test.mjs
+      - run: npm run build:cloudflare
       - run: npm test
