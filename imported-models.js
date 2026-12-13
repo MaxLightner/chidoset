@@ -135,8 +135,11 @@ export function createImportedModel(index,size,fabric='dark'){
  proxy.userData.collisionProxy=proxy;
  proxy.userData.assetSource=spec.file;
 
- proxy.userData.loadStartedAt=performance.now();
- proxy.userData.loadPromise=source(spec.file,state=>{proxy.userData.loadProgress=state;proxy.userData.onLoadProgress?.(state);}).then(gltf=>{
+ proxy.userData.retryModelLoad=()=>{
+  if(proxy.userData.disposed||proxy.userData.modelLoaded||proxy.userData.loadingModel)return proxy.userData.loadPromise;
+  const file=getCloudProduct(index)?.asset_url||spec.file;proxy.userData.assetSource=file;delete proxy.userData.loadError;proxy.userData.loadingModel=true;
+  proxy.userData.loadStartedAt=performance.now();
+ proxy.userData.loadPromise=source(file,state=>{proxy.userData.loadProgress=state;proxy.userData.onLoadProgress?.(state);}).then(gltf=>{
   if(proxy.userData.disposed)return;
   const visual=gltf.scene.clone(true);
   configureMeshes(visual,index);
@@ -178,6 +181,9 @@ export function createImportedModel(index,size,fabric='dark'){
   proxy.material.opacity=0;
   proxy.material.color.set('#cf654b');
   proxy.userData.onModelError?.(error);
- });
+ }).finally(()=>{proxy.userData.loadingModel=false;});
+  return proxy.userData.loadPromise;
+ };
+ proxy.userData.retryModelLoad();
  return proxy;
 }
