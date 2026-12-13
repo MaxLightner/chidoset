@@ -48,10 +48,20 @@ export async function cacheCatalogSnapshot(owner,catalog,assetKeys,{startedAt=Da
     return cached?{...set,layouts:cached.layouts,colorways:cached.colorways}:set;
    }):catalog.sets;
    record.catalog={...catalog,sets,unified:{...catalog.unified,materials,manifestRows}};
-   record.assetKeys=[...new Set(assetKeys)];record.catalogFetchedAt=startedAt;
+   record.productKeys=[...new Set(assetKeys)];record.assetKeys=[...new Set([...record.productKeys,...(record.materialKeys||[])])];record.catalogFetchedAt=startedAt;
    store.put(record,KEY);
   };return req;
  });
+}
+// Palette refresh is independent of model/set refresh and never rewrites either.
+export async function cacheMaterialSnapshot(owner,materials,keys,startedAt=Date.now()){
+ if(!owner||!Array.isArray(materials))return;
+ await operation('readwrite',store=>{const req=store.get(KEY);req.onsuccess=()=>{
+  const r=req.result;if(!r?.ready||r.owner!==owner||Number(r.materialFetchedAt||0)>startedAt)return;
+  r.catalog.unified.materials=materials;r.materialKeys=[...new Set(keys)];
+  r.assetKeys=[...new Set([...(r.productKeys||r.assetKeys||[]),...r.materialKeys])];r.materialFetchedAt=startedAt;
+  store.put(r,KEY);
+ };return req;});
 }
 // Update the lease clock atomically, never write an old copy of the catalog.
 async function touchRecord(owner){
