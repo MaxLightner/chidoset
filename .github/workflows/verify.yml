@@ -16,6 +16,8 @@ jobs:
           node-version: '22'
       - name: JavaScript syntax
         run: npm run check
+      - name: Verify offline release file hashes
+        run: node scripts/update-offline-hashes.mjs --check
       - name: Cloudflare production package
         run: npm run build:cloudflare
       - name: Regression tests
