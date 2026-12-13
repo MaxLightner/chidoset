@@ -348,7 +348,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
   app.innerHTML=`<section class="welcome-screen"><div class="welcome-title"><h1>CHIDO</h1><p>خانه را جور دیگری ببینید</p></div><img class="welcome-photo" src="assets/welcome.webp?v=0.16.10" width="853" height="1280" fetchpriority="high" alt="صندلی کرم و گلدان در فضایی آرام">${cloudMembership?`<div class="welcome-bottom"><button class="primary" id="welcome">ورود به نمایشگاه <span>→</span></button><button class="quick-ar" id="startRoomDesigner">▣ طراحی اتاق (نقشه دوبعدی)</button></div>`:`<form id="accountLoginForm" class="entry-login"><h2>ورود به اپ چیدو</h2><label for="accountUsername">نام کاربری</label><input id="accountUsername" name="username" autocomplete="username" dir="ltr" required maxlength="254"><label for="accountPassword">رمز عبور</label><input id="accountPassword" name="password" type="password" autocomplete="current-password" dir="ltr" required maxlength="128"><label class="remember-line"><input id="appRemember" type="checkbox" checked> مرا به خاطر بسپار</label><button class="primary" type="submit">ورود به اپلیکیشن</button><p id="accessMessage" role="status" aria-live="polite"></p></form>`}</section>`;
   recordRuntime('home-dom-ready');
   if(cloudMembership&&navigator.onLine!==false&&readPresetQueue().length)void refreshCloudSets({force:true}).catch(error=>console.warn('Preset retry deferred',error));
-  mountOfflineTools(document.querySelector('.welcome-screen'),cloudMembership,{onReady:r=>{if(r.owner!==ownerKey(cloudMembership))return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=ownerKey(member)||r?.owner||'';},onMessage:toast});
+  mountOfflineTools(document.querySelector('.welcome-screen'),cloudMembership,{onReady:r=>{if(r.owner!==ownerKey(cloudMembership))return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=r.owner;},onMessage:toast});
   if(!cloudMembership){
    $('#accountUsername').value=accountName('chido-auth-v1');
    $('#appRemember').checked=localStorage.getItem('chido-auth-v1-remember')!=='no';
@@ -643,7 +643,7 @@ async function refreshCloudSets({force=false}={}){
  if(refreshingCatalog)return refreshingCatalog;
  if(!force&&catalogRefreshAt&&Date.now()-catalogRefreshAt<NETWORK_RETRY_MS)return;
  const member=cloudMembership,owner=ownerKey(member);
- const restore=async()=>{if(catalogOwner===owner)return;const r=await validRecord(undefined,getDevice());if(!r||r.owner!==owner)throw Error('کتابخانه آفلاین معتبر در دسترس نیست.');if(ownerKey(cloudMembership)!==owner)return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=ownerKey(member)||r?.owner||'';};
+ const restore=async()=>{if(catalogOwner===owner)return;const r=await validRecord(undefined,getDevice());if(!r||r.owner!==owner)throw Error('کتابخانه آفلاین معتبر در دسترس نیست.');if(ownerKey(cloudMembership)!==owner)return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=r.owner;};
  catalogRefreshAt=Date.now();
  refreshingCatalog=(async()=>{
   if(navigator.onLine===false){await restore();return;}
