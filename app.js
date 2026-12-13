@@ -6,8 +6,8 @@ import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails}
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261213cache23';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261213view24';
-import {cacheCatalogSnapshot,cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey,cacheMaterialSnapshot} from './offline-store.js?v=20261213cache23';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog,materialAssetKeys} from './offline-ui.js?v=20261213sets27';
+import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261213cache23';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261213sets27';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -656,20 +656,20 @@ async function refreshCloudSets({force=false}={}){
    if(offlineAccess){await restore();return;}
   }
   try{
-   const startedAt=Date.now(),beforeFetch=presetRevision;
-   const sets=await withNetworkDeadline(loadCompanySets(member.company_id)),demo=[];
+   const startedAt=Date.now(),beforeFetch=presetRevision,previous=await readRecord().catch(()=>null);
+   const sets=await withNetworkDeadline(loadCompanySets(member.company_id,{register:false})),demo=[];
    if(ownerKey(cloudMembership)!==owner)return;
    let unified;
    try{unified=await withNetworkDeadline(loadUnifiedCatalogV3({membership:member,sets,includeMaterials:false}));}
-   catch(error){const previous=await readRecord().catch(()=>null);const old=previous?.owner===owner?previous.catalog?.unified:null;const byIndex=new Map([...(old?.products||[]),...sets.flatMap(s=>s.products||[])].map(p=>[Number(p.catalog_index),p]));unified={products:[...byIndex.values()],materials:null,manifestRows:old?.manifestRows||[]};console.warn('Product refresh partially unavailable',error);}
+   catch(error){const previous=await readRecord().catch(()=>null);const old=previous?.owner===owner?previous.catalog?.unified:null;const byIndex=new Map([...(old?.products||[]),...sets.flatMap(s=>s.products||[])].map(p=>[Number(p.catalog_index),p]));unified={products:[...byIndex.values()],materials:null,manifestRows:old?.manifestRows||[]};registerCloudProducts(unified.products,{unified:true});console.warn('Product refresh partially unavailable',error);}
    if(ownerKey(cloudMembership)!==owner)return;
    if(beforeFetch!==presetRevision){catalogRefreshAt=0;return;}
    // Publish exactly the data which will be restored when the connection is lost.
    cloudSets=sets;demoLibrary=demo;showroomIndexes=new Set(unified.products.map(p=>Number(p.catalog_index)));catalogOwner=owner;
    const catalog={sets,demo,unified};
-   try{await persistAuthorizedCatalog(member,catalog,startedAt);}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
+   try{const saved=await persistAuthorizedCatalog(member,catalog,startedAt);if(saved&&previous?.owner===owner){const {refreshCachedModelRevisions}=await import('./model-asset-cache.js?v=20261214sync28');const changed=await refreshCachedModelRevisions(previous,saved,unified.products);if(changed.some(p=>!p.updated))toast('بعضی نسخه‌های جدید مدل‌ها هنوز دریافت نشده‌اند.');}}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
    void flushPresetQueue();
-   const paletteStartedAt=Date.now();void refreshCloudMaterialsV3().then(async materials=>{if(ownerKey(cloudMembership)!==owner)return;await cacheMaterialSnapshot(owner,materials,materialAssetKeys(),paletteStartedAt);studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));
+   void refreshCloudMaterialsV3().then(()=>{if(ownerKey(cloudMembership)===owner)studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));
    const set=getActiveCloudSet();if(set){activeCloudLayout=set.layouts.find(x=>x.id===activeCloudLayout?.id)||activeCloudLayout;activeCloudColorway=set.colorways.find(x=>x.id===activeCloudColorway?.id)||activeCloudColorway;}
   }catch(error){if(!temporaryNetworkError(error))throw error;await restore();}
  })().finally(()=>{refreshingCatalog=null;});
