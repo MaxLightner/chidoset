@@ -41,10 +41,11 @@ export function resolveStorageUrl(pathOrUrl, hash='') {
 // Resolve a known private path even if signing is temporarily unavailable.
 // This is only an asset identity, not an authorization token.
 export function catalogAssetURL(value,path,hash=''){
- const existing=resolveStorageUrl(value,hash);if(existing)return existing;
+ const revision=hash||(/^assets\/chido\/.*\.glb$/i.test(String(path||''))?'0.16.17':'');
+ const existing=resolveStorageUrl(value,revision);if(existing)return existing;
  const storagePath=String(path||'').replace(/^storage:\/\/chido-assets\//,'');
  if(!storagePath)return '';
- if(/^assets\/(chido|library)\//.test(storagePath))return resolveStorageUrl(storagePath,hash);
+ if(/^assets\/(chido|library)\//.test(storagePath))return resolveStorageUrl(storagePath,revision);
  if(!/^(models|images|materials)\//.test(storagePath)||storagePath.includes('..'))return '';
  const u=new URL('/storage/v1/object/sign/chido-assets/'+storagePath.split('/').map(encodeURIComponent).join('/'),SUPABASE_URL);
  if(hash)u.searchParams.set('v',hash);return u.href;
