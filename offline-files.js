@@ -1,4 +1,4 @@
-export const STATIC_VERSION='20261214-sync28';
+export const STATIC_VERSION='20261214-isolation29';
 export const STATIC_FILES=[
  "account-login.js",
  "anchor-rig.js",
@@ -159,40 +159,6 @@ export const STATIC_FILES=[
  "xr.js"
 ];
 
-// Release delta is valid only for this exact target. Older/unknown versions revalidate.
-const sync28Files=["app.js","app-bootstrap.js","index.html","offline-ui.js","chido-sw.js","offline-files.js","scene.js","studio.js","set-instances.js","imported-models.js","material-roles.js","material-panel.js","offline-store.js","cloud-product-registry.js","chido-cloud.js","app-recovery.js","studio-cache.js","model-asset-cache.js","minimap.js","room-designer.css"];
-const sets27Files=[...sync28Files,'app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
-const catalogFiles=[...sets27Files,'chido-cloud.js','cloud-product-registry.js','asset-metadata.js','app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
-const gridFiles=[...catalogFiles,'app.js','style.css','index.html','app-bootstrap.js','offline-ui.js','offline-files.js','chido-sw.js'];
-const viewFiles=[...gridFiles,'set-instances.js','studio.js','scene.js','app.js','index.html','style.css','app-bootstrap.js','offline-ui.js','offline-files.js','chido-sw.js'];
-const cacheFiles=[...viewFiles,'model-asset-cache.js','cloud-product-registry.js','chido-cloud.js','offline-store.js','style.css','material-roles.js','imported-models.js','material-panel.js','studio.js','scene.js','app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
-const materialFiles=[...cacheFiles,'material-roles.js','imported-models.js','material-panel.js','studio.js','scene.js','app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js'];
-const anchorFiles=[...materialFiles,'live-approval.js','live-approval-host.js',"style.css","app.js","set-instances.js","studio.js","chido-cloud.js","scene.js","offline-files.js","offline-ui.js","chido-sw.js","index.html","app-bootstrap.js"];
-const setFiles=[...anchorFiles,"app.js","scene.js","studio.js","set-instances.js","imported-models.js","model-asset-cache.js","style.css","chido-sw.js","offline-ui.js","offline-files.js","app-bootstrap.js","index.html"];
-const fontFiles=[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js","style.css","cloud.css","material-panel.css","room-designer.css","fabric-palette-preview.js"];
-const repairFiles=[...fontFiles,'material-panel.js','app.js','app-bootstrap.js','set-instances.js','offline-store.js','offline-files.js','offline-ui.js','chido-sw.js','index.html'];
-const layoutFiles=['app-bootstrap.js','app.js','style.css','set-instances.js','studio.js','chido-cloud.js','minimap.js','saved-plan.js','layout-templates.js'];
-export const STATIC_DELTA=Object.freeze({target:'20261214-sync28',bases:{
- '20261213-sets27':sync28Files,
- '20261213-catalog26':sets27Files,
- '20261213-grid25':catalogFiles,
- '20261213-view24':gridFiles,
- '20261213-cache23':viewFiles,
- '20261213-material22':cacheFiles,
- '20261212-live21':materialFiles,
- '20261212-layout20':[...materialFiles,'app.js','app-bootstrap.js','index.html','offline-ui.js','offline-files.js','chido-sw.js','live-approval.js','live-approval-host.js'],
- '20261212-layout19':[...anchorFiles,'style.css'],
- '20261212-anchor18':[...anchorFiles,'style.css'],
- '20261212-sets17':anchorFiles,
- '20261212-font16':setFiles,
- "20261212-font15":[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
- "20261212-font14":[...setFiles,"app.js","offline-ui.js","material-panel.js","offline-files.js","index.html","chido-sw.js","app-bootstrap.js"],
- '20261212-sync13':fontFiles,
- '20261212-sync12':[...fontFiles,'material-panel.js','offline-files.js','chido-sw.js','index.html','offline-ui.js'],
- '20261212-sync11':repairFiles,
- '20261212-layout10':repairFiles,
- '20261212-font9':[...repairFiles,...layoutFiles],
- '20261212-sync8':[...repairFiles,...layoutFiles,'cloud.css','room-designer.css'],
- '20261212-update7':[...repairFiles,...layoutFiles,'cloud.css','room-designer.css','cloud-product-registry.js'],
- '20261211-polish6':[...repairFiles,...layoutFiles,'cloud.css','room-designer.css','cloud-product-registry.js']
-}});
+// SHA-256 hashes are generated from the exact release tree before publication.
+export const STATIC_HASHES={};
+export const STATIC_DELTA=Object.freeze({target:STATIC_VERSION,bases:{}});
