@@ -1,0 +1,6 @@
+# Chido Capture 0.1.0 — Android local prototype
+Native Android (Java, CameraX). Camera, advisory quality overlay, local set/object/image organization, and ZIP export with JSON manifest. No real upload or login in this version. Export is not a submission. No production database changes. The existing web app is unaffected.
+Build with JDK 17, Android SDK 35, Gradle 8.9: gradle :app:assembleDebug
+The debug APK is for testing only.
+Next integration: Google OAuth Android client bound to package/signing certificate, Drive drive.file scope and private sharing with verified central account; existing Chido manager authentication and company_memberships server-side validation; separate capture tables with RLS and idempotent completion; Studio inbox reading private Drive IDs, and Tripo handoff. Do not put Google client secrets or Supabase service keys in the APK.
+Quality thresholds are provisional. Test on multiple phones; noise and focus metrics are heuristics; tilt disabled for details. Guide graphics are schematic, not final photography examples. The raw camera frame is saved without drawing the overlay. ZIP export remains local or goes to a document provider selected by the user; no automatic sharing or notification.
