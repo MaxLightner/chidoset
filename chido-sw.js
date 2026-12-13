@@ -99,7 +99,7 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
    const prior=await caches.open(name),assets=await caches.open('chido-public-assets-v1');
    for(const key of await prior.keys()){
     const url=new URL(key.url);
-    if(!files.has(url.pathname)&&/\\/assets\\/(chido|library)\\//.test(url.pathname)){
+    if(!files.has(url.pathname)&&/\/assets\/(chido|library)\//.test(url.pathname)){
      const existing=await assets.match(key);
      if(!existing){const response=await prior.match(key);if(response)await assets.put(key,response);}
     }
