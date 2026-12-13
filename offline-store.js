@@ -28,20 +28,36 @@ export async function cachePresets(owner,sets){
      }
     }
    }
-   if(changed)store.put(record,KEY);
+   if(changed){record.presetsWrittenAt=Date.now();store.put(record,KEY);}
   };
   return req;
  });
 }
 // Update metadata without purging downloaded files or renewing the authorization.
-export async function cacheCatalogSnapshot(owner,catalog,assetKeys){
- if(!owner||!catalog?.unified||!Array.isArray(catalog.unified.materials))return;
+export async function cacheCatalogSnapshot(owner,catalog,assetKeys,{startedAt=Date.now()}={}){
+ if(!owner||!catalog?.unified||!Array.isArray(catalog.unified.products))return;
  await operation('readwrite',store=>{
   const req=store.get(KEY);req.onsuccess=()=>{
-   const record=req.result;if(!record?.ready||record.owner!==owner)return;
-   record.catalog=catalog;record.assetKeys=assetKeys;store.put(record,KEY);
+   const record=req.result;if(!record?.ready||record.owner!==owner||Number(record.catalogFetchedAt||0)>startedAt)return;
+   const previous=record.catalog?.unified||{};
+   const materials=Array.isArray(catalog.unified.materials)?catalog.unified.materials:previous.materials||[];
+   const manifestRows=Array.isArray(catalog.unified.manifestRows)?catalog.unified.manifestRows:previous.manifestRows||[];
+   // A failed optional palette request must not prevent saving new model metadata.
+   const sets=Number(record.presetsWrittenAt||0)>startedAt?catalog.sets.map(set=>{
+    const cached=record.catalog?.sets?.find(s=>s.id===set.id);
+    return cached?{...set,layouts:cached.layouts,colorways:cached.colorways}:set;
+   }):catalog.sets;
+   record.catalog={...catalog,sets,unified:{...catalog.unified,materials,manifestRows}};
+   record.assetKeys=[...new Set(assetKeys)];record.catalogFetchedAt=startedAt;
+   store.put(record,KEY);
   };return req;
  });
+}
+// Update the lease clock atomically, never write an old copy of the catalog.
+async function touchRecord(owner){
+ await operation('readwrite',store=>{const req=store.get(KEY);req.onsuccess=()=>{
+  const r=req.result;if(r?.owner===owner){r.lastSeen=Math.max(Date.now(),r.lastSeen||0);store.put(r,KEY);}
+ };return req;});
 }
 export const deleteRecord=()=>operation('readwrite',s=>s.delete(KEY));
 export async function verifyOfflineGrant(grant,{device,now=Date.now(),lastSeen=0}={}){
@@ -70,4 +86,4 @@ export function assetIdentity(value,base=globalThis.location?.href){
 }
 export function privateCacheKey(identity,origin=globalThis.location.origin){return origin+'/__chido_offline_asset__/'+encodeURIComponent(identity);}
 export async function clearOffline(){await deleteRecord().catch(()=>{});if(globalThis.caches)for(const n of await caches.keys())if(n.startsWith(PRIVATE_PREFIX)||n==='chido-models-v1'||n==='chido-textures-v2')await caches.delete(n);}
-export async function readOfflineMembership(){const r=await validRecord(undefined,getDevice());if(!r)return null;await writeRecord({...r,lease:undefined,lastSeen:Math.max(Date.now(),r.lastSeen||0)}).catch(()=>{});return r.lease.membership;}
+export async function readOfflineMembership(){const r=await validRecord(undefined,getDevice());if(!r)return null;await touchRecord(r.owner).catch(()=>{});return r.lease.membership;}
