@@ -11,7 +11,7 @@ export async function fetchAsset(url,options={}){
    record=await validRecord(undefined,getDevice());
    if(record?.assetKeys?.includes(identity)){
     cache=await caches.open(record.cacheName);key=privateCacheKey(identity,globalThis.location.origin);hit=await cache.match(key);
-    if(hit&&(u.searchParams.has('v')||globalThis.navigator?.onLine===false))return hit;
+    if(hit&&(u.searchParams.has('v')||/\.v\d+\.[^/]+\.glb$/i.test(u.pathname)||globalThis.navigator?.onLine===false))return hit;
    }
   }catch(error){console.warn('Private asset cache unavailable',error);}
  }
@@ -166,4 +166,35 @@ export async function loadTextureBlob(url,hash=''){
   if(cache&&clone)try{await cache.put(key,clone);await pruneRevisions(cache,key,key);await pruneRevisions(await caches.open(TEXTURE_CACHE_NAME),key,'');}catch(error){console.warn('Texture cache write failed',error);}
   await finishPrivateRevision(u.href);
   return blob;
+}
+
+// Refresh only previously downloaded models whose server revision has changed.
+// New/unused models are still fetched exclusively on demand.
+export async function refreshCachedModelRevisions(previous,record,rows){
+ if(!previous||!record||previous.owner!==record.owner||!globalThis.caches)return [];
+ const {catalogAssetURL,getAssetSyncHash}=await import('./cloud-product-registry.js');
+ const oldRows=new Map((previous.catalog?.unified?.products||[]).map(p=>[Number(p.catalog_index),p]));
+ const oldManifest=new Map((previous.catalog?.unified?.manifestRows||[]).map(p=>[p.storage_path,p.file_hash]));
+ const results=[];
+ for(const row of rows||[]){
+  const prior=oldRows.get(Number(row.catalog_index));if(!prior)continue;
+  const path=prior.live_glb_path||prior.asset_path,nextPath=row.live_glb_path||row.asset_path;
+  const old=catalogAssetURL(prior.asset_url,path,prior.glb_hash||oldManifest.get(path)||'');
+  const next=catalogAssetURL(row.asset_url,nextPath,row.glb_hash||getAssetSyncHash(nextPath)||'');
+  if(!old||!next||modelCacheKey(old)===modelCacheKey(next))continue;
+  if(globalThis.navigator?.onLine===false)break;
+  try{
+   const identity=assetIdentity(old);let hit;
+   if(identity){const cache=await caches.open(previous.cacheName);hit=await cache.match(privateCacheKey(identity,location.origin));}
+   else if(new URL(old).origin===location.origin){hit=await (await caches.open(PUBLIC_CACHE)).match(old)||await (await caches.open(CACHE_NAME)).match(modelCacheKey(old));}
+   if(!hit)continue;
+   await loadModelBytes(next);
+   const current=await validRecord(undefined,getDevice());if(current?.owner!==record.owner)break;
+   // The previous version can have a different storage path.
+   if(identity)await (await caches.open(previous.cacheName)).delete(privateCacheKey(identity,location.origin));
+   else{await (await caches.open(PUBLIC_CACHE)).delete(old);await (await caches.open(CACHE_NAME)).delete(modelCacheKey(old));}
+   results.push({index:row.catalog_index,updated:true});
+  }catch(error){results.push({index:row.catalog_index,updated:false,message:error.message});}
+ }
+ return results;
 }
