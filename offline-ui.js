@@ -1,5 +1,5 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261214sync28';
-import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261214sync28';
+import {STATIC_VERSION} from './offline-files.js?v=20261214isolation29';
+import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261214isolation29';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts,catalogAssetURL,getAssetSyncHash} from './cloud-product-registry.js';
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
@@ -18,7 +18,8 @@ function showCheck(label){
 async function serverVersion(){
  const url=new URL('./offline-files.js',location.href);
  url.searchParams.set('release-check',String(Date.now()));
- const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ let response;try{response=await fetch(url,{cache:'no-store',signal:controller.signal});}finally{clearTimeout(timer);}
  const version=response.ok&&(await response.text()).match(/export\s+const\s+STATIC_VERSION\s*=\s*['"]([\w.-]+)['"]/);
  if(!version)throw Error('نسخهٔ سرور مشخص نشد. دوباره سینک کنید.');
  return version[1];
