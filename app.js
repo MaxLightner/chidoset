@@ -349,7 +349,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
   app.innerHTML=`<section class="welcome-screen"><div class="welcome-title"><h1>CHIDO</h1><p>خانه را جور دیگری ببینید</p></div><img class="welcome-photo" src="assets/welcome.webp?v=0.16.10" width="853" height="1280" fetchpriority="high" alt="صندلی کرم و گلدان در فضایی آرام">${cloudMembership?`<div class="welcome-bottom"><button class="primary" id="welcome">ورود به نمایشگاه <span>→</span></button><button class="quick-ar" id="startRoomDesigner">▣ طراحی اتاق (نقشه دوبعدی)</button></div>`:`<form id="accountLoginForm" class="entry-login"><h2>ورود به اپ چیدو</h2><label for="accountUsername">نام کاربری</label><input id="accountUsername" name="username" autocomplete="username" dir="ltr" required maxlength="254"><label for="accountPassword">رمز عبور</label><input id="accountPassword" name="password" type="password" autocomplete="current-password" dir="ltr" required maxlength="128"><label class="remember-line"><input id="appRemember" type="checkbox" checked> مرا به خاطر بسپار</label><button class="primary" type="submit">ورود به اپلیکیشن</button><p id="accessMessage" role="status" aria-live="polite"></p></form>`}</section>`;
   recordRuntime('home-dom-ready');
   if(cloudMembership&&navigator.onLine!==false)void refreshCloudSets().catch(error=>console.warn('Preset retry deferred',error));
-  mountOfflineTools(document.querySelector('.welcome-screen'),cloudMembership,{onReady:r=>{if(r.owner!==ownerKey(cloudMembership))return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=r.owner;},onMessage:toast});
+  mountOfflineTools(document.querySelector('.welcome-screen'),cloudMembership,{onPrepare:async()=>{await refreshCloudSets({force:true});return validRecord(undefined,getDevice());},onMessage:toast});
   if(!cloudMembership){
    $('#accountUsername').value=accountName('chido-auth-v1');
    $('#appRemember').checked=localStorage.getItem('chido-auth-v1-remember')!=='no';
@@ -428,7 +428,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
   $('#launchProgress').value=2;$('#launchStage').textContent='ابزارها و صحنه آماده‌اند؛ در انتظار دوربین و نشست AR…';
   if(!sceneMemory){const recovered=readRecovery(cloudMembership);if(recovered)loadSceneRecord(recovered);}
   const allowed=publishedCatalogIndexes(),safeScene=filterPublishedScene(sceneMemory,allowed);
-  if(safeScene){if(!parked||sceneStateKey(safeScene)!==sceneStateKey(studio.exportState())){studio.clear();studio.restoreState(safeScene);}if(safeScene.items.length!==sceneMemory.items.length)toast('مدل‌های قدیمی یا خارج از مجموعه از این پیش‌نمایش کنار گذاشته شدند.');}
+  if(safeScene){if(safeScene.items.length!==sceneMemory.items.length)throw Error('اطلاعات بعضی مدل‌های چیدمان در کتابخانه فعلی نیست؛ چیدمان اصلی دست‌نخورده باقی ماند.');if(!parked||sceneStateKey(safeScene)!==sceneStateKey(studio.exportState())){studio.clear();studio.restoreState(safeScene);}}
   else{layout='empty';studio.seed('empty',space,peopleCount);}
   persistDraft();
   studio.onEnd=()=>{
@@ -995,7 +995,7 @@ function showArSheet(mode){
   body.querySelectorAll('[data-open-cloud-layout]').forEach(btn=>btn.onclick=()=>{
    const record=set.layouts.find(item=>item.id===btn.dataset.openCloudLayout);if(!record)return;
    activeCloudLayout=record;space=record.room||space;peopleCount=Number(record.capacity)||5;layout=record.template_kind||'empty';
-   if(record.scene_state){studio.clear();sceneMemory=filterPublishedScene(record.scene_state,publishedCatalogIndexes());if(sceneMemory)studio.restoreState(sceneMemory);}
+   if(record.scene_state){const next=filterPublishedScene(record.scene_state,publishedCatalogIndexes());if(!next||next.items.length!==record.scene_state.items.length){toast('اطلاعات بعضی مدل‌ها در دسترس نیست؛ چیدمان تغییر نکرد.');return;}studio.clear();sceneMemory=next;studio.restoreState(next);}
    else{studio.clear();studio.seed('empty',space,peopleCount);}
    minimap.render();closeArSheet();toast('چیدمان رسمی باز شد.');
   });
@@ -1043,7 +1043,7 @@ function showArSheet(mode){
    if($('#overwriteArrangement'))$('#overwriteArrangement').onclick=()=>doSave(true);
    body.querySelectorAll('[data-open-ar-layout]').forEach(btn=>btn.onclick=()=>{
      const data=listCustomLayouts().find(x=>x.id===btn.dataset.openArLayout);
-     if(!data)return;loadSceneRecord(data);sceneMemory=filterPublishedScene(data.scene,publishedCatalogIndexes());studio.clear();if(sceneMemory)studio.restoreState(sceneMemory);minimap.render();closeArSheet();toast('چیدمان در محیط AR باز شد.');
+     if(!data)return;const next=filterPublishedScene(data.scene,publishedCatalogIndexes());if(!next||next.items.length!==data.scene.items.length){toast('اطلاعات بعضی مدل‌ها در دسترس نیست؛ چیدمان تغییر نکرد.');return;}loadSceneRecord(data);sceneMemory=next;studio.clear();studio.restoreState(next);minimap.render();closeArSheet();toast('چیدمان در محیط AR باز شد.');
    });
    body.querySelectorAll('[data-remove-ar-layout]').forEach(btn=>btn.onclick=()=>{
      if(activeSavedLayoutId===btn.dataset.removeArLayout)activeSavedLayoutId=null;
@@ -1337,7 +1337,7 @@ function openRoomPlanner(){
  closeChidoMenu();closeArSheet();
  $('#abCalibrationSheet').hidden=true;
  $('#objectQuick').hidden=true;
- const offline=!studio.interactive;
+ const offline=!studio.session&&!studio.interactive;
  $('#overlay').hidden=false;$('#overlay').classList.toggle('room-design-offline',offline);
  $('#arMiniMap').hidden=false;$('#roomPlaceActions').hidden=true;
  minimap.setExpanded(true);
