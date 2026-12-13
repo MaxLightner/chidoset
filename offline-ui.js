@@ -1,5 +1,5 @@
 import {STATIC_VERSION} from './offline-files.js?v=20261213sets27';
-import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX} from './offline-store.js?v=20261213cache23';
+import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot} from './offline-store.js?v=20261213cache23';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts} from './cloud-product-registry.js';
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
@@ -126,7 +126,11 @@ export function restoreCatalog(record){
  registerSyncManifest(c.unified.manifestRows||[]);
  const companyId=record.owner?.split(':')[0],companyCode=record.lease?.membership?.company?.code;
  const sets=(c.sets||[]).filter(s=>!s.company_id||s.company_id===companyId);
- const rows=showroomProducts([...(c.unified.products||[]),...sets.flatMap(s=>s.products||[])],{companyId,companyCode,sets});
+ // The unified records are authoritative. Nested set records only fill a
+ // missing product, and never replace the same product's canonical revision.
+ const byIndex=new Map();
+ for(const p of [...sets.flatMap(s=>s.products||[]),...(c.unified.products||[])])byIndex.set(Number(p.catalog_index),p);
+ const rows=showroomProducts([...byIndex.values()],{companyId,companyCode,sets});
  registerCloudProducts(rows,{unified:true});
  registerCloudMaterials(c.unified.materials||[],{owner:record.owner});
  return {sets,demo:[],indexes:rows.map(p=>Number(p.catalog_index))};
@@ -153,27 +157,42 @@ export function catalogAssetKeys({sets=[],demo=[],unified={}}){
 export async function offlineStatus(member){
  const r=await validRecord(undefined,getDevice());return r&&ownerKey(member)===r.owner?r:null;
 }
+// A catalogue refresh and an offline preparation publish the same snapshot.
+export async function persistAuthorizedCatalog(member,catalog,startedAt=Date.now()){
+ const owner=ownerKey(member);if(!owner||localStorage.getItem('chido-auth-v1-remember')==='no')return null;
+ const previous=await readRecord().catch(()=>null);
+ const existing=await validRecord(previous,getDevice());
+ const keys=catalogAssetKeys(catalog);
+ if(existing?.owner===owner&&existing.lease.expiresAt-Date.now()>7*86400000){
+  await cacheCatalogSnapshot(owner,catalog,keys,{startedAt});
+  return validRecord(undefined,getDevice());
+ }
+ const {grant,lease}=await leaseFor(member);
+ const confirmed=await getMembership({offlineAware:true});
+ if(ownerKey(confirmed)!==owner)throw Error('حساب در زمان آماده‌سازی تغییر کرده است.');
+ const latest=await readRecord().catch(()=>null);
+ if(latest&&latest.owner!==owner)await clearOffline();
+ const old=latest?.owner===owner?latest:previous?.owner===owner?previous:null;
+ const newer=Number(old?.catalogFetchedAt||0)>startedAt;
+ const merged=newer?old.catalog:{...catalog,unified:{...catalog.unified,materials:catalog.unified.materials??old?.catalog?.unified?.materials??[]}};
+ const record={ready:true,owner,device:getDevice(),grant,lastSeen:Date.now(),cacheName:old?.cacheName?.startsWith(PRIVATE_PREFIX+owner+'-')?old.cacheName:PRIVATE_PREFIX+owner+'-'+crypto.randomUUID(),assetKeys:newer?old.assetKeys:keys,catalog:merged,catalogFetchedAt:newer?old.catalogFetchedAt:startedAt};
+ await writeRecord(record);return {...record,lease};
+}
 export function prepareOffline(member,progress=()=>{}){
  if(preparing)return preparing;
  preparing=(async()=>{
   if(navigator.onLine===false)throw Error('برای دریافت مجوز اولیه به اینترنت نیاز است.');
-  if(localStorage.getItem('chido-auth-v1-remember')==='no')throw Error('برای استفاده آفلاین، با گزینه «مرا به خاطر بسپار» وارد شو.');
+  const startedAt=Date.now();
   const current=await getMembership({offlineAware:true});
   if(!current||ownerKey(current)!==ownerKey(member))throw Error('حساب فعال نیست.');
-  const previous=await readRecord().catch(()=>null);if(previous&&previous.owner!==ownerKey(current))await clearOffline();
-  progress('در حال دریافت مجوز آفلاین…');const {grant,lease}=await leaseFor(current);
   try{await navigator.storage?.persist?.();}catch{}
   progress('در حال دریافت فهرست محصولات و کالیته‌ها…');
   const sets=await loadCompanySets(current.company_id),demo=[];
-  const unified=await loadUnifiedCatalogV3({strictOffline:true,membership:current,sets});
-  const catalog={sets,demo,unified},owner=ownerKey(current);
-  const cacheName=previous?.owner===owner&&previous.cacheName?.startsWith(PRIVATE_PREFIX+owner+'-')?previous.cacheName:PRIVATE_PREFIX+owner+'-'+crypto.randomUUID();
-  const confirmed=await getMembership({offlineAware:true});if(!confirmed||ownerKey(confirmed)!==owner)throw Error('حساب در زمان آماده‌سازی تغییر کرده است.');
-  const record={ready:true,owner,device:getDevice(),grant,lastSeen:Date.now(),cacheName,assetKeys:catalogAssetKeys(catalog),catalog};
-  await writeRecord(record);
-  // Installing the small program shell is independent of library preparation.
+  const unified=await loadUnifiedCatalogV3({membership:current,sets});
+  const record=await persistAuthorizedCatalog(current,{sets,demo,unified},startedAt);
+  if(!record)throw Error('برای استفاده آفلاین، با گزینه «مرا به خاطر بسپار» وارد شو.');
   void shellReady().catch(error=>console.warn('CHIDO shell is not yet installed',error));
-  return {...record,lease};
+  return record;
  })().finally(()=>{preparing=null;if(safeToActivate()&&(workerReg?.waiting||(previousController&&navigator.serviceWorker?.controller!==previousController)))queueMicrotask(()=>checkWorkerUpdate());});
  return preparing;
 }
@@ -192,7 +211,7 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}=
  if(member){
   const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='فعال‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);
   const show=record=>{if(!panel.isConnected)return;status.textContent=record?'✓ استفاده آفلاین از فایل‌های دریافت‌شده تا '+new Date(record.lease.expiresAt).toLocaleDateString('fa-IR'):'هنوز برای کار آفلاین آماده نیست';prepare.textContent=record?'به‌روزرسانی آفلاین':'آماده‌سازی آفلاین';prepare.disabled=navigator.onLine===false;};
-  void offlineStatus(member).then(record=>{show(record);if(navigator.onLine!==false&&(!record||record.lease.expiresAt-Date.now()<7*86400000)&&panel.isConnected)prepare.click();});
+  void offlineStatus(member).then(show);
   prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('مجوز آفلاین فعال شد؛ فایل‌ها هنگام استفاده دریافت می‌شوند.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
  }
  host.append(panel);observer.observe(document.body,{childList:true,subtree:true});
