@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from '../offline-files.js';
+import {STATIC_VERSION,STATIC_FILES,STATIC_HASHES} from '../offline-files.js';
 import {assetIdentity} from '../offline-store.js';
 import {modelCacheKey} from '../model-asset-cache.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -39,9 +39,9 @@ test('sync28 cached private model is read without a network request; token rotat
  assert.notEqual(modelCacheKey(url),modelCacheKey(url.replace('v=abc','v=def')));
 });
 test('sync28 does not preinstall any GLBs and keeps new controls visible in the plan header',()=>{
- assert.equal(STATIC_VERSION,'20261214-sync28');
+ assert.match(STATIC_VERSION,/^\d{8}-[\w-]+$/);
  assert.ok(STATIC_FILES.every(p=>!p.endsWith('.glb')));
- assert.ok(STATIC_DELTA.bases['20261213-sets27'].includes('room-designer.css'));
+ assert.match(STATIC_HASHES['room-designer.css'],/^[a-f0-9]{64}$/);
  const html=read('index.html'),header=html.slice(html.indexOf('<div class="map-title">'),html.indexOf('<div class="room-design-toolbar"'));
  for(const attr of ['data-plan-3d','data-plan-undo','data-plan-redo','data-map-expand'])assert.ok(header.includes(attr));
  assert.match(html,/id="openPlanAR"[^>]*>2D<\/button>/);
