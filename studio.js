@@ -667,7 +667,7 @@ void main(){
  }
  restoreMaterialStyles(mesh){return this.restoreSavedMaterials(mesh);}
  restoreMaterialSlots(mesh){return this.restoreSavedMaterials(mesh);}
- retryMissingMaterials(){for(const mesh of this.items)if(mesh.userData.materialRestorePending)void this.restoreSavedMaterials(mesh);}
+ retryMissingMaterials(){for(const mesh of this.items){if(mesh.userData.loadError)void mesh.userData.retryModelLoad?.();else if(mesh.userData.materialRestorePending)void this.restoreSavedMaterials(mesh);}}
 
  setSofaFabric(id,mesh=this.selected,{preserveRoles=false}={}){
   if(!mesh?.userData.imported)return false;
