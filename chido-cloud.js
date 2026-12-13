@@ -77,7 +77,7 @@ export async function getMembership({offlineAware=false}={}) {
   return { ...data, user: userData.user, company: data.companies };
 }
 
-export async function loadCompanySets(companyId) {
+export async function loadCompanySets(companyId,{register=true}={}) {
   const { data, error } = await supabase
     .from('sets')
     .select('id,company_id,name,category,description,created_at,set_products(sort_order,products(id,company_id,product_code,catalog_index,name,category,asset_path,thumbnail_path,live_glb_path,live_thumb_path,glb_hash,size_m,metadata,status,active)),layouts(id,name,room,template_kind,capacity,scene_state,status),colorways(id,name,material_map,status)')
@@ -88,8 +88,8 @@ export async function loadCompanySets(companyId) {
   const allProducts=(data||[]).flatMap(s=>(s.set_products||[]).map(x=>x.products).filter(p=>p?.active));
   const resolve=await signCatalogAssets(allProducts.flatMap(p=>[p.live_glb_path||p.asset_path,p.live_thumb_path||p.thumbnail_path]));
   for(const p of allProducts){p.asset_url=resolve(p.live_glb_path||p.asset_path);p.thumbnail_url=resolve(p.live_thumb_path||p.thumbnail_path);p.signed_at=Date.now();}
-  registerCloudProducts(allProducts);
-  for(const s of data||[])for(const layout of s.layouts||[])if(layout.scene_state?.cloudProducts)layout.scene_state.cloudProducts=layout.scene_state.cloudProducts.map(p=>getCloudProduct(p.catalog_index)||p);
+  if(register)registerCloudProducts(allProducts);
+  if(register)for(const s of data||[])for(const layout of s.layouts||[])if(layout.scene_state?.cloudProducts)layout.scene_state.cloudProducts=layout.scene_state.cloudProducts.map(p=>getCloudProduct(p.catalog_index)||p);
   return (data || []).map(set => ({
     ...set,
     products: (set.set_products || []).map(item => item.products).filter(p=>p?.active).sort((a, b) => {
@@ -487,7 +487,9 @@ export function refreshCloudMaterialsV3(){
       }))
     }));
     const current=await getMembership({offlineAware:true});if(!current||current.company_id!==membership.company_id||current.user.id!==membership.user.id)throw Error('حساب کالیته‌ها تغییر کرده است.');
-    registerCloudMaterials(signedFamilies,{owner:membership.company_id+':'+membership.user.id,preserveUnavailable:true});
+    const owner=membership.company_id+':'+membership.user.id;
+    registerCloudMaterials(signedFamilies,{owner,preserveUnavailable:true});
+    try{const {cacheMaterialSnapshot,assetIdentity}=await import('./offline-store.js');const {listCloudMaterialFamilies}=await import('./cloud-product-registry.js');const keys=new Set();for(const f of listCloudMaterialFamilies())for(const url of [f.paletteUrl,f.normalUrl,f.roughnessUrl,...f.swatches.flatMap(s=>[s.albedoUrl,s.thumbUrl])]){const key=assetIdentity(url);if(key)keys.add(key);}await cacheMaterialSnapshot(owner,signedFamilies,[...keys]);}catch(error){console.warn('Palette cache save failed',error);}
     return signedFamilies;
   })().finally(()=>{pendingKalite=null;});
   return pendingKalite;
