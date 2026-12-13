@@ -1,0 +1,36 @@
+name: Chido TLS and cache audit
+on:
+  push:
+    branches: [capture-android]
+    paths: ['.github/workflows/check-site-tls-cache.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe HTTPS and cache
+        shell: bash
+        run: |
+          set +e
+          for ip in 185.143.233.132 185.143.234.132; do
+            echo "==== EDGE $ip ===="
+            for proto in tls1_2 tls1_3; do
+              echo "==== $proto ===="
+              timeout 10 openssl s_client -connect "$ip:443" -servername chidoset.ir -verify_hostname chidoset.ir -verify_return_error -"$proto" -showcerts </dev/null 2>&1 | grep -E 'depth=|verify |^[[:space:]]*[0-9]+ s:|^[[:space:]]+i:|Protocol|Cipher|Verify return code|alert|error|Peer signing'
+            done
+            for path in / /website/ /index.html /chido-sw.js /offline-files.js /offline-files.js?release-check=123456789 /app-bootstrap.js?v=20261214sync28; do
+              echo "==== $path ===="
+              curl --resolve "chidoset.ir:443:$ip" -sS --connect-timeout 6 --max-time 12 -D /tmp/headers -o /tmp/body "https://chidoset.ir$path"
+              grep -Ei '^HTTP/|^(server|age|cache-control|etag|last-modified|vary|content-type|location|x-cache|ar-|x-served-by|cf-cache-status|strict-transport-security):' /tmp/headers
+              sha256sum /tmp/body
+              if [[ "$path" == *offline-files.js* ]]; then head -1 /tmp/body; fi
+              if [[ "$path" == /index.html || "$path" == / ]]; then grep -oE 'app-bootstrap.js\?v=[^"]+' /tmp/body | tail -1; fi
+              if [[ "$path" == /website/ ]]; then grep -o 'دریافت اپلیکیشن عکاسی' /tmp/body | head -1; fi
+            done
+          done
+          for ua in 'Mozilla/5.0 (Linux; Android 8.1.0; Pixel) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Mobile Safari/537.36' 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'; do
+            echo "$ua"
+            curl -A "$ua" -sS -o /dev/null -w 'HTTP=%{http_code} total=%{time_total}\n' --max-time 12 https://chidoset.ir/website/
+          done
+          exit 0
