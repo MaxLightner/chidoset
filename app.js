@@ -420,15 +420,16 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
   if(version!==routeVersion)return;
   await loadScene();if(version!==routeVersion)return;
   $('#launchProgress').value=1;$('#launchStage').textContent='موتور سه‌بعدی آماده شد؛ در حال ساخت ابزارها…';
+  if(!sceneMemory){const recovered=readRecovery(cloudMembership);if(recovered)loadSceneRecord(recovered);}
+  const allowed=publishedCatalogIndexes(),safeScene=filterPublishedScene(sceneMemory,allowed);
+  if(safeScene&&safeScene.items.length!==sceneMemory.items.length)throw Error('اطلاعات بعضی مدل‌های چیدمان در کتابخانه فعلی نیست؛ چیدمان اصلی دست‌نخورده باقی ماند.');
   let parked=studioCache.take(studioOwner());
   // Recreate only a parked scene whose source revision no longer matches the catalog.
   if(parked?.items?.some(m=>{const p=getCloudProduct(m.userData.index);return p&&p.asset_url&&m.userData.assetSource&&modelRevision(p.asset_url)!==modelRevision(m.userData.assetSource);})) {parked.destroy();parked=null;}
   if(parked){studio=parked;studio.resume($('#viewport'));}else studio=new Scene($('#viewport'),updateObjects);studio.ownerKey=studioOwner();studio.onFrame=liveRuntimeFrame;
   $('#startAR').hidden=false;$('#startAR').disabled=true;$('#launchLoading').hidden=false;$('#viewport').classList.toggle('show-preview',previewEnabled);$('#preview3D').textContent='ورود به نمایش سه‌بعدی';
   $('#launchProgress').value=2;$('#launchStage').textContent='ابزارها و صحنه آماده‌اند؛ در انتظار دوربین و نشست AR…';
-  if(!sceneMemory){const recovered=readRecovery(cloudMembership);if(recovered)loadSceneRecord(recovered);}
-  const allowed=publishedCatalogIndexes(),safeScene=filterPublishedScene(sceneMemory,allowed);
-  if(safeScene){if(safeScene.items.length!==sceneMemory.items.length)throw Error('اطلاعات بعضی مدل‌های چیدمان در کتابخانه فعلی نیست؛ چیدمان اصلی دست‌نخورده باقی ماند.');if(!parked||sceneStateKey(safeScene)!==sceneStateKey(studio.exportState())){studio.clear();studio.restoreState(safeScene);}}
+  if(safeScene){if(!parked||sceneStateKey(safeScene)!==sceneStateKey(studio.exportState())){studio.clear();studio.restoreState(safeScene);}}
   else{layout='empty';studio.seed('empty',space,peopleCount);}
   persistDraft();
   studio.onEnd=()=>{
@@ -1338,6 +1339,7 @@ function openRoomPlanner(){
  $('#abCalibrationSheet').hidden=true;
  $('#objectQuick').hidden=true;
  const offline=!studio.session&&!studio.interactive;
+ studio.cancelGesture();
  $('#overlay').hidden=false;$('#overlay').classList.toggle('room-design-offline',offline);
  $('#arMiniMap').hidden=false;$('#roomPlaceActions').hidden=true;
  minimap.setExpanded(true);
@@ -1361,7 +1363,7 @@ function closeRoomPlanner(){
 function showDesignedRoom3D(){
  if(!studio?.roomPlan){toast('ابتدا ابعاد اتاق را ثبت کن.');return;}
  if(!studio.session){if(studio.virtualMode){closeRoomPlanner();studio.flushRoomGeometry();studio.setDesignedRoomVisible(true);studio.fitVirtual();updateRoomArControls();minimap.render();}else enterVirtualMode();return;}
- closeRoomPlanner();
+ closeRoomPlanner();studio.flushRoomGeometry();
  if(!studio.placed){toast('اسکن کف را انجام بده و «تثبیت کف» را بزن؛ نشست AR باز می‌ماند.');return;}
  if(studio.roomPendingPlacement){
   $('#roomPlaceActions').hidden=false;
