@@ -667,9 +667,8 @@ async function refreshCloudSets({force=false}={}){
    // Publish exactly the data which will be restored when the connection is lost.
    cloudSets=sets;demoLibrary=demo;showroomIndexes=new Set(unified.products.map(p=>Number(p.catalog_index)));catalogOwner=owner;
    const catalog={sets,demo,unified};
-   try{const saved=await persistAuthorizedCatalog(member,catalog,startedAt);if(saved&&previous?.owner===owner){const {refreshCachedModelRevisions}=await import('./model-asset-cache.js?v=20261214sync28');const changed=await refreshCachedModelRevisions(previous,saved,unified.products);if(changed.some(p=>!p.updated))toast('بعضی نسخه‌های جدید مدل‌ها هنوز دریافت نشده‌اند.');}}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
+   try{const saved=await persistAuthorizedCatalog(member,catalog,startedAt);void refreshCloudMaterialsV3().then(()=>{if(ownerKey(cloudMembership)===owner)studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));if(saved&&previous?.owner===owner){const {refreshCachedModelRevisions}=await import('./model-asset-cache.js?v=20261214sync28');const changed=await refreshCachedModelRevisions(previous,saved,unified.products);if(changed.some(p=>!p.updated))toast('بعضی نسخه‌های جدید مدل‌ها هنوز دریافت نشده‌اند.');}}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
    void flushPresetQueue();
-   void refreshCloudMaterialsV3().then(()=>{if(ownerKey(cloudMembership)===owner)studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));
    const set=getActiveCloudSet();if(set){activeCloudLayout=set.layouts.find(x=>x.id===activeCloudLayout?.id)||activeCloudLayout;activeCloudColorway=set.colorways.find(x=>x.id===activeCloudColorway?.id)||activeCloudColorway;}
   }catch(error){if(!temporaryNetworkError(error))throw error;await restore();}
  })().finally(()=>{refreshingCatalog=null;});
