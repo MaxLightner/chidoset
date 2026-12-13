@@ -6,5 +6,5 @@ export function saveRecovery(member,record){const k=key(member);if(k&&record?.sc
 export function clearRecovery(member){const k=key(member);if(k)storage(member).removeItem(k);}
 export function filterPublishedScene(scene,allowed){
  if(!scene?.spatial||!Array.isArray(scene.items))return null;
- return {...scene,items:scene.items.filter(item=>item&&allowed.has(item.index)&&Array.isArray(item.position)&&item.position.length===3&&item.position.every(Number.isFinite)&&Number.isFinite(item.rotation)),cloudProducts:[]};
+ return {...scene,items:scene.items.filter(item=>item&&allowed.has(item.index)&&item.index>=22&&Array.isArray(item.position)&&item.position.length===3&&item.position.every(Number.isFinite)&&Number.isFinite(item.rotation)),cloudProducts:[]};
 }
