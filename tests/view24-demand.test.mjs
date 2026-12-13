@@ -21,7 +21,8 @@ test('view24 installation never includes furniture GLBs or full library texture 
  const code=read('offline-ui.js');
  const part=code.slice(code.indexOf('export function prepareOffline('),code.indexOf('export function mountOfflineTools'));
  assert.doesNotMatch(part,/fetch\(url|queue\.shift|cache\.put/);
- assert.match(part,/assetKeys:catalogAssetKeys\(catalog\)/);
+ assert.match(part,/persistAuthorizedCatalog\(current,\{sets,demo,unified\},startedAt\)/);
+ assert.match(code,/const keys=catalogAssetKeys\(catalog\)/);
 });
 test('view24 mouse wheel is consumed by preset sheet and camera reset is in top controls',()=>{
  assert.match(read('app.js'),/arToolSheet'\)\.addEventListener\('wheel'/);
