@@ -24,7 +24,7 @@ export const getAssetSyncHash = storagePath => syncManifest.get(storagePath)?.fi
 export const isUnifiedCatalogLoaded = () => unifiedCatalogLoaded;
 export const isLegacyCatalogLive = index => index < 22 || index > 32 || !unifiedCatalogLoaded || liveLegacyIndexes.has(index);
 const privateHost = new URL(SUPABASE_URL).host;
-const trustedModelUrl = value => {try{const u=new URL(value);return u.protocol==='https:' && ((u.host===privateHost && u.pathname.startsWith('/storage/v1/object/sign/chido-assets/models/')) || (ASSET_BASE_URL && u.href.startsWith(ASSET_BASE_URL+'/models/')));}catch{return false;}};
+const trustedModelUrl = value => {try{const u=new URL(value);return u.protocol==='https:' && ((u.host===privateHost && u.pathname.startsWith('/storage/v1/object/sign/chido-assets/models/')) || (ASSET_BASE_URL && u.href.startsWith(ASSET_BASE_URL+'/models/')) || (u.origin===new URL(import.meta.url).origin && /\/assets\/(chido|library)\/[^?#]+\.glb$/i.test(u.pathname)));}catch{return false;}};
 
 export function resolveStorageUrl(pathOrUrl, hash='') {
   if(typeof pathOrUrl !== 'string' || !pathOrUrl) return '';
