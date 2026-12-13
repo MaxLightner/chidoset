@@ -170,7 +170,7 @@ export async function persistAuthorizedCatalog(member,catalog,startedAt=Date.now
  const existing=await validRecord(previous,getDevice());
  const keys=catalogAssetKeys(catalog),materialKeys=materialAssetKeys();
  if(existing?.owner===owner&&existing.lease.expiresAt-Date.now()>7*86400000){
-  await cacheCatalogSnapshot(owner,catalog,keys,{startedAt});
+  await cacheCatalogSnapshot(owner,catalog,keys,{startedAt,materialKeys});
   if(Array.isArray(catalog.unified.materials))await cacheMaterialSnapshot(owner,catalog.unified.materials,materialKeys,startedAt);
   return validRecord(undefined,getDevice());
  }
@@ -203,7 +203,7 @@ export function prepareOffline(member,progress=()=>{}){
  })().finally(()=>{preparing=null;if(safeToActivate()&&(workerReg?.waiting||(previousController&&navigator.serviceWorker?.controller!==previousController)))queueMicrotask(()=>checkWorkerUpdate());});
  return preparing;
 }
-export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}={}){
+export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{},onPrepare=null}={}){
  const panel=document.createElement('div');panel.className='chido-offline-tools';
  const update=document.createElement('button');update.type='button';update.className='offline-install chido-sync';update.textContent='↻ سینک';update.title='همگام‌سازی نسخه برنامه · '+STATIC_VERSION;update.setAttribute('aria-label','سینک برنامه');panel.append(update);
  const version=document.createElement('small');version.className='chido-release-label';version.textContent='نسخه '+STATIC_VERSION;panel.append(version);
@@ -219,7 +219,7 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}=
   const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='فعال‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);
   const show=record=>{if(!panel.isConnected)return;status.textContent=record?'✓ استفاده آفلاین از فایل‌های دریافت‌شده تا '+new Date(record.lease.expiresAt).toLocaleDateString('fa-IR'):'هنوز برای کار آفلاین آماده نیست';prepare.textContent=record?'به‌روزرسانی آفلاین':'آماده‌سازی آفلاین';prepare.disabled=navigator.onLine===false;};
   void offlineStatus(member).then(show);
-  prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});show(r);onReady(r);onMessage('مجوز آفلاین فعال شد؛ فایل‌ها هنگام استفاده دریافت می‌شوند.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
+  prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=onPrepare?await onPrepare():await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});if(!r)throw Error('اطلاعات آفلاین هنوز ثبت نشده است.');show(r);onReady(r);onMessage('مجوز آفلاین فعال شد؛ فایل‌ها هنگام استفاده دریافت می‌شوند.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};
  }
  host.append(panel);observer.observe(document.body,{childList:true,subtree:true});
 }
