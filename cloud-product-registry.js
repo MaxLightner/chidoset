@@ -38,6 +38,17 @@ export function resolveStorageUrl(pathOrUrl, hash='') {
   const u=new URL(url);u.searchParams.set('v',hash);return u.href;
 }
 
+// Resolve a known private path even if signing is temporarily unavailable.
+// This is only an asset identity, not an authorization token.
+export function catalogAssetURL(value,path,hash=''){
+ const existing=resolveStorageUrl(value,hash);if(existing)return existing;
+ const storagePath=String(path||'').replace(/^storage:\/\/chido-assets\//,'');
+ if(!storagePath)return '';
+ if(/^assets\/(chido|library)\//.test(storagePath))return resolveStorageUrl(storagePath,hash);
+ if(!/^(models|images|materials)\//.test(storagePath)||storagePath.includes('..'))return '';
+ const u=new URL('/storage/v1/object/sign/chido-assets/'+storagePath.split('/').map(encodeURIComponent).join('/'),SUPABASE_URL);
+ if(hash)u.searchParams.set('v',hash);return u.href;
+}
 export function registerSyncManifest(rows=[]) {
   syncManifest.clear();
   for(const row of rows) if(row?.storage_path&&row?.file_hash) syncManifest.set(row.storage_path,row);
@@ -55,8 +66,8 @@ export function registerCloudMaterials(families=[],{owner='',preserveUnavailable
       const prior=previous.get(sw.code),same=prior?.familyCode===fam.code&&prior?.fileHash===sHash;
       const item={code:sw.code,familyCode:fam.code,kind:fam.kind,name:sw.name,legacySource:sw.legacy_source||'',
         hexColor:slot?.hex||sw.hex_color||'#D6CFC7',colorOnly,sortOrder:Number(slot?.slot??sw.sort_order)||0,albedoPath:sw.albedo_path||'',
-        albedoUrl:colorOnly?'':resolveStorageUrl(sw.albedo_url||sw.albedo_path||sw.legacy_albedo_path,sHash)||(same?prior.albedoUrl:''),
-        thumbUrl:resolveStorageUrl(sw.thumb_url||sw.albedo_url||sw.thumb_path||sw.albedo_path||sw.legacy_thumb_path||sw.legacy_albedo_path,sHash)||(same?prior.thumbUrl:''),
+        albedoUrl:colorOnly?'':catalogAssetURL(sw.albedo_url,sw.albedo_path||sw.legacy_albedo_path,sHash)||(same?prior.albedoUrl:''),
+        thumbUrl:catalogAssetURL(sw.thumb_url||sw.albedo_url,sw.thumb_path||sw.albedo_path||sw.legacy_thumb_path||sw.legacy_albedo_path,sHash)||(same?prior.thumbUrl:''),
         fileHash:sHash};
       materialSwatches.set(sw.code,item);return item;
     });
@@ -64,9 +75,9 @@ export function registerCloudMaterials(families=[],{owner='',preserveUnavailable
     materialFamilies.set(fam.code,{code:fam.code,name:fam.name,kind:fam.kind,
       scope:fam.scope||'shared',groupName:fam.group_name||'',manufacturer:fam.manufacturer||'',tileCm:Number(settings.tileCm??fam.tile_cm)||70,
       roughnessFactor:Number(settings.roughness??fam.roughness_factor??.85),normalScale:Number(settings.normalStrength??fam.normal_scale??1),metalnessFactor:Number(settings.metalness??fam.metalness_factor??0),sheenFactor:Number(settings.sheen??fam.sheen_factor??0),
-      paletteUrl:resolveStorageUrl(fam.palette_url,fam.palette_hash||getAssetSyncHash(fam.palette_path)),paletteCount:Number(json?.count??fam.palette_count)||0,paletteBounds:fam.palette_bounds,revision:Number(fam.kalite_revision)||0,manifestHash:fam.material_json_hash||'',
-      normalUrl:resolveStorageUrl(fam.normal_url||fam.normal_path,familyVersion||getAssetSyncHash(fam.normal_path)),
-      roughnessUrl:resolveStorageUrl(fam.roughness_url||fam.roughness_path,familyVersion||getAssetSyncHash(fam.roughness_path)),
+      paletteUrl:catalogAssetURL(fam.palette_url,fam.palette_path,fam.palette_hash||getAssetSyncHash(fam.palette_path)),paletteCount:Number(json?.count??fam.palette_count)||0,paletteBounds:fam.palette_bounds,revision:Number(fam.kalite_revision)||0,manifestHash:fam.material_json_hash||'',
+      normalUrl:catalogAssetURL(fam.normal_url,fam.normal_path,familyVersion||getAssetSyncHash(fam.normal_path)),
+      roughnessUrl:catalogAssetURL(fam.roughness_url,fam.roughness_path,familyVersion||getAssetSyncHash(fam.roughness_path)),
       swatches});
   }
 }
@@ -97,15 +108,15 @@ export function registerCloudProducts(records=[],{unified=false}={}) {
     const sourceSignedAt=Number(p.signed_at);
     if(prior&&Number.isFinite(sourceSignedAt)&&Number(prior.signed_at)>sourceSignedAt)continue;
     const thumbPath=p.live_thumb_path||p.thumbnail_path||'';
-    const thumbnail=resolveStorageUrl(p.thumbnail_url||thumbPath,getAssetSyncHash(thumbPath));
+    const thumbnail=catalogAssetURL(p.thumbnail_url,thumbPath,getAssetSyncHash(thumbPath));
     const status=p.status||(p.active===false?'archived':'live');
     if(unified && index>=22 && index<=32 && status==='live') liveLegacyIndexes.add(index);
     catalogInfo.set(index,{catalog_index:index,product_code:p.product_code||null,
       name:p.name.slice(0,160),thumbnail_url:thumbnail,metadata,status,company_id:p.company_id??null,asset_path:p.live_glb_path||p.asset_path||''});
     // Legacy bundled GLBs are still loaded by imported-models.js.
     if(p.status==='archived'||p.active===false){products.delete(index);if(p.product_code)productsByCode.delete(p.product_code);continue;}
-    const raw=p.asset_url||'';
-    const assetUrl=resolveStorageUrl(raw,p.glb_hash||getAssetSyncHash(p.live_glb_path||p.asset_path)||'');
+    const path=p.live_glb_path||p.asset_path||'';
+    const assetUrl=catalogAssetURL(p.asset_url,path,p.glb_hash||getAssetSyncHash(path)||'');
     if(!assetUrl || !trustedModelUrl(assetUrl))continue;
     const size=Array.isArray(p.size_m)&&p.size_m.length===3&&p.size_m.every(n=>Number.isFinite(Number(n))&&Number(n)>.004&&Number(n)<=20)?p.size_m.map(Number):[2,.85,.9];
     const entry={catalog_index:index,product_code:p.product_code||null,name:p.name.slice(0,160),size_m:size,
