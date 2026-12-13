@@ -194,7 +194,7 @@ export function prepareOffline(member,progress=()=>{}){
   if(!current||ownerKey(current)!==ownerKey(member))throw Error('حساب فعال نیست.');
   try{await navigator.storage?.persist?.();}catch{}
   progress('در حال دریافت فهرست محصولات و کالیته‌ها…');
-  const sets=await loadCompanySets(current.company_id),demo=[];
+  const sets=await loadCompanySets(current.company_id,{register:false}),demo=[];
   const unified=await loadUnifiedCatalogV3({membership:current,sets,includeMaterials:false});
   const record=await persistAuthorizedCatalog(current,{sets,demo,unified},startedAt);
   if(!record)throw Error('برای استفاده آفلاین، با گزینه «مرا به خاطر بسپار» وارد شو.');
