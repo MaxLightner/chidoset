@@ -1,20 +1,47 @@
 
 // Signed URLs are transport credentials, not asset identity. Renew an expired
 // URL through Storage under the current authenticated user's RLS permissions.
+import {assetIdentity,privateCacheKey,validRecord,getDevice} from './offline-store.js';
 export async function fetchAsset(url,options={}){
  const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
- const prefix='/storage/v1/object/sign/chido-assets/';
- const signed=u.origin==='https://zeeztpblibcqtxompvxa.supabase.co'&&u.pathname.startsWith(prefix);
- let response;try{response=await fetch(u.href,options);}catch(error){if(globalThis.navigator?.onLine===false)throw Error('این فایل هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.');throw error;}
- if(!signed||![400,401,403].includes(response.status)||globalThis.navigator?.onLine===false)return response;
- const path=decodeURIComponent(u.pathname.slice(prefix.length));
- const {supabase}=await import('./chido-cloud.js');
- const {data,error}=await supabase.storage.from('chido-assets').createSignedUrl(path,3600);
- if(error||!data?.signedUrl)return response;
- const fresh=new URL(data.signedUrl);
- if(fresh.origin!==u.origin||fresh.pathname!==u.pathname)return response;
- if(u.searchParams.has('v'))fresh.searchParams.set('v',u.searchParams.get('v'));
- return fetch(fresh.href,{...options,cache:'no-store'});
+ const identity=assetIdentity(u.href);
+ let record=null,cache=null,key=null,hit=null;
+ if(identity&&globalThis.caches&&globalThis.localStorage){
+  try{
+   record=await validRecord(undefined,getDevice());
+   if(record?.assetKeys?.includes(identity)){
+    cache=await caches.open(record.cacheName);key=privateCacheKey(identity,globalThis.location.origin);hit=await cache.match(key);
+    if(hit&&(u.searchParams.has('v')||globalThis.navigator?.onLine===false))return hit;
+   }
+  }catch(error){console.warn('Private asset cache unavailable',error);}
+ }
+ const network=async()=>{
+  let response;
+  if(!identity||u.searchParams.has('token'))response=await fetch(u.href,options);
+  if(!identity||response&&![400,401,403].includes(response.status))return response;
+  if(globalThis.navigator?.onLine===false)return response||new Response('Internet required',{status:503});
+  const prefix='/storage/v1/object/sign/chido-assets/',path=decodeURIComponent(u.pathname.slice(prefix.length));
+  const {supabase}=await import('./chido-cloud.js');
+  const {data,error}=await supabase.storage.from('chido-assets').createSignedUrl(path,3600);
+  if(error||!data?.signedUrl)return response||new Response('Asset unavailable',{status:403});
+  const fresh=new URL(data.signedUrl);
+  if(fresh.origin!==u.origin||fresh.pathname!==u.pathname)return response||new Response('Asset unavailable',{status:403});
+  if(u.searchParams.has('v'))fresh.searchParams.set('v',u.searchParams.get('v'));
+  return fetch(fresh.href,{...options,cache:'no-store'});
+ };
+ let response;try{response=await network();}catch(error){
+  if(hit)return hit;
+  if(globalThis.navigator?.onLine===false)throw Error('این فایل هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.');
+  throw error;
+ }
+ if(hit&&response.status>=500)return hit;
+ if(cache&&key&&response.ok&&!/text\/html/i.test(response.headers.get('Content-Type')||'')){
+  try{
+   const current=await validRecord(undefined,getDevice());
+   if(current?.owner===record.owner&&current.cacheName===record.cacheName&&current.assetKeys?.includes(identity))await cache.put(key,response.clone());
+  }catch(error){console.warn('Private asset cache write failed',error);}
+ }
+ return response;
 }
 // The AR tablet and the read-only web viewer use the same immutable GLB bytes.
 const CACHE_NAME='chido-models-v1';
