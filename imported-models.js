@@ -171,7 +171,7 @@ export function createImportedModel(index,size,fabric='dark'){
 
 
   proxy.userData.modelLoaded=true;proxy.userData.loadDurationMs=performance.now()-proxy.userData.loadStartedAt;
-  proxy.userData.onModelReady?.();
+  return proxy.userData.onModelReady?.();
  }).catch(error=>{
   if(proxy.userData.disposed)return;
   proxy.userData.loadError=String(error?.message||error);
