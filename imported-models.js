@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {getCloudProduct,listCloudMaterialFamilies} from './cloud-product-registry.js';
-import {materialRole,installColorAO,applyRoleMaterial} from './material-roles.js?v=20261213cache23';
-import {loadModelBytes,modelCacheKey} from './model-asset-cache.js?v=20261213cache23';
+import {materialRole,installColorAO,applyRoleMaterial} from './material-roles.js?v=20261214sync28';
+import {loadModelBytes,modelCacheKey} from './model-asset-cache.js?v=20261214sync28';
 
 // All units are metres. Native Blender GLB dimensions and rotation are preserved.
 export const IMPORTED_MODELS=Object.freeze({
