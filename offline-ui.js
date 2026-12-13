@@ -1,7 +1,7 @@
 import {STATIC_VERSION} from './offline-files.js?v=20261213sets27';
-import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot} from './offline-store.js?v=20261213cache23';
+import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261213cache23';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
-import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts} from './cloud-product-registry.js';
+import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts,catalogAssetURL,getAssetSyncHash} from './cloud-product-registry.js';
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
 let installPrompt=null,preparing=null,registration=null,workerUpdateCheck=0,workerReg=null,manualUpdate=null;
 const onHome=()=>!location.hash||location.hash==='#welcome'||location.hash==='#access';
@@ -145,12 +145,18 @@ async function leaseFor(member){
 }
 // Only catalog metadata and the device lease are prepared. Model and material
 // bytes enter the account-scoped cache on actual use, never by bulk download.
-export function catalogAssetKeys({sets=[],demo=[],unified={}}){
+export function catalogAssetKeys({sets=[],unified={}}){
  const keys=new Set();const add=value=>{const key=assetIdentity(value);if(key)keys.add(key);};
- for(const p of [...sets.flatMap(s=>s.products||[]),...demo,...(unified.products||[]),...cloudProductList(),...cloudProductInfoList()]){
-  add(p.asset_url);add(p.thumbnail_url);
-  if(p.asset_url&&p.glb_hash){const u=new URL(p.asset_url,location.href);u.searchParams.set('v',p.glb_hash);add(u.href);}
+ const rows=new Map([...sets.flatMap(s=>s.products||[]),...(unified.products||[])].map(p=>[Number(p.catalog_index),p]));
+ for(const p of rows.values()){
+  const path=p.live_glb_path||p.asset_path,thumb=p.live_thumb_path||p.thumbnail_path;
+  add(catalogAssetURL(p.asset_url,path,p.glb_hash||getAssetSyncHash(path)));
+  add(catalogAssetURL(p.thumbnail_url,thumb,getAssetSyncHash(thumb)));
  }
+ return [...keys];
+}
+export function materialAssetKeys(){
+ const keys=new Set();const add=value=>{const key=assetIdentity(value);if(key)keys.add(key);};
  for(const f of listCloudMaterialFamilies()){add(f.paletteUrl);add(f.normalUrl);add(f.roughnessUrl);for(const s of f.swatches||[]){add(s.albedoUrl);add(s.thumbUrl);}}
  return [...keys];
 }
@@ -162,9 +168,10 @@ export async function persistAuthorizedCatalog(member,catalog,startedAt=Date.now
  const owner=ownerKey(member);if(!owner||localStorage.getItem('chido-auth-v1-remember')==='no')return null;
  const previous=await readRecord().catch(()=>null);
  const existing=await validRecord(previous,getDevice());
- const keys=catalogAssetKeys(catalog);
+ const keys=catalogAssetKeys(catalog),materialKeys=materialAssetKeys();
  if(existing?.owner===owner&&existing.lease.expiresAt-Date.now()>7*86400000){
   await cacheCatalogSnapshot(owner,catalog,keys,{startedAt});
+  if(Array.isArray(catalog.unified.materials))await cacheMaterialSnapshot(owner,catalog.unified.materials,materialKeys,startedAt);
   return validRecord(undefined,getDevice());
  }
  const {grant,lease}=await leaseFor(member);
@@ -175,7 +182,7 @@ export async function persistAuthorizedCatalog(member,catalog,startedAt=Date.now
  const old=latest?.owner===owner?latest:previous?.owner===owner?previous:null;
  const newer=Number(old?.catalogFetchedAt||0)>startedAt;
  const merged=newer?old.catalog:{...catalog,unified:{...catalog.unified,materials:catalog.unified.materials??old?.catalog?.unified?.materials??[]}};
- const record={ready:true,owner,device:getDevice(),grant,lastSeen:Date.now(),cacheName:old?.cacheName?.startsWith(PRIVATE_PREFIX+owner+'-')?old.cacheName:PRIVATE_PREFIX+owner+'-'+crypto.randomUUID(),assetKeys:newer?old.assetKeys:keys,catalog:merged,catalogFetchedAt:newer?old.catalogFetchedAt:startedAt};
+ const record={ready:true,owner,device:getDevice(),grant,lastSeen:Date.now(),cacheName:old?.cacheName?.startsWith(PRIVATE_PREFIX+owner+'-')?old.cacheName:PRIVATE_PREFIX+owner+'-'+crypto.randomUUID(),productKeys:newer?(old.productKeys||old.assetKeys):keys,materialKeys:old?.materialKeys||materialKeys,assetKeys:newer?old.assetKeys:[...new Set([...keys,...(old?.materialKeys||materialKeys)])],catalog:merged,catalogFetchedAt:newer?old.catalogFetchedAt:startedAt};
  await writeRecord(record);return {...record,lease};
 }
 export function prepareOffline(member,progress=()=>{}){
@@ -188,7 +195,7 @@ export function prepareOffline(member,progress=()=>{}){
   try{await navigator.storage?.persist?.();}catch{}
   progress('در حال دریافت فهرست محصولات و کالیته‌ها…');
   const sets=await loadCompanySets(current.company_id),demo=[];
-  const unified=await loadUnifiedCatalogV3({membership:current,sets});
+  const unified=await loadUnifiedCatalogV3({membership:current,sets,includeMaterials:false});
   const record=await persistAuthorizedCatalog(current,{sets,demo,unified},startedAt);
   if(!record)throw Error('برای استفاده آفلاین، با گزینه «مرا به خاطر بسپار» وارد شو.');
   void shellReady().catch(error=>console.warn('CHIDO shell is not yet installed',error));
@@ -205,7 +212,7 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{}}=
  const listeners=new AbortController();const observer=new MutationObserver(()=>{if(!panel.isConnected){listeners.abort();observer.disconnect();}});
  window.addEventListener('chido-check-status',showUpdate,{signal:listeners.signal});
  showUpdate();window.addEventListener('chido-worker-change',showUpdate,{signal:listeners.signal});window.addEventListener('chido-install-change',showUpdate,{signal:listeners.signal});
- update.onclick=async()=>{if(update.disabled)return;update.disabled=true;showUpdate();try{await updateChido({force:true});}catch{onMessage(checkLabel);}finally{update.disabled=false;showUpdate();}};
+ update.onclick=async()=>{if(update.disabled)return;update.disabled=true;showUpdate();try{await updateChido({force:true});if(member)window.dispatchEvent(new Event('chido-catalog-sync'));}catch{onMessage(checkLabel);}finally{update.disabled=false;showUpdate();}};
  const install=document.createElement('button');install.type='button';install.className='offline-install';install.textContent='＋ نصب چیدو روی گوشی';panel.append(install);
  const updateInstall=()=>{install.hidden=installed()||!installPrompt;};updateInstall();window.addEventListener('chido-install-change',updateInstall,{signal:listeners.signal});install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
  if(member){
