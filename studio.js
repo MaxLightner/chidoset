@@ -659,8 +659,8 @@ void main(){
   const task=(async()=>{
    let failed=false;const styles=copyMaterialStyles(d.materialStyles),slots=structuredClone(d.materialSlotStyles||{});
    if(d.fabric&&!styles.fabric){try{const visual=mesh.getObjectByName('imported-visual');if(visual&&!await applySofaFabric(visual,d.fabric))failed=true;}catch{failed=true;}}
-   for(const [role,style] of Object.entries(styles)){if(d.disposed)break;try{if(!await this.setMaterialStyle(role,style,mesh))failed=true;}catch{failed=true;}}
-   for(const [index,style] of Object.entries(slots)){if(d.disposed)break;try{if(!await this.setMaterialSlotStyle(Number(index),style,mesh))failed=true;}catch{failed=true;}}
+   for(const [role,style] of Object.entries(styles)){if(d.disposed)break;if(d.materialStyles?.[role]?.source!==style.source)continue;try{if(!await this.setMaterialStyle(role,style,mesh))failed=true;}catch{failed=true;}}
+   for(const [index,style] of Object.entries(slots)){if(d.disposed)break;if(d.materialSlotStyles?.[index]?.source!==style.source)continue;try{if(!await this.setMaterialSlotStyle(Number(index),style,mesh))failed=true;}catch{failed=true;}}
    d.materialRestorePending=failed;if(failed&&!d.disposed)this.onHint?.('بعضی تکسچرهای انتخاب‌شده هنوز دریافت نشده‌اند؛ تنظیمات آن‌ها حفظ شد.');
   })().finally(()=>{delete d.restoringMaterials;});
   d.restoringMaterials=task;return task;
@@ -826,12 +826,12 @@ void main(){
  floorLocal(point){return this.floorFrame.worldToLocal(point.clone());}
  rootLocal(point){return this.root.worldToLocal(point.clone());}
  keepOnFloor(mesh){if(mesh&&!mesh.userData.attachment&&!isWallArt(mesh.userData.index))mesh.position.y=mesh.userData.height/2;}
-  collisionShape(mesh,x=mesh.position.x,z=mesh.position.z,angle=mesh.rotation.y,size=mesh.userData.product.size){
-   return footprint(mesh.userData.authoredCollisionSize?.map(v=>v*mesh.scale.x)||size,x,z,angle);
+  collisionShape(mesh,x=mesh.position.x,z=mesh.position.z,angle=mesh.rotation.y,size=mesh.userData.product.size,catalogSize=false){
+   return footprint(catalogSize?size:mesh.userData.authoredCollisionSize?.map(v=>v*mesh.scale.x)||size,x,z,angle);
   }
-  collisionObstacles(excluded=null,ignored=[]){
+  collisionObstacles(excluded=null,ignored=[],catalogSize=false){
    const furniture=this.items.filter(m=>m!==excluded&&!ignored.includes(m)&&m.visible&&isFloorSolid(m.userData.index))
-    .map(m=>this.collisionShape(m));
+    .map(m=>this.collisionShape(m,undefined,undefined,undefined,undefined,catalogSize));
    return this.roomPlan?furniture.concat(roomWallCollisionFootprints(this.roomPlan)):furniture;
   }
   linkedChairs(mesh){
