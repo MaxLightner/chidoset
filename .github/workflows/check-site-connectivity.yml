@@ -1,0 +1,36 @@
+name: Chido public connectivity diagnostics
+on:
+  push:
+    branches: [capture-android]
+    paths: ['.github/workflows/check-site-connectivity.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: DNS and HTTPS probes
+        shell: bash
+        run: |
+          set +e
+          for host in chidoset.ir www.chidoset.ir maxlightner.github.io; do
+            echo "==== $host ===="
+            for resolver in 8.8.8.8 1.1.1.1; do
+              for type in A AAAA CNAME; do
+                echo "$resolver $type"
+                dig +time=3 +tries=1 @"$resolver" "$host" "$type" +noall +comments +answer
+              done
+            done
+            getent ahosts "$host" | head -8
+          done
+          for url in https://chidoset.ir/ https://chidoset.ir/website/ https://chidoset.ir/index.html https://www.chidoset.ir/ https://maxlightner.github.io/chidoset/ https://chidoset.ir/website/app.js; do
+            echo "==== $url ===="
+            curl -sS -L --connect-timeout 7 --max-time 15 -o /dev/null -w 'HTTP=%{http_code} IP=%{remote_ip} TLS_verify=%{ssl_verify_result} total=%{time_total} final=%{url_effective}\n' "$url"
+          done
+          for mode in -4 -6; do
+            echo "==== $mode ===="
+            curl "$mode" -sS --connect-timeout 7 --max-time 15 -o /dev/null -w 'HTTP=%{http_code} IP=%{remote_ip}\n' https://chidoset.ir/website/
+          done
+          echo "==== certificate ===="
+          timeout 12 openssl s_client -connect chidoset.ir:443 -servername chidoset.ir </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+          exit 0
