@@ -1,7 +1,7 @@
 import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=20261212font16';
 import {refreshCloudMaterialsV3} from './chido-cloud.js';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
-import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=20261213cache23';
+import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=20261214sync28';
 
 const activePanels=new WeakMap();
 async function applyTracked(studio,slotIndex,style,mesh){
