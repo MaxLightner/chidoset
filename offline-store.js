@@ -34,7 +34,7 @@ export async function cachePresets(owner,sets){
  });
 }
 // Update metadata without purging downloaded files or renewing the authorization.
-export async function cacheCatalogSnapshot(owner,catalog,assetKeys,{startedAt=Date.now()}={}){
+export async function cacheCatalogSnapshot(owner,catalog,assetKeys,{startedAt=Date.now(),materialKeys=[]}={}){
  if(!owner||!catalog?.unified||!Array.isArray(catalog.unified.products))return;
  await operation('readwrite',store=>{
   const req=store.get(KEY);req.onsuccess=()=>{
@@ -48,7 +48,7 @@ export async function cacheCatalogSnapshot(owner,catalog,assetKeys,{startedAt=Da
     return cached?{...set,layouts:cached.layouts,colorways:cached.colorways}:set;
    }):catalog.sets;
    record.catalog={...catalog,sets,unified:{...catalog.unified,materials,manifestRows}};
-   record.productKeys=[...new Set(assetKeys)];record.assetKeys=[...new Set([...record.productKeys,...(record.materialKeys||[])])];record.catalogFetchedAt=startedAt;
+   record.materialKeys??=materialKeys;record.productKeys=[...new Set(assetKeys)];record.assetKeys=[...new Set([...record.productKeys,...(record.materialKeys||[])])];record.catalogFetchedAt=startedAt;
    store.put(record,KEY);
   };return req;
  });
