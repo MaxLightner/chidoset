@@ -100,7 +100,7 @@ export class LiveMiniMap{
  }
  checkpoint(){const s=this.getStudio();if(!s||!this.expanded)return;const state=s.exportState();if(this.historyOwner!==s){this.historyOwner=s;this.undoStack=[];this.redoStack=[];}const key=JSON.stringify(state);if(this.undoStack.at(-1)?.key===key)return;this.undoStack.push({state,key});if(this.undoStack.length>24)this.undoStack.shift();this.redoStack=[];this.updateHistoryButtons();}
  updateHistoryButtons(){this.panel.querySelector('[data-plan-undo]').disabled=!this.undoStack.length;this.panel.querySelector('[data-plan-redo]').disabled=!this.redoStack.length;}
- historyStep(redo){const s=this.getStudio();if(!s)return;const from=redo?this.redoStack:this.undoStack,to=redo?this.undoStack:this.redoStack;let next=from.pop();const state=s.exportState(),key=JSON.stringify(state);while(next&&next.key===key)next=from.pop();if(!next){this.updateHistoryButtons();return;}to.push({state,key});s.clear();s.restoreState(next.state);s.flushRoomGeometry();this.selectedArch=null;this.selectedWall=null;this.syncRoomFields();this.render();this.updateHistoryButtons();}
+ historyStep(redo){const s=this.getStudio();if(!s)return;const from=redo?this.redoStack:this.undoStack,to=redo?this.undoStack:this.redoStack;let next=from.pop();const state=s.exportState(),key=JSON.stringify(state);while(next&&next.key===key)next=from.pop();if(!next){this.updateHistoryButtons();return;}to.push({state,key});const pendingPlacement=s.roomPendingPlacement;s.clear();s.restoreState(next.state,{roomPendingPlacement:pendingPlacement});s.flushRoomGeometry();this.selectedArch=null;this.selectedWall=null;this.syncRoomFields();this.render();this.updateHistoryButtons();}
  updateTools(){
   const finish=this.panel.querySelector('[data-plan-finish-drawing]');
   finish.hidden=!['draw-floor','draw-wall'].includes(this.tool);
@@ -149,7 +149,7 @@ export class LiveMiniMap{
   this.expanded=!!value;
   this.panel.closest('#overlay')?.classList.toggle('cad-active',this.expanded);
   this.panel.classList.toggle('expanded',this.expanded);
-  this.panel.querySelector('[data-map-expand]').textContent=this.expanded?'بستن':'▣';
+  this.panel.querySelector('[data-map-expand]').textContent=this.expanded?'×':'2D';
   this.panel.querySelector('[data-map-expand]').setAttribute('aria-label',this.expanded?'بستن پلان':'باز کردن پلان');
   const wasExpanded=this.pointers.size>=0&&this._previousExpanded===true;
   this._previousExpanded=this.expanded;
