@@ -1,0 +1,26 @@
+name: Publish Chido Capture preview
+on:
+  push:
+    branches: [capture-android]
+    paths: ['.github/workflows/publish-capture-preview.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Chido-Capture-0.1.0-debug
+          run-id: '49161876157'
+          github-token: ${{ github.token }}
+          path: download
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s download/app-debug.apk
+          mv download/app-debug.apk download/Chido-Capture-0.1.0.apk
+          gh release create capture-v0.1.0 --target 748b8f7a5d1164d3d31ef0938dc53df0ad4d033b --prerelease --title "Chido Capture 0.1.0 - Preview" --notes "Android local camera and organization preview. Cloud login and automatic upload are not connected yet." download/Chido-Capture-0.1.0.apk
