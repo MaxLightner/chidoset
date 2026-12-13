@@ -79,8 +79,8 @@ export function rebuildControllers(studio,saved=[]){for(const o of studio.setCon
 function validTargets(studio,targets,group,preserveInternal=false){
  const solid=m=>isFloorSolid(m.userData.index)||['seating','low-tables','dining','workspace','bedroom'].includes(getCloudProduct(m.userData.index)?.metadata?.category);
  const solids=targets.filter(t=>(t.item?t.item.hidden!==true:t.mesh.visible)&&solid(t.mesh));
- const shapes=solids.map(t=>studio.collisionShape(t.mesh,t.x,t.z,t.r));
- const fixed=studio.collisionObstacles(null,group).concat(studio.items.filter(m=>!group.includes(m)&&m.visible&&!isFloorSolid(m.userData.index)&&solid(m)).map(m=>studio.collisionShape(m)));
+ const shapes=solids.map(t=>studio.collisionShape(t.mesh,t.x,t.z,t.r,undefined,true));
+ const fixed=studio.collisionObstacles(null,group,true).concat(studio.items.filter(m=>!group.includes(m)&&m.visible&&!isFloorSolid(m.userData.index)&&solid(m)).map(m=>studio.collisionShape(m,undefined,undefined,undefined,undefined,true)));
  for(let i=0;i<shapes.length;i++){if(fixed.some(o=>footprintsOverlap(shapes[i],o)))return false;if(studio.roomPlan){const p=shapes[i],b=constrainFurnitureToRoom(studio.roomPlan,[p],{x:p.x,z:p.z});if(!b||Math.hypot(b.x-p.x,b.z-p.z)>.002)return false;}}
  // Legacy presets may intentionally contain overlapping table/rug or support items;
  // only reject new overlaps between solid furniture if not linked.
@@ -91,9 +91,9 @@ function validTargets(studio,targets,group,preserveInternal=false){
 export function settleLayoutTargets(studio,targets,ignored=[]){
  if(typeof studio.collisionShape!=='function'||typeof studio.collisionObstacles!=='function')return targets;
  const solid=t=>!t.item?.hidden&&t.mesh.visible!==false&&(isFloorSolid(t.mesh.userData.index)||['seating','low-tables','dining','workspace','bedroom'].includes(getCloudProduct(t.mesh.userData.index)?.metadata?.category));
- const fixed=studio.collisionObstacles(null,ignored),placed=[...fixed],solids=targets.filter(solid);
+ const fixed=studio.collisionObstacles(null,ignored,true),placed=[...fixed],solids=targets.filter(solid);
  for(const t of solids){
-  const shape=studio.collisionShape(t.mesh,t.x,t.z,t.r);
+  const shape=studio.collisionShape(t.mesh,t.x,t.z,t.r,undefined,true);
   const inside=studio.roomPlan?constrainFurnitureToRoom(studio.roomPlan,[shape],{x:t.x,z:t.z}):null;
   const candidate=inside?{...shape,...inside}:shape;
   const fits=p=>!placed.some(o=>footprintsOverlap({...shape,...p},o));
