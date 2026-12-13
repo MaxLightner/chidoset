@@ -43,9 +43,39 @@ export async function fetchAsset(url,options={}){
  }
  return response;
 }
+// One account-scoped cache for private assets, one public cache for bundled assets.
+// Delete previous revisions only after the replacement has actually been validated.
+const PUBLIC_CACHE='chido-public-assets-v1';
+function logicalAsset(value){
+ const u=new URL(value,globalThis.location?.href||'https://chidoset.ir/');
+ return u.origin+decodeURIComponent(u.pathname).replace(/\.v\d+\.[a-z0-9_-]+(?=\.glb$)/i,'');
+}
+function decodedCacheAsset(key){
+ try{const u=new URL(key.url||key);const match=u.pathname.match(/\/__(?:chido_offline_asset|chido-glb-cache|chido-tex-cache)__\/(.+)$/);return match?decodeURIComponent(match[1]):u.href;}catch{return '';}
+}
+async function pruneRevisions(cache,current,keep){
+ const logical=logicalAsset(current);
+ for(const key of await cache.keys()){
+  if(key.url===keep)continue;
+  const old=decodedCacheAsset(key);if(old&&logicalAsset(old)===logical)await cache.delete(key);
+ }
+}
+async function finishPrivateRevision(url){
+ const identity=assetIdentity(url);if(!identity||!globalThis.caches||!globalThis.localStorage)return;
+ try{
+  const record=await validRecord(undefined,getDevice());if(!record?.assetKeys?.includes(identity))return;
+  const cache=await caches.open(record.cacheName),key=privateCacheKey(identity,location.origin);
+  if(await cache.match(key))await pruneRevisions(cache,identity,key);
+ }catch(error){console.warn('Old model revision cleanup failed',error);}
+}
+async function publicCacheHit(cache,key,legacyName,legacyKey){
+ let hit=await cache.match(key);
+ if(!hit){const legacy=await caches.open(legacyName);hit=await legacy.match(legacyKey);if(hit)await cache.put(key,hit.clone()).catch(()=>{});}
+ return hit;
+}
 // The AR tablet and the read-only web viewer use the same immutable GLB bytes.
 const CACHE_NAME='chido-models-v1';
-const MAX_MODELS=48;
+
 export function modelCacheKey(url){
  const parsed=new URL(url,globalThis.location?.href||'https://maxlightner.github.io/chidoset/');
  const version=parsed.searchParams.get('v')||'';
@@ -67,14 +97,14 @@ export async function loadModelBytes(url,onProgress=()=>{}){
 }
 async function readModelBytes(url,onProgress){
  let cache=null,cacheKey=null;
- try{if(globalThis.caches&&new URL(url,globalThis.location?.href).origin===globalThis.location?.origin){cache=await caches.open(CACHE_NAME);cacheKey=modelCacheKey(url);}}
+ try{if(globalThis.caches&&new URL(url,globalThis.location?.href).origin===globalThis.location?.origin){cache=await caches.open(PUBLIC_CACHE);cacheKey=new URL(url,globalThis.location.href).href;}}
  catch(error){console.warn('GLB persistent cache unavailable',error);}
  if(cache){
   try{
-   const hit=await cache.match(cacheKey);
+   const hit=await publicCacheHit(cache,cacheKey,CACHE_NAME,modelCacheKey(url));
    if(hit){
     const bytes=await hit.arrayBuffer();
-    if(validGLB(bytes)){onProgress?.({loaded:bytes.byteLength,total:bytes.byteLength,progress:1,fromCache:true});return bytes;}
+    if(validGLB(bytes)){onProgress?.({loaded:bytes.byteLength,total:bytes.byteLength,progress:1,fromCache:true});await pruneRevisions(cache,cacheKey,cacheKey).catch(()=>{});return bytes;}
     await cache.delete(cacheKey);
    }
   }catch(error){console.warn('GLB cache read failed',error);}
@@ -102,15 +132,16 @@ async function readModelBytes(url,onProgress){
  if(!validGLB(bytes))throw Error('Invalid GLB model data');
  onProgress?.({loaded:bytes.byteLength,total:total||bytes.byteLength,progress:1,fromCache:false});
  if(cache&&cacheResponse)await (async()=>{
-  try{await cache.put(cacheKey,cacheResponse);const keys=await cache.keys();for(const old of keys.slice(0,Math.max(0,keys.length-MAX_MODELS)))await cache.delete(old);}
+  try{await cache.put(cacheKey,cacheResponse);await pruneRevisions(cache,cacheKey,cacheKey);const old=await caches.open(CACHE_NAME);await pruneRevisions(old,cacheKey,'');}
   catch(error){console.warn('GLB persistent cache write failed',error);}
  })();
+ await finishPrivateRevision(url);
  return bytes;
 }
 
 
 // Persistent, versioned swatch texture cache. Signed token is intentionally not part of identity.
-const TEXTURE_CACHE_NAME='chido-textures-v2', MAX_TEXTURES=160;
+const TEXTURE_CACHE_NAME='chido-textures-v2';
 export function textureCacheKey(url,hash=''){
   const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
   const version=hash||u.searchParams.get('v')||'';
@@ -123,19 +154,16 @@ export async function loadTextureBlob(url,hash=''){
   const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
   if(hash)u.searchParams.set('v',hash);
   let cache=null,key='';
-  try{if(globalThis.caches&&u.origin===globalThis.location?.origin){cache=await caches.open(TEXTURE_CACHE_NAME);key=textureCacheKey(url,hash);}}
+  try{if(globalThis.caches&&u.origin===globalThis.location?.origin){cache=await caches.open(PUBLIC_CACHE);key=u.href;}}
   catch(error){console.warn('CHIDO texture cache unavailable',error);}
-  if(cache){try{const hit=await cache.match(key);if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
+  if(cache){try{const hit=await publicCacheHit(cache,key,TEXTURE_CACHE_NAME,textureCacheKey(url,hash));if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
   const response=await fetchAsset(u.href,{mode:'cors',cache:'default'});
   if(!response.ok)throw Error(response.status===503||globalThis.navigator?.onLine===false?'این تکسچر هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.':'دریافت تکسچر ناموفق بود ('+response.status+')');
   const type=response.headers.get('content-type')||'';
   if(type&&!type.startsWith('image/')&&!type.startsWith('application/octet-stream'))
     throw Error('Invalid texture response');
   const clone=cache?response.clone():null,blob=await response.blob();
-  if(cache&&clone)void(async()=>{try{
-    await cache.put(key,clone);
-    const keys=await cache.keys();
-    for(const item of keys.slice(0,Math.max(0,keys.length-MAX_TEXTURES)))await cache.delete(item);
-  }catch(error){console.warn('Texture cache write failed',error);}})();
+  if(cache&&clone)try{await cache.put(key,clone);await pruneRevisions(cache,key,key);await pruneRevisions(await caches.open(TEXTURE_CACHE_NAME),key,'');}catch(error){console.warn('Texture cache write failed',error);}
+  await finishPrivateRevision(u.href);
   return blob;
 }
