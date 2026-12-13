@@ -120,32 +120,29 @@ self.addEventListener('message',e=>{
 });
 // The application is a coherent installed release; live data uses the network on demand.
 // Do not write fresh network responses into the staged release cache.
-async function networkFirst(req, fallback, {htmlAllowed=true,timeout=6500}={}){
- let response;
- try{
-  response=await timeoutFetch(req,{cache:'no-cache'},timeout);
-  if(response.ok&&(htmlAllowed||!/text\/html/i.test(response.headers.get('Content-Type')||'')))return response;
-  // A real access denial or missing asset must not be hidden by an offline copy.
-  if(!response.ok&&response.status<500&&response.status!==408&&response.status!==429)return response;
- }catch{}
- const cached=await fallback().catch(()=>null);
- return cached||response||new Response('Offline asset unavailable',{status:503});
-}
 async function releaseFile(req,key,htmlAllowed,selected=CACHE){
- const cached=await (await caches.open(selected)).match(key);
- // Never mix live network bytes into a previously installed release.
- return cached||new Response(htmlAllowed?'Chido release needs repair':'Chido release asset unavailable',{status:503});
+ const cache=await caches.open(selected),cached=await cache.match(key);
+ if(cached)return cached;
+ // A missing current-release file can be repaired only with bytes matching its digest.
+ // Previous releases never substitute a newer network resource.
+ if(selected===CACHE){
+  const path=new URL(key).pathname.slice(root.pathname.length);
+  if(STATIC_FILES.includes(path)){
+   try{const restored=await fetchStatic(path,new URL(key));await cache.put(key,restored.clone());return restored;}catch(error){console.warn('Release repair deferred',error);}
+  }
+ }
+ return new Response(htmlAllowed?'Chido release needs repair':'Chido release asset unavailable',{status:503});
 }
 async function appClient(event){
  if(!event.clientId)return false;
- const client=await self.clients.get(event.clientId);
- return !!client&&isApp(new URL(client.url));
+ try{const client=await self.clients.get(event.clientId);return !!client&&isApp(new URL(client.url));}catch{return false;}
 }
 function scoped(event,handler){
  event.respondWith((async()=>await appClient(event)?handler():fetch(event.request))());
 }
 self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET')return;const u=new URL(req.url);
+ if(u.origin===root.origin&&u.pathname.startsWith(new URL('website/',root).pathname))return;
  if(u.origin===root.origin&&req.mode==='navigate'){
   if(!isApp(u))return;
   event.respondWith((async()=>{
