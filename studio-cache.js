@@ -12,4 +12,4 @@ export class StudioCache{
  }
  drop(){const entry=this.entry;this.entry=null;if(entry)entry.studio.destroy();}
 }
-export const sceneStateKey=state=>JSON.stringify({items:state?.items||[],spatial:state?.spatial,architecture:state?.architecture,whiteFloor:!!state?.whiteFloor});
+export const sceneStateKey=state=>JSON.stringify({items:state?.items||[],spatial:state?.spatial,architecture:state?.architecture,roomPlan:state?.roomPlan,setControllers:state?.setControllers,whiteFloor:!!state?.whiteFloor});
