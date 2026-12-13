@@ -1,0 +1,20 @@
+name: Cache isolation validation
+on:
+  push:
+    branches: [fix/cache-isolation]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check chido-sw.js && node --check offline-ui.js && node --check app-bootstrap.js
+      - run: node scripts/update-offline-hashes.mjs --print
+      - run: node scripts/update-offline-hashes.mjs
+      - run: node scripts/update-offline-hashes.mjs --check
+      - run: npm run check
+      - run: npm test
