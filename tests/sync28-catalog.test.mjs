@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {STATIC_VERSION,STATIC_FILES,STATIC_DELTA} from '../offline-files.js';
+import {assetIdentity} from '../offline-store.js';
+import {modelCacheKey} from '../model-asset-cache.js';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('sync28 saves model and preset revisions independently of failed palette fetch; stale snapshot cannot roll back',async()=>{
+ const s=read('offline-store.js'),body=s.slice(s.indexOf('export async function cacheCatalogSnapshot'),s.indexOf('// Update the lease clock')).replaceAll('export ','');
+ const record={ready:true,owner:'DEC:u',catalogFetchedAt:1,presetsWrittenAt:9,productKeys:['old-model'],materialKeys:['old-palette'],assetKeys:['old-model','old-palette'],catalog:{sets:[{id:'s',layouts:[{id:'fresh-local'}],colorways:[]}],unified:{products:[{catalog_index:2002,glb_hash:'old'}],materials:[{code:'FAB'}]}}};
+ const operation=async(_,fn)=>{const req=fn({get:()=>({result:record}),put(){}});req.onsuccess();};
+ const {cacheCatalogSnapshot,cacheMaterialSnapshot}=new Function('operation',"const KEY='current';"+body+';return {cacheCatalogSnapshot,cacheMaterialSnapshot}')(operation);
+ await cacheCatalogSnapshot('DEC:u',{sets:[{id:'s',layouts:[{id:'stale'}],colorways:[]}],unified:{products:[{catalog_index:2002,glb_hash:'new'}],materials:null,manifestRows:[]}},['new-model'],{startedAt:8});
+ assert.equal(record.catalog.unified.products[0].glb_hash,'new');
+ assert.equal(record.catalog.unified.materials[0].code,'FAB');
+ assert.equal(record.catalog.sets[0].layouts[0].id,'fresh-local');
+ assert.deepEqual(record.assetKeys,['new-model','old-palette']);
+ await cacheMaterialSnapshot('DEC:u',[{code:'WOOD'}],['new-palette'],10);
+ assert.equal(record.catalog.unified.products[0].glb_hash,'new');
+ assert.deepEqual(record.assetKeys,['new-model','new-palette']);
+ await cacheCatalogSnapshot('DEC:u',{sets:[],unified:{products:[],materials:[]}},[],{startedAt:7});
+ assert.equal(record.catalog.unified.products.length,1);
+});
+test('sync28 offline restore gives unified model revision priority over nested set copy',()=>{
+ const ui=read('offline-ui.js'),src=ui.slice(ui.indexOf('export function restoreCatalog'),ui.indexOf('async function leaseFor')).replace('export ','');
+ let rows;
+ const restore=new Function('registerSyncManifest','registerCloudProducts','registerCloudMaterials','showroomProducts',src+'return restoreCatalog;')(()=>{},r=>rows=r,()=>{},p=>p);
+ restore({owner:'DEC:u',catalog:{sets:[{id:'s',company_id:'DEC',products:[{catalog_index:2002,glb_hash:'old'}]}],unified:{products:[{catalog_index:2002,glb_hash:'new'}],materials:[]}}});
+ assert.equal(rows.length,1);assert.equal(rows[0].glb_hash,'new');
+});
+test('sync28 cached private model is read without a network request; token rotation is not a new model',async()=>{
+ const code=read('model-asset-cache.js'),src=code.slice(code.indexOf('export async function fetchAsset'),code.indexOf('// One account-scoped cache')).replace('export ','');
+ let requests=0;
+ const url='https://zeeztpblibcqtxompvxa.supabase.co/storage/v1/object/sign/chido-assets/models/DEC/DEC-0001.v2.abc.glb?v=abc',cached=new Response('bytes'),identity=assetIdentity(url);
+ const caches={open:async()=>({match:async()=>cached})};
+ const fetchAsset=new Function('assetIdentity','privateCacheKey','validRecord','getDevice','globalThis','caches','fetch',src+'return fetchAsset')(assetIdentity,()=>'key',async()=>({owner:'DEC:u',cacheName:'cache',assetKeys:[identity]}),()=>'device',{location:{href:'https://chidoset.ir/',origin:'https://chidoset.ir'},localStorage:{},navigator:{onLine:false},caches},caches,async()=>{requests++;throw Error('network');});
+ assert.equal(await fetchAsset(url),cached);assert.equal(requests,0);
+ assert.equal(modelCacheKey(url+'&token=old'),modelCacheKey(url+'&token=new'));
+ assert.notEqual(modelCacheKey(url),modelCacheKey(url.replace('v=abc','v=def')));
+});
+test('sync28 does not preinstall any GLBs and keeps new controls visible in the plan header',()=>{
+ assert.equal(STATIC_VERSION,'20261214-sync28');
+ assert.ok(STATIC_FILES.every(p=>!p.endsWith('.glb')));
+ assert.ok(STATIC_DELTA.bases['20261213-sets27'].includes('room-designer.css'));
+ const html=read('index.html'),header=html.slice(html.indexOf('<div class="map-title">'),html.indexOf('<div class="room-design-toolbar"'));
+ for(const attr of ['data-plan-3d','data-plan-undo','data-plan-redo','data-map-expand'])assert.ok(header.includes(attr));
+ assert.match(html,/id="openPlanAR"[^>]*>2D<\/button>/);
+ const app=read('app.js'),open=app.slice(app.indexOf('function openRoomPlanner()'),app.indexOf('function startScanFromRoom()'));
+ assert.doesNotMatch(open,/endXRSession|\.endSession\(|\.session\.end\(/);
+ assert.match(read('room-designer.css'),/min-height:44px!important;height:44px!important;min-width:44px!important/);
+});
