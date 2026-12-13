@@ -493,7 +493,7 @@ export function refreshCloudMaterialsV3(){
   return pendingKalite;
 }
 
-export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,sets=[]}={}) {
+export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,sets=[],includeMaterials=true}={}) {
   const {registerSyncManifest,showroomProducts}=await import('./cloud-product-registry.js');
   const [p,m]=await Promise.all([
     supabase.from('products').select('id,company_id,product_code,catalog_index,name,category,set_name,size_m,status,active,asset_path,thumbnail_path,metadata,reference_image_path,live_glb_path,live_thumb_path,glb_hash,companies(code,name)')
@@ -507,7 +507,7 @@ export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,
   const products=membership?showroomProducts(p.data||[],{companyId:membership.company_id,companyCode:membership.company?.code,sets}):p.data||[];
   const [resolve,materials]=await Promise.all([
     signCatalogAssets(products.flatMap(row=>[row.live_glb_path||row.asset_path,row.live_thumb_path,row.thumbnail_path])),
-    refreshCloudMaterialsV3().catch(error=>{if(strictOffline)throw error;console.warn('CHIDO material catalog unavailable',error);return null;})
+    includeMaterials?refreshCloudMaterialsV3().catch(error=>{console.warn('CHIDO material catalog unavailable',error);return null;}):Promise.resolve(null)
   ]);
   const rows=products.map(row=>({
     ...row,asset_url:resolve(row.live_glb_path||String(row.asset_path||'')),
