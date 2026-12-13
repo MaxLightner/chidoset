@@ -190,6 +190,9 @@ export async function refreshCachedModelRevisions(previous,record,rows){
    if(!hit)continue;
    await loadModelBytes(next);
    const current=await validRecord(undefined,getDevice());if(current?.owner!==record.owner)break;
+   const nextIdentity=assetIdentity(next);
+   const stored=nextIdentity?await (await caches.open(current.cacheName)).match(privateCacheKey(nextIdentity,location.origin)):await (await caches.open(PUBLIC_CACHE)).match(next);
+   if(!stored)throw Error('نسخه جدید روی حافظه دستگاه ثبت نشد.');
    // The previous version can have a different storage path.
    if(identity)await (await caches.open(previous.cacheName)).delete(privateCacheKey(identity,location.origin));
    else{await (await caches.open(PUBLIC_CACHE)).delete(old);await (await caches.open(CACHE_NAME)).delete(modelCacheKey(old));}
