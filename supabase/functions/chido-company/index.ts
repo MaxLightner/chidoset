@@ -68,12 +68,32 @@ async function snapshot(m:any){
  const fields:any={activation_codes:'id,company_id,branch_id,role,expires_at,redeemed_at,revoked_at,created_at'};
  await Promise.all(tables.map(async table=>{
   if((table==='company_memberships'||table==='activation_codes'||table==='branch_devices')&&m.role!=='company_admin'){result[table]=[];return;}
-  let query:any=admin.from(table).select(table==='sets'?'id,company_id,name,description,status,set_products(product_id,sort_order,products(id,catalog_index,name,thumbnail_path,active)),layouts(id,name,room,status,updated_at),colorways(id,name,status,updated_at)':fields[table]||'*');
+  let query:any=admin.from(table).select(table==='sets'?'id,company_id,name,category,description,status,set_products(product_id,sort_order,products(id,company_id,catalog_index,product_code,name,category,status,thumbnail_path,live_thumb_path,active)),layouts(id,name,room,status,updated_at),colorways(id,name,status,updated_at)':fields[table]||'*');
   if(table==='branch_devices'){const branches=checked(await admin.from('branches').select('id').eq('company_id',m.company_id));query=query.in('branch_id',branches.map((b:any)=>b.id));}
   else query=query.eq('company_id',m.company_id);
   if(table==='activity_events')query=query.order('created_at',{ascending:false}).limit(60);else query=query.limit(1000);
   result[table]=checked(await query);
  }));
+ // Catalog includes in-production products but is limited to this company's sets.
+ // Preserve existing public assignments; never include another company's products.
+ const thumbs=new Map<string,any[]>();
+ for(const set of result.sets||[]){
+  set.set_products=(set.set_products||[]).filter((link:any)=>link.products&&(link.products.company_id===m.company_id||link.products.company_id===null));
+  for(const link of set.set_products){
+   const p=link.products;p.thumbnail_url='';
+   const raw=String(p.live_thumb_path||p.thumbnail_path||'');
+   if(/^assets\/(?:chido|library)\/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp)$/i.test(raw)&&!raw.split('/').includes('..')){p.thumbnail_url=raw;continue;}
+   const path=raw.replace(/^storage:\/\/chido-assets\//,'');
+   if(!path||path.includes('://')||path.startsWith('/')||path.split('/').some((x:string)=>!x||x==='.'||x==='..')||! /\.(?:jpg|jpeg|png|webp)$/i.test(path))continue;
+   if(!thumbs.has(path))thumbs.set(path,[]);thumbs.get(path)!.push(p);
+  }
+ }
+ const thumbPaths=[...thumbs.keys()];
+ for(let i=0;i<thumbPaths.length;i+=80){
+  const batch=await admin.storage.from('chido-assets').createSignedUrls(thumbPaths.slice(i,i+80),900);
+  if(batch.error){console.warn('Company catalog thumbnails unavailable');continue;}
+  for(const row of batch.data||[])if(row.signedUrl)for(const p of thumbs.get(row.path)||[])p.thumbnail_url=row.signedUrl;
+ }
  const media=result.company_media||[];if(media.length){const signed=checked(await admin.storage.from('company-media').createSignedUrls(media.map((p:any)=>p.object_path),900));for(const p of media)p.url=signed.find((s:any)=>s.path===p.object_path)?.signedUrl||'';}
  const notifications=result.company_notifications||[];result.notification_reads=notifications.length?checked(await admin.from('company_notification_reads').select('notification_id').eq('user_id',m.user_id).in('notification_id',notifications.map((n:any)=>n.id))):[];
  return result;

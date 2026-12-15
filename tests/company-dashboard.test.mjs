@@ -36,3 +36,17 @@ test('billing shows only current offers and no sandbox purchase actions',()=>{
  assert.doesNotMatch(html,/test-payment|سه‌ماهه|شش‌ماهه|بلندمدت|زرین‌پال/);
  assert.match(html,/data-new="renew"/);
 });
+
+test('manager product catalog displays requested items grouped by server category and set',()=>{
+ const data={...base,company:{...base.company,id:'own'},sets:[
+ {id:'living',company_id:'own',category:'living',name:'ست مبلمان',status:'draft',set_products:[{sort_order:0,products:{name:'مبل سه‌نفره',status:'requested',active:false}}]},
+ {id:'dining',company_id:'own',category:'dining',name:'ناهارخوری ۱',status:'published',set_products:[{products:{name:'میز ناهارخوری',status:'live',active:true,thumbnail_url:'assets/chido/thumbs/22.jpg'}}]},
+ {id:'foreign',company_id:'other',name:'خارج از مجموعه',status:'published',set_products:[{products:{name:'محصول خصوصی دیگر',status:'live'}}]}
+ ]};
+ const html=dashboardHtml('products',data,'',{category:'living'});
+ assert.match(html,/آماده شروع مدل‌سازی/);assert.match(html,/مبل سه‌نفره/);assert.match(html,/تامبنیل ثبت نشده/);
+ assert.doesNotMatch(html,/میز ناهارخوری|محصول خصوصی دیگر/);
+ const dining=dashboardHtml('products',data,'',{category:'dining',setId:'dining'});
+ assert.match(dining,/assets\/chido\/thumbs\/22.jpg/);assert.match(dining,/مشاهده ست سه‌بعدی/);
+ assert.match(dashboardHtml('overview',data,''),/نمای کلی محصولات/);
+});

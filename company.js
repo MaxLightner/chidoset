@@ -1,12 +1,13 @@
 import {accountLogin} from './account-login.js';
 import {companyAuth,companyRequest,companyWrite,activateCompanyAdmin,requestCompanyAccess,uploadCompanyPhotos} from './company-service.js?v=0.16.17';
 import {esc,fa,date,labels,status,table,empty,field,select,action,conversation} from './workspace-ui.js?v=0.16.18';
-import {dashboardHtml,modelRequestPhotos,requestProgress} from './company-dashboard.js?v=20261209d';
+import {dashboardHtml,modelRequestPhotos,requestProgress} from './company-dashboard.js?v=20261215catalogweb1';
 import {PLANS} from './subscription-plans.mjs?v=20261209c';
 import {estimate,PRODUCT_RATES,normalizeCount} from './website/estimate-domain.mjs?v=20261209c';
 const $=s=>document.querySelector(s);
-const nav=[['overview','نمای کلی'],['sets','ست‌ها و چیدمان‌ها'],['agents','عاملان فروش'],['followups','پیگیری و پشتیبانی'],['billing','اشتراک و تمدید']];
+const nav=[['overview','نمای کلی'],['products','محصولات'],['sets','ست‌ها و چیدمان‌ها'],['agents','عاملان فروش'],['followups','پیگیری و پشتیبانی'],['billing','اشتراک و تمدید']];
 let state=null,search='',section='overview',editor=null,busy=false;
+let catalogFilter={category:'all',setId:''};
 const list=name=>state?.[name]||[];
 const find=(name,id)=>list(name).find(r=>r.id===id);
 const filtered=name=>list(name).filter(r=>!search||JSON.stringify(r).toLowerCase().includes(search.toLowerCase()));
@@ -14,7 +15,7 @@ const branchName=id=>find('branches',id)?.name||'—';
 const visiblePhotos=()=>list('company_media').filter(p=>!p.archived_at);
 function photoPicker(reuse=false){return `<div class="full"><p class="form-help">حداکثر ۸ عکس؛ هر عکس تا وضوح ۴K پردازش می‌شود. فایل‌های بالای ۱ مگابایت پیش از ارسال خودکار به کمتر از ۱ مگابایت تبدیل می‌شوند.</p>${reuse?`<details><summary>افزودن عکس قبلی</summary><div class="photo-picker">${visiblePhotos().map(p=>`<label><input type="checkbox" name="media_ids" value="${p.id}"><img src="${esc(p.url)}" alt="${esc(p.filename)}" loading="lazy"></label>`).join('')}</div></details>`:''}<label>عکس‌های همین درخواست<input type="file" name="photos" accept="image/*" multiple></label><div class="selected-photo-previews" aria-live="polite"></div></div>`;}
 async function load(){
- const result=await companyRequest('/snapshot');state=result.data;$('#auth').hidden=true;$('#companyDashboard').hidden=false;
+ const result=await companyRequest('/snapshot');if(state?.company?.id!==result.data.company.id)catalogFilter={category:'all',setId:''};state=result.data;$('#auth').hidden=true;$('#companyDashboard').hidden=false;
  $('#dashboardCompanyName').textContent=state.company.name;$('#companyUserLabel').textContent=state.membership.display_name||state.membership.email;
  $('#companyAccessNotice').hidden=state.enabled;if(!state.enabled)$('#companyAccessNotice').textContent='دسترسی اپ یا اشتراک فعال نیست. برای پیگیری تمدید از بخش پشتیبانی استفاده کن؛ عکس‌ها و گفت‌وگوهای قبلی در دسترس‌اند.';
  $('#companyUpdatedAt').textContent='آخرین دریافت: '+new Date(result.server_time).toLocaleTimeString('fa-IR');render();
@@ -26,7 +27,7 @@ function render(){
  const creates={sets:['ست جدید','request'],agents:['عامل فروش جدید','agent'],followups:['پیام جدید','ticket']};
  $('#companyCreateButton').hidden=!creates[section];$('#companyCreateButton').disabled=section==='agents'&&(list('showroom_accounts').length>=(state.limits?.max_agents??3));if(creates[section]){$('#companyCreateButton').textContent=creates[section][0];$('#companyCreateButton').dataset.kind=creates[section][1];}
  const read=new Set(list('notification_reads').map(x=>x.notification_id)),unread=list('company_notifications').filter(n=>!read.has(n.id));$('#notificationCount').textContent=unread.length?fa(unread.length):'';
- $('#companyContent').innerHTML=dashboardHtml(section,state,search);
+ $('#companyContent').innerHTML=dashboardHtml(section,state,search,catalogFilter);
 }
 function notifications(items,read){return items.length?items.map(n=>`<div class="notification-row ${read.has(n.id)?'read':''}"><i class="unread-dot"></i><div><strong>${esc(n.title)}</strong><small>${date(n.created_at)}</small></div>${action('notification',n.id,'مشاهده')}</div>`).join(''):'<p>اعلان تازه‌ای نیست.</p>';}
 function openEditor(kind,record=null){editor={kind,record};let body='',title='';const r=record||{};
@@ -78,7 +79,9 @@ async function clicked(e){const n=e.target.closest('[data-new]');if(n){openEdito
   const thread=editor?.kind==='thread'?{...editor}:null;await load();if(thread)openThread(thread.parentKind,id);$('#companyStatus').textContent='تغییر ثبت شد.';
  }catch(error){($('#companyEditor').open?$('#companyEditorStatus'):$('#companyStatus')).textContent=error.message;}finally{b.disabled=false;}
 }
-$('#companyContent').addEventListener('click',e=>void clicked(e));$('#companyEditor').addEventListener('click',e=>void clicked(e));
+$('#companyContent').addEventListener('click',e=>{const category=e.target.closest('[data-catalog-category]');if(category){catalogFilter={category:category.dataset.catalogCategory,setId:''};render();return;}void clicked(e);});
+$('#companyContent').addEventListener('change',e=>{if(e.target.id==='companyCatalogSet'){catalogFilter.setId=e.target.value;render();}});
+$('#companyContent').addEventListener('error',e=>{if(e.target.matches?.('.company-catalog-thumb img')){const span=document.createElement('span');span.textContent='تصویر در دسترس نیست';e.target.replaceWith(span);}},true);$('#companyEditor').addEventListener('click',e=>void clicked(e));
 $('#companyContent').addEventListener('change',async e=>{if(e.target.id!=='mediaUpload')return;busy=true;try{await uploadCompanyPhotos([...e.target.files],state.membership,(n,t,stage)=>$('#companyStatus').textContent=stage==='preparing'?`در حال بهینه‌سازی عکس ${fa(n+1)} از ${fa(t)}`:`بارگذاری عکس ${fa(stage==='done'?n:n+1)} از ${fa(t)}`);await load();$('#companyStatus').textContent='عکس‌ها اضافه شدند.';}catch(error){$('#companyStatus').textContent=error.message;}finally{busy=false;}});
 $('#companyContent').addEventListener('submit',async e=>{if(e.target.id!=='profileForm')return;e.preventDefault();const v=Object.fromEntries(new FormData(e.target));try{await companyWrite('profile.save',{name:v.name,profile:{phone:v.phone,address:v.address,contact_name:v.contact_name}});await load();$('#companyStatus').textContent='اطلاعات مجموعه ذخیره شد.';}catch(error){$('#companyStatus').textContent=error.message;}});
 $('#companySearch').oninput=e=>{search=e.target.value.trim();render();};window.addEventListener('hashchange',render);$('#refreshCompany').onclick=()=>load().catch(e=>$('#companyStatus').textContent=e.message);
