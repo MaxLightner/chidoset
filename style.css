@@ -1761,3 +1761,15 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 
 #resetVirtualView{display:none;white-space:nowrap;font:inherit;font-size:16px;min-height:32px;padding:3px 8px;border:1px solid #a8b3aa;border-radius:7px;background:#f4f0e5;color:#284c40}
 #overlay.virtual-mode #resetVirtualView{display:inline-flex;align-items:center;justify-content:center}
+
+/* Six canonical catalog tabs, and a growing non-scrolling material toolbar. */
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-tabs{height:auto!important;min-height:24px!important;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible!important;white-space:normal;touch-action:pan-y!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-tabs button{min-width:0!important;width:100%;padding:2px 3px!important;height:auto!important;min-height:30px!important;white-space:normal!important}
+@media(max-width:620px){#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#overlay .object-quick .quick-material-buttons{max-height:none!important;overflow:visible!important;flex-shrink:0}
+#overlay .object-quick .quick-material-buttons button>small{display:block!important;font-size:16px!important}
+#overlay .object-quick.many-materials{width:154px!important;min-width:154px!important;max-width:154px!important;max-height:none!important;overflow:visible!important}
+#overlay .object-quick.many-materials .quick-object-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;min-width:0}
+#overlay .object-quick.many-materials .quick-material-buttons{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+#overlay .object-quick.many-materials .quick-material-buttons button{min-height:44px!important;min-width:0;padding:3px 1px!important}
+@media(max-height:600px){#overlay .object-quick.many-materials .quick-material-buttons button{min-height:39px!important}#overlay .object-quick.many-materials .quick-object-actions>button{min-height:35px!important}}

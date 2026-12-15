@@ -7,7 +7,7 @@ import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261214sync28';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261214isolation29';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215catalog30';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -675,9 +675,27 @@ async function refreshCloudSets({force=false}={}){
  return refreshingCatalog;
 }
 let setCatalogTab='living';
-const SET_TABS=[['living','مبلمان',['seating','low-tables']],['bedroom','خواب',['bedroom']],['dining','ناهارخوری',['dining']],['office','اداری',['workspace']]];
+const SET_TABS=[['living','نشیمن'],['bedroom','خواب'],['dining','ناهارخوری'],['office','اداری'],['accessories','اکسسوری'],['other','متفرقه']];
 const escSet=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function setCategory(set){const room=String(set.layouts?.[0]?.room||'')+' '+set.name; if(/خواب|bedroom/i.test(room))return 'bedroom';if(/ناهار|نهار|dining/i.test(room))return 'dining';if(/اداری|office|workspace/i.test(room))return 'office';const c=(set.products||[]).map(p=>categoryForIndex(Number(p.catalog_index)));return ['bedroom','dining','workspace','seating','low-tables'].map(k=>[k,c.filter(x=>x===k).length]).sort((a,b)=>b[1]-a[1])[0]?.[1]>0?(SET_TABS.find(t=>t[2].includes(['bedroom','dining','workspace','seating','low-tables'].map(k=>[k,c.filter(x=>x===k).length]).sort((a,b)=>b[1]-a[1])[0][0]))?.[0]||'living'):'decor';}
+function setCategory(set){
+ const explicit=String(set.category||'').trim().toLowerCase();
+ if(SET_TABS.some(t=>t[0]===explicit))return explicit;
+ const name=String(set.name||''),hint=explicit+' '+String(set.layouts?.[0]?.room||'');
+ if(/متفرقه|other|misc/i.test(name+' '+explicit))return 'other';
+ if(/خواب|تخت|bedroom/i.test(name+' '+explicit))return 'bedroom';
+ if(/ناهار|نهار|dining/i.test(name+' '+explicit))return 'dining';
+ if(/اداری|office|workspace/i.test(name+' '+explicit))return 'office';
+ if(/اکسسوری|فرش|آباژور|چراغ|گلدان|دکوری|accessor|decor|rugs|wall-art/i.test(name+' '+explicit))return 'accessories';
+ if(/نشیمن|پذیرایی|مبلمان|مبل|living|seating|low-tables/i.test(name+' '+explicit))return 'living';
+ if(/خواب|bedroom/i.test(hint))return 'bedroom';
+ if(/ناهار|نهار|dining/i.test(hint))return 'dining';
+ if(/اداری|office|workspace/i.test(hint))return 'office';
+ const types=(set.products||[]).map(p=>p.category||categoryForIndex(Number(p.catalog_index)));
+ const map={seating:'living','low-tables':'living',bedroom:'bedroom',dining:'dining',workspace:'office',decor:'accessories',rugs:'accessories','wall-art':'accessories'};
+ const scores=SET_TABS.map(([id])=>[id,types.filter(t=>map[t]===id).length]).sort((a,b)=>b[1]-a[1]);
+ return scores[0]?.[1]?scores[0][0]:'other';
+}
+function visibleSetProducts(set,allowed){return [...new Set((set.products||[]).filter(p=>p.active!==false&&(!p.status||p.status==='live')).map(p=>Number(p.catalog_index)))].filter(i=>allowed.has(i)&&!libraryHidden(i));}
 const ACCESSORY_TABS=[['rug','فرش'],['lamp','آباژور'],['vase','گلدان'],['sculpture','مجسمه']];
 let accessoryTab='rug';
 function accessoryCategory(index){const p=getCloudProduct(index)||getCloudProductInfo(index),m=p?.metadata||{};if(m.chido_placement_kind==='set')return null;if(m.chido_placement_kind==='accessory'&&ACCESSORY_TABS.some(t=>t[0]===m.accessory_category))return m.accessory_category;const name=[p?.name,libraryModel(index)?.name,catalogImages[index]?.[0],m.category,m.subcategory,m.type,m.kind].filter(Boolean).join(' ');if(categoryForIndex(index)==='rugs'||/فرش|\brug\b|carpet/i.test(name))return 'rug';if(isLamp(index)||/آباژور|چراغ|lamp|lighting/i.test(name))return 'lamp';if(index===4||/گلدان|vase|planter/i.test(name))return 'vase';if(/مجسمه|تندیس|sculpture|statue|figurine/i.test(name))return 'sculpture';return null;}
@@ -689,8 +707,17 @@ function renderSetCatalog(body,title,mode){
  body.innerHTML='<div class="set-tabs">'+SET_TABS.map(t=>'<button type="button" data-set-tab="'+t[0]+'" class="'+(setCatalogTab===t[0]?'selected':'')+'">'+t[1]+'</button>').join('')+'</div><div class="set-catalog-rows"></div>';
  const holder=body.querySelector('.set-catalog-rows');
  function populate(){
-  const tab=SET_TABS.find(t=>t[0]===setCatalogTab)||SET_TABS[0],allowed=publishedCatalogIndexes(),sets=cloudSets.filter(s=>setCategory(s)===tab[0]&&s.products?.some(p=>tab[2].includes(categoryForIndex(Number(p.catalog_index)))&&!accessoryCategory(Number(p.catalog_index))));
-  holder.innerHTML=sets.map((set,i)=>'<section class="set-catalog-row"><div class="set-row-title"><button type="button" title="'+escSet(set.name)+'" data-whole-set="'+i+'">＋ کل ست</button></div><div class="set-product-strip">'+[...new Set(set.products.map(p=>Number(p.catalog_index)))].filter(i=>allowed.has(i)&&!['decor','rugs','wall-art'].includes(categoryForIndex(i))&&!accessoryCategory(i)).map(setTile).join('')+'</div></section>').join('')||'<p class="set-empty">محصولی در این دسته منتشر نشده است.</p>';
+  const tab=SET_TABS.find(t=>t[0]===setCatalogTab)||SET_TABS[0],allowed=publishedCatalogIndexes();
+  const sets=cloudSets.filter(s=>setCategory(s)===tab[0]&&visibleSetProducts(s,allowed).length);
+  const assigned=new Set(cloudSets.flatMap(s=>visibleSetProducts(s,allowed)));
+  const shared=tab[0]==='accessories'?[...allowed].filter(i=>!assigned.has(i)&&!libraryHidden(i)&&accessoryCategory(i)):[];
+  const rows=sets.map((set,i)=>{
+   const indexes=visibleSetProducts(set,allowed);
+   const full=indexes.length>1||(set.layouts||[]).length>0;
+   return '<section class="set-catalog-row"><div class="set-row-title">'+(full?'<button type="button" title="'+escSet(set.name)+'" data-whole-set="'+i+'">تمام ست</button>':'<strong title="'+escSet(set.name)+'">'+escSet(set.name)+'</strong>')+'</div><div class="set-product-strip">'+indexes.map(setTile).join('')+'</div></section>';
+  });
+  for(const index of shared){const p=getCloudProduct(index)||getCloudProductInfo(index);rows.push('<section class="set-catalog-row"><div class="set-row-title"><strong>'+escSet(p?.name||libraryModel(index)?.name||'اکسسوری')+'</strong></div><div class="set-product-strip">'+setTile(index)+'</div></section>');}
+  holder.innerHTML=rows.join('')||'<p class="set-empty">محصولی در این دسته منتشر نشده است.</p>';
   body.querySelectorAll('[data-set-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.setTab===setCatalogTab));
   holder.querySelectorAll('[data-set-product]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.setProduct);if(studio.items.length>=MAX_SCENE_ITEMS){toast('ظرفیت صحنه تکمیل شده است.');return;}if(!publishedCatalogIndexes().has(index))return;try{if(minimap.expanded)minimap.checkpoint();const m=studio.addAtMarker(index,{center:studio.virtualMode||minimap.expanded});if(!m){toast('فضای کافی نیست.');return;}toast('محصول اضافه شد.');}catch(error){toast(error.message||'افزودن محصول انجام نشد.');}});
   holder.querySelectorAll('[data-whole-set]').forEach(b=>b.onclick=async()=>{if(b.disabled)return;b.disabled=true;const current=studio,source=sets[Number(b.dataset.wholeSet)],set={...source,layouts:pendingPresets(source,true),colorways:pendingPresets(source,false)};try{if(minimap.expanded)minimap.checkpoint();normalizeSetControllers(current);const existing=[...(current.setControllers||[])].some(([,ref])=>ref.userData.setId===set.id);const id=insertSet(current,set,publishedCatalogIndexes());current.presetControllerId=id;closeArSheet();updateSetTools();if(existing){showArSheet('set-layouts');return;}toast('کل ست اضافه شد.');const color=defaultColorway(set);if(color&&studio===current)await applySetColor(current,{id,setId:set.id,members:members(current,id)},color);}catch(error){toast(error.message||'افزودن ست انجام نشد.');}finally{b.disabled=false;}});
@@ -1095,12 +1122,15 @@ function syncQuickMaterialButtons(mesh){
  if(lastQuickMaterialKey===key)return;
  lastQuickMaterialKey=key;
  const icons={fabric:'▧',wood:'▥',metal:'⬡',glass:'◇'};
- const roleLabels={fabric:'پارچه',wood:'چوب',metal:'فلز',glass:'شیشه'};
+ const roleLabels={fabric:'پارچه',wood:'چوب',metal:'فلز',glass:'شیشه',gold:'طلاکاری'};
+ const counts={},seen={};for(const slot of slots)counts[slot.role]=(counts[slot.role]||0)+1;
+ host.closest('.object-quick')?.classList.toggle('many-materials',slots.length>3);
  host.replaceChildren();
  for(const slot of slots){
   const button=document.createElement('button');
   button.type='button';button.dataset.materialSlot=String(slot.id);
-  const roleLabel=roleLabels[slot.role]||slot.name||'متریال';
+  const ordinal=seen[slot.role]=(seen[slot.role]||0)+1;
+  const roleLabel=(roleLabels[slot.role]||slot.name||'متریال')+(slot.role&&counts[slot.role]>1?' '+fa(ordinal):'');
   button.title=roleLabel+' · '+slot.name;
   button.setAttribute('aria-label',roleLabel+' · '+slot.name);
   button.setAttribute('aria-pressed',String(activeQuickMaterialSlot===slot.id));
