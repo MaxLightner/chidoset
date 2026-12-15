@@ -1773,3 +1773,17 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #overlay .object-quick.many-materials .quick-material-buttons{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 #overlay .object-quick.many-materials .quick-material-buttons button{min-height:44px!important;min-width:0;padding:3px 1px!important}
 @media(max-height:600px){#overlay .object-quick.many-materials .quick-material-buttons button{min-height:39px!important}#overlay .object-quick.many-materials .quick-object-actions>button{min-height:35px!important}}
+
+/* Three visible set rows even when the six category tabs wrap on a phone.
+   Keep the full-set control in its own right-hand cell; thumbnail row remains independent. */
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog),
+#overlay.floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog),
+#overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog){
+ --catalog-row-height:clamp(48px,calc((25dvh - 58px)/3),100px);
+ height:calc(3 * var(--catalog-row-height) + 62px)!important;
+ max-height:calc(100dvh - 90px)!important;
+ min-height:0!important;
+}
+@media(max-width:620px){#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog),#overlay.floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog),#overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog){height:calc(3 * var(--catalog-row-height) + 94px)!important}}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-tabs{flex:0 0 auto!important}
+#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-catalog-rows{min-height:0!important;flex:1 1 auto!important;overflow-y:auto!important}

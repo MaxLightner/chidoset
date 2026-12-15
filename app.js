@@ -7,7 +7,7 @@ import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261214sync28';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215catalog30';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215catalog31';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -29,11 +29,12 @@ import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoLis
 import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
-let catalogRefreshAt=0,refreshingCatalog=null;
+let catalogRefreshAt=0,refreshingCatalog=null,catalogLoadError='';
 const NETWORK_RETRY_MS=300000;
 const temporaryNetworkError=e=>e?.name==='AuthRetryableFetchError'||e?.status===0||Number(e?.status)>=500||/fetch|network|timeout|timed out|gateway/i.test(e?.message||'');
 function withNetworkDeadline(task,ms=6500){let timer;return Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Network timeout')),ms);})]).finally(()=>clearTimeout(timer));}
 function refreshCatalogIfNeeded(){return refreshCloudSets().catch(error=>console.warn('Catalog refresh failed',error));}
+function repaintOpenCatalog(){if(studio&&['add','accessories'].includes(arSheetMode)&&!$('#arToolSheet').hidden)renderSetCatalog($('#arSheetContent'),$('#arSheetTitle'),arSheetMode);}
 const studioOwner=()=>cloudMembership?cloudMembership.company_id+':'+cloudMembership.user.id:'';
 const $=s=>document.querySelector(s),app=$('#app'),fa=n=>n.toLocaleString('fa-IR');
 let studio,Scene,palette,space='پذیرایی',layout='empty',supported=false,routeVersion=0,photoURLs=[],savedItems=[],arReport=null,sceneMemory=null,arStarting=false,lastXRErrorReport='',activeSavedLayoutId=null;
@@ -643,10 +644,10 @@ async function endLiveShare(silent=false){
 async function refreshCloudSets({force=false}={}){
  if(!cloudMembership)return;
  if(refreshingCatalog)return refreshingCatalog;
- if(!force&&catalogRefreshAt&&Date.now()-catalogRefreshAt<NETWORK_RETRY_MS)return;
+ if(!force&&catalogRefreshAt&&Date.now()-catalogRefreshAt<(cloudSets.length?NETWORK_RETRY_MS:15000))return;
  const member=cloudMembership,owner=ownerKey(member);
  const restore=async()=>{if(catalogOwner===owner)return;const r=await validRecord(undefined,getDevice());if(!r||r.owner!==owner)throw Error('کتابخانه آفلاین معتبر در دسترس نیست.');if(ownerKey(cloudMembership)!==owner)return;const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=r.owner;};
- catalogRefreshAt=Date.now();
+ catalogLoadError='';
  refreshingCatalog=(async()=>{
   if(navigator.onLine===false){await restore();return;}
   // An earlier failed request is not a permanent offline mode.
@@ -657,21 +658,44 @@ async function refreshCloudSets({force=false}={}){
   }
   try{
    const startedAt=Date.now(),beforeFetch=presetRevision,previous=await readRecord().catch(()=>null);
-   const sets=await withNetworkDeadline(loadCompanySets(member.company_id,{register:false})),demo=[];
+   let sets=await withNetworkDeadline(loadCompanySets(member.company_id,{register:false,sign:false}),20000),demo=[];
    if(ownerKey(cloudMembership)!==owner)return;
    let unified;
-   try{unified=await withNetworkDeadline(loadUnifiedCatalogV3({membership:member,sets,includeMaterials:false}));}
-   catch(error){const previous=await readRecord().catch(()=>null);const old=previous?.owner===owner?previous.catalog?.unified:null;const byIndex=new Map([...(old?.products||[]),...sets.flatMap(s=>s.products||[])].map(p=>[Number(p.catalog_index),p]));unified={products:[...byIndex.values()],materials:null,manifestRows:old?.manifestRows||[]};registerCloudProducts(unified.products,{unified:true});console.warn('Product refresh partially unavailable',error);}
+   try{unified=await withNetworkDeadline(loadUnifiedCatalogV3({membership:member,sets,includeMaterials:false}),25000);}
+   catch(error){
+    if(ownerKey(cloudMembership)!==owner)return;
+    // Fetch the signed, account-scoped set catalog even when the unified
+    // catalog or manifest is temporarily unavailable.
+    sets=await withNetworkDeadline(loadCompanySets(member.company_id,{register:false}),25000);
+    if(ownerKey(cloudMembership)!==owner)return;
+    const cached=previous?.owner===owner?previous.catalog?.unified:null;
+    const assigned=new Set(sets.flatMap(s=>s.products||[]).map(p=>Number(p.catalog_index)));
+    const byIndex=new Map(sets.flatMap(s=>s.products||[]).map(p=>[Number(p.catalog_index),p]));
+    // Retain only already authorized shared accessories from this account's
+    // previous cache; never restore deleted/unassigned furniture.
+    for(const p of cached?.products||[])if(!assigned.has(Number(p.catalog_index))&&p.metadata?.chido_placement_kind==='accessory'&&p.metadata?.show_all_companies===true)byIndex.set(Number(p.catalog_index),p);
+    unified={products:[...byIndex.values()],materials:null,manifestRows:cached?.manifestRows||[]};
+    registerCloudProducts(unified.products,{unified:true});console.warn('Unified catalog unavailable; using signed company sets',error);
+   }
    if(ownerKey(cloudMembership)!==owner)return;
    if(beforeFetch!==presetRevision){catalogRefreshAt=0;return;}
    // Publish exactly the data which will be restored when the connection is lost.
-   cloudSets=sets;demoLibrary=demo;showroomIndexes=new Set(unified.products.map(p=>Number(p.catalog_index)));catalogOwner=owner;
+   const canonical=new Map(unified.products.map(p=>[Number(p.catalog_index),p]));
+   sets=sets.map(s=>({...s,products:(s.products||[]).map(p=>canonical.get(Number(p.catalog_index))?{...p,...canonical.get(Number(p.catalog_index))}:p)}));
+   cloudSets=sets;demoLibrary=demo;showroomIndexes=new Set(unified.products.map(p=>Number(p.catalog_index)));catalogOwner=owner;catalogRefreshAt=Date.now();catalogLoadError='';
+   repaintOpenCatalog();
    const catalog={sets,demo,unified};
    try{const saved=await persistAuthorizedCatalog(member,catalog,startedAt);void refreshCloudMaterialsV3().then(()=>{if(ownerKey(cloudMembership)===owner)studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));if(saved&&previous?.owner===owner){const {refreshCachedModelRevisions}=await import('./model-asset-cache.js?v=20261214sync28');const changed=await refreshCachedModelRevisions(previous,saved,unified.products);if(changed.some(p=>!p.updated))toast('بعضی نسخه‌های جدید مدل‌ها هنوز دریافت نشده‌اند.');}}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
    void flushPresetQueue();
    const set=getActiveCloudSet();if(set){activeCloudLayout=set.layouts.find(x=>x.id===activeCloudLayout?.id)||activeCloudLayout;activeCloudColorway=set.colorways.find(x=>x.id===activeCloudColorway?.id)||activeCloudColorway;}
-  }catch(error){if(!temporaryNetworkError(error))throw error;await restore();}
- })().finally(()=>{refreshingCatalog=null;});
+  }catch(error){
+   if(ownerKey(cloudMembership)!==owner)return;
+   catalogRefreshAt=0;catalogLoadError=String(error?.message||'دریافت کتابخانه ناموفق بود');
+   if(!temporaryNetworkError(error))throw error;
+   await restore();
+   if(!cloudSets.length)throw error;
+  }
+ })().finally(()=>{refreshingCatalog=null;if(ownerKey(cloudMembership)===owner)repaintOpenCatalog();});
  return refreshingCatalog;
 }
 let setCatalogTab='living';
@@ -695,7 +719,7 @@ function setCategory(set){
  const scores=SET_TABS.map(([id])=>[id,types.filter(t=>map[t]===id).length]).sort((a,b)=>b[1]-a[1]);
  return scores[0]?.[1]?scores[0][0]:'other';
 }
-function visibleSetProducts(set,allowed){return [...new Set((set.products||[]).filter(p=>p.active!==false&&(!p.status||p.status==='live')).map(p=>Number(p.catalog_index)))].filter(i=>allowed.has(i)&&!libraryHidden(i));}
+function visibleSetProducts(set,allowed){return [...new Set((set.products||[]).filter(p=>p.active!==false&&(!p.status||p.status==='live')).map(p=>Number(p.catalog_index)))].filter(i=>allowed.has(i));}
 const ACCESSORY_TABS=[['rug','فرش'],['lamp','آباژور'],['vase','گلدان'],['sculpture','مجسمه']];
 let accessoryTab='rug';
 function accessoryCategory(index){const p=getCloudProduct(index)||getCloudProductInfo(index),m=p?.metadata||{};if(m.chido_placement_kind==='set')return null;if(m.chido_placement_kind==='accessory'&&ACCESSORY_TABS.some(t=>t[0]===m.accessory_category))return m.accessory_category;const name=[p?.name,libraryModel(index)?.name,catalogImages[index]?.[0],m.category,m.subcategory,m.type,m.kind].filter(Boolean).join(' ');if(categoryForIndex(index)==='rugs'||/فرش|\brug\b|carpet/i.test(name))return 'rug';if(isLamp(index)||/آباژور|چراغ|lamp|lighting/i.test(name))return 'lamp';if(index===4||/گلدان|vase|planter/i.test(name))return 'vase';if(/مجسمه|تندیس|sculpture|statue|figurine/i.test(name))return 'sculpture';return null;}
@@ -713,11 +737,11 @@ function renderSetCatalog(body,title,mode){
   const shared=tab[0]==='accessories'?[...allowed].filter(i=>!assigned.has(i)&&!libraryHidden(i)&&accessoryCategory(i)):[];
   const rows=sets.map((set,i)=>{
    const indexes=visibleSetProducts(set,allowed);
-   const full=indexes.length>1||(set.layouts||[]).length>0;
-   return '<section class="set-catalog-row"><div class="set-row-title">'+(full?'<button type="button" title="'+escSet(set.name)+'" data-whole-set="'+i+'">تمام ست</button>':'<strong title="'+escSet(set.name)+'">'+escSet(set.name)+'</strong>')+'</div><div class="set-product-strip">'+indexes.map(setTile).join('')+'</div></section>';
+   return '<section class="set-catalog-row" aria-label="'+escSet(set.name)+'"><div class="set-row-title"><button type="button" title="'+escSet(set.name)+'" aria-label="تمام ست '+escSet(set.name)+'" data-whole-set="'+i+'">تمام ست</button></div><div class="set-product-strip">'+indexes.map(setTile).join('')+'</div></section>';
   });
   for(const index of shared){const p=getCloudProduct(index)||getCloudProductInfo(index);rows.push('<section class="set-catalog-row"><div class="set-row-title"><strong>'+escSet(p?.name||libraryModel(index)?.name||'اکسسوری')+'</strong></div><div class="set-product-strip">'+setTile(index)+'</div></section>');}
-  holder.innerHTML=rows.join('')||'<p class="set-empty">محصولی در این دسته منتشر نشده است.</p>';
+  holder.innerHTML=rows.join('')||(refreshingCatalog?'<p class="set-empty" role="status">در حال دریافت ست‌های مجموعه…</p>':catalogLoadError?'<p class="set-empty">دریافت کتابخانه کامل نشد. <button type="button" data-retry-catalog>تلاش دوباره</button></p>':'<p class="set-empty">محصولی در این دسته منتشر نشده است.</p>');
+  const retry=holder.querySelector('[data-retry-catalog]');if(retry)retry.onclick=()=>{void refreshCloudSets({force:true}).catch(e=>toast(e.message||'دریافت کتابخانه ناموفق بود.'));repaintOpenCatalog();};
   body.querySelectorAll('[data-set-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.setTab===setCatalogTab));
   holder.querySelectorAll('[data-set-product]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.setProduct);if(studio.items.length>=MAX_SCENE_ITEMS){toast('ظرفیت صحنه تکمیل شده است.');return;}if(!publishedCatalogIndexes().has(index))return;try{if(minimap.expanded)minimap.checkpoint();const m=studio.addAtMarker(index,{center:studio.virtualMode||minimap.expanded});if(!m){toast('فضای کافی نیست.');return;}toast('محصول اضافه شد.');}catch(error){toast(error.message||'افزودن محصول انجام نشد.');}});
   holder.querySelectorAll('[data-whole-set]').forEach(b=>b.onclick=async()=>{if(b.disabled)return;b.disabled=true;const current=studio,source=sets[Number(b.dataset.wholeSet)],set={...source,layouts:pendingPresets(source,true),colorways:pendingPresets(source,false)};try{if(minimap.expanded)minimap.checkpoint();normalizeSetControllers(current);const existing=[...(current.setControllers||[])].some(([,ref])=>ref.userData.setId===set.id);const id=insertSet(current,set,publishedCatalogIndexes());current.presetControllerId=id;closeArSheet();updateSetTools();if(existing){showArSheet('set-layouts');return;}toast('کل ست اضافه شد.');const color=defaultColorway(set);if(color&&studio===current)await applySetColor(current,{id,setId:set.id,members:members(current,id)},color);}catch(error){toast(error.message||'افزودن ست انجام نشد.');}finally{b.disabled=false;}});
@@ -899,7 +923,7 @@ function showArSheet(mode){
  closeArSheet();$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;arSheetMode=mode;
  const body=$('#arSheetContent'),title=$('#arSheetTitle');body.innerHTML='';
  const selected=studio.selected;
- if(mode==='add'||mode==='accessories'){renderSetCatalog(body,title,mode);$('#arToolSheet').hidden=false;return;}
+ if(mode==='add'||mode==='accessories'){renderSetCatalog(body,title,mode);$('#arToolSheet').hidden=false;if(navigator.onLine!==false){void refreshCatalogIfNeeded();if(refreshingCatalog)repaintOpenCatalog();}return;}
  if(mode==='set-layouts'||mode==='set-colors'){renderSetPresets(body,title,mode);$('#arToolSheet').hidden=false;return;}
  if(mode==='arrangements'){
   title.textContent='چیدمان‌ها و رنگ‌بندی‌ها';
