@@ -1,5 +1,5 @@
-import {ApprovedLiveWatch} from './live-watch.js?v=20261215session34';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=0.16.1';
+import {DirectLiveWatch} from './live-watch.js?v=20261215direct36';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261215direct36';
 import {Studio} from './scene.js?v=20261213material22';
 import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 const $=selector=>document.querySelector(selector);
@@ -22,7 +22,7 @@ async function connect(session){
   active=session;link='';lastCamera=null;
   void (async()=>{const url=session.url||await getLiveShareLink(session.id);if(active?.id===session.id)await showQr(url);})().catch(error=>{$('#shareStatus').textContent=error.message||'دریافت QR انجام نشد.';});
  }
- if(wantWatch&&(watch.sessionId!==session.id||!watch.request))await watch.start(session.id,member.user.id);
+ if(wantWatch&&(watch.sessionId!==session.id||!watch.wanted))await watch.start(session.id,member.user.id);
 }
 async function refresh(){
  if(checking||stopping||!studio)return;
@@ -36,7 +36,7 @@ async function refresh(){
   }
   await connect(session);
 
- }catch(error){console.error('Seller live monitor',error);$('#shareStatus').textContent=error.message||'اتصال به نشست زنده برقرار نشد.';setStatus('اتصال ناموفق؛ تلاش مجدد تا چند لحظه دیگر');if(wantWatch&&!watch.request)watch.emit('error','آماده‌سازی نشست نمایش انجام نشد','ارتباط با سامانه برقرار نشد؛ تلاش دوباره را بزن.');}
+ }catch(error){console.error('Seller live monitor',error);$('#shareStatus').textContent=error.message||'اتصال به نشست زنده برقرار نشد.';setStatus('اتصال ناموفق؛ تلاش مجدد تا چند لحظه دیگر');if(wantWatch&&!watch.wanted)watch.emit('error','آماده‌سازی نشست نمایش انجام نشد','ارتباط با سامانه برقرار نشد؛ تلاش دوباره را بزن.');}
  finally{checking=false;}
 }
 const watchStage=$('.watch-stage'),watchParent=watchStage.parentNode,watchNext=watchStage.nextSibling;
@@ -44,7 +44,7 @@ $('#viewerFov').oninput=event=>{
  const angle=watch?.setLensFov(event.target.value)||Number(event.target.value);
  $('#viewerFovValue').textContent=Math.round(angle).toLocaleString('fa-IR')+'°';
 };
-$('#showHere').onclick=async()=>{wantWatch=true;const dialog=$('#watchDialog');dialog.append(watchStage);if(!dialog.open)dialog.showModal();studio?.resize();await refresh();if(active&&watch&&['ended','rejected'].includes(watch.request?.status))await watch.retry();};
+$('#showHere').onclick=async()=>{wantWatch=true;const dialog=$('#watchDialog');dialog.append(watchStage);if(!dialog.open)dialog.showModal();studio?.resize();await refresh();};
 $('#closeWatch').onclick=()=>$('#watchDialog').close();
 $('#watchDialog').addEventListener('close',()=>{wantWatch=false;watch?.stop();watchParent.insertBefore(watchStage,watchNext);studio?.resize();});
 $('#renewLink').onclick=async()=>{await refresh();try{if(active){const url=link||await getLiveShareLink(active.id);await showQr(url);}}catch(error){$('#shareStatus').textContent=error.message||'دریافت لینک انجام نشد.';}};
@@ -68,8 +68,8 @@ try{
   $('#viewerShell').hidden=false;$('#authStatus').textContent='';
   studio=new Studio($('#viewport'),()=>{});studio.events?.abort();studio.setPhotoMode(true);
   $('#waitingOverlay').innerHTML=watchMarkup;
-  watch=new ApprovedLiveWatch(studio,{onState:state=>{renderWatchState($('#waitingOverlay'),state);setStatus(state.label);},onCamera:state=>{lastCamera=state;}});
-  $('#waitingOverlay [data-watch-retry]').onclick=async()=>{if(watch.request)await watch.retry();else{wantWatch=true;await refresh();}};
+  watch=new DirectLiveWatch(studio,{onState:state=>{renderWatchState($('#waitingOverlay'),state);setStatus(state.label);},onCamera:state=>{lastCamera=state;}});
+  $('#waitingOverlay [data-watch-retry]').onclick=async()=>{if(watch.wanted)await watch.retry();else{wantWatch=true;await refresh();}};
   $('#showHere').disabled=false;
   await refresh();setInterval(()=>void refresh(),3000);
  }

@@ -7,7 +7,7 @@ test('manager and seller share authenticated viewer and own-account approval flo
  assert.match(js,/findActiveLiveSession\(member.user.id\)/);
  assert.match(js,/membership:member/);
  assert.match(js,/watch.start\(session.id,member.user.id\)/);
- assert.match(js,/new ApprovedLiveWatch/);
+ assert.match(js,/new DirectLiveWatch/);
  assert.match(js,/pagehide/);
  assert.match(dash,/frame.dataset.owner===owner/);
 });
