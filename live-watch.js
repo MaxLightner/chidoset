@@ -1,4 +1,4 @@
-import {supabase,withLiveTimeout} from './chido-cloud.js';
+import {supabase,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 import {requestLiveView,readLiveViewRequest,changeLiveViewRequest} from './live-approval.js?v=0.16.10';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';

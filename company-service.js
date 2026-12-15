@@ -1,5 +1,5 @@
 import {prepareUploadPhoto} from './image-utils.js?v=0.16.17';
-import {supabase,activateCompanyAdmin,requestCompanyAccess} from './chido-cloud.js?v=0.16.10';
+import {supabase,activateCompanyAdmin,requestCompanyAccess} from './chido-cloud.js?v=20261215session34';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {validateWorkspace} from './workspace-domain.mjs';
 export const companyAuth=supabase;

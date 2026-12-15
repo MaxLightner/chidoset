@@ -1,7 +1,7 @@
-import {ApprovedLiveWatch} from './live-watch.js?v=20261209live';
+import {ApprovedLiveWatch} from './live-watch.js?v=20261215session34';
 import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=0.16.1';
 import {Studio} from './scene.js?v=20261213material22';
-import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=0.16.10';
+import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 const $=selector=>document.querySelector(selector);
 const managerEmbed=new URLSearchParams(location.search).get('embed')==='company'&&window.parent!==window;
 if(managerEmbed){document.body.classList.add('manager-embedded');$('.viewer-header').hidden=true;$('#authStatus').textContent='در حال بررسی دسترسی مدیر مجموعه…';}
@@ -49,7 +49,7 @@ $('#closeWatch').onclick=()=>$('#watchDialog').close();
 $('#watchDialog').addEventListener('close',()=>{wantWatch=false;watch?.stop();watchParent.insertBefore(watchStage,watchNext);studio?.resize();});
 $('#renewLink').onclick=async()=>{await refresh();try{if(active){const url=link||await getLiveShareLink(active.id);await showQr(url);}}catch(error){$('#shareStatus').textContent=error.message||'دریافت لینک انجام نشد.';}};
 $('#copyLink').onclick=async()=>{if(!link){$('#shareStatus').textContent='لینک هنوز آماده نیست.';return;}try{await navigator.clipboard.writeText(link);$('#shareStatus').textContent='لینک کپی شد.';}catch{$('#shareStatus').textContent='کپی خودکار ممکن نیست.';}};
-$('#signOut').onclick=async()=>{stopping=true;await watch?.destroy();if(channel)await supabase.removeChannel(channel);studio?.destroy();await supabase.auth.signOut();localStorage.removeItem('chido-site-role');sessionStorage.removeItem('chido-site-role');location.replace('login.html?retry=1');};
+$('#signOut').onclick=async()=>{stopping=true;await watch?.destroy();if(channel)await supabase.removeChannel(channel);studio?.destroy();await supabase.auth.signOut({scope:'local'});localStorage.removeItem('chido-site-role');sessionStorage.removeItem('chido-site-role');location.replace('login.html?retry=1');};
 window.addEventListener('pagehide',event=>{if(event.persisted)return;stopping=true;watch?.destroy();if(channel)void supabase.removeChannel(channel);studio?.destroy();});
 window.addEventListener('pageshow',event=>{if(event.persisted)void refresh();});
 

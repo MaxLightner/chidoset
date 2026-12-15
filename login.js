@@ -1,6 +1,6 @@
 import {accountLogin} from './account-login.js';
 import {rememberAccount,accountName} from './auth-storage.js';
-import {supabase,getMembership} from './chido-cloud.js?v=0.16.10';
+import {supabase,getMembership} from './chido-cloud.js?v=20261215session34';
 import {centralAuth} from './central-service.js?v=0.16.10';
 import {CHIDO_URLS,deployedChidoHost} from './chido-urls.js';
 const centralHost=location.hostname==='admin.chidoset.ir';

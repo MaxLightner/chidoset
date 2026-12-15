@@ -1,5 +1,5 @@
 import {Studio} from './scene.js?v=20261209live';
-import {supabase,authenticateGuest,guestStatus} from './chido-cloud.js?v=0.16.10';
+import {supabase,authenticateGuest,guestStatus} from './chido-cloud.js?v=20261215session34';
 import {ApprovedLiveWatch} from './live-watch.js?v=20261209live';
 import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=0.16.1';
 const $=selector=>document.querySelector(selector),token=new URLSearchParams(location.search).get('token');
