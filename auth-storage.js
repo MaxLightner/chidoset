@@ -2,7 +2,7 @@
 export function authStorage(namespace){
  const preference=namespace+'-remember';
  return {
-  getItem:key=>sessionStorage.getItem(key)??localStorage.getItem(key),
+  getItem:key=>localStorage.getItem(preference)==='no'?sessionStorage.getItem(key):localStorage.getItem(key)??sessionStorage.getItem(key),
   setItem(key,value){const persistent=localStorage.getItem(preference)!=='no';(persistent?sessionStorage:localStorage).removeItem(key);(persistent?localStorage:sessionStorage).setItem(key,value);},
   removeItem(key){localStorage.removeItem(key);sessionStorage.removeItem(key);}
  };

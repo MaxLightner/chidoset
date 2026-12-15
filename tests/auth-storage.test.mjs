@@ -18,3 +18,5 @@ test('unchecked remember migrates out of persistent storage and expires with the
  assert.equal(localStorage.getItem('token'),null);assert.equal(localStorage.getItem('app-username'),null);assert.equal(store.getItem('token'),'new-session');
  globalThis.sessionStorage=storage();assert.equal(store.getItem('token'),null);assert.equal(accountName('app'),'');
 });
+
+test('stale tab session cannot shadow current persistent session',()=>{globalThis.localStorage=storage();globalThis.sessionStorage=storage();rememberAccount('app',true,'seller');const store=authStorage('app');localStorage.setItem('token','new');sessionStorage.setItem('token','old');assert.equal(store.getItem('token'),'new');});

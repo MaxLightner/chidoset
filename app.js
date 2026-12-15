@@ -1,5 +1,5 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {LiveApprovalHost} from './live-approval-host.js?v=20261215liveauth33';
+import {LiveApprovalHost} from './live-approval-host.js?v=20261215session34';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {liveSession} from './live-approval.js?v=20261212live21';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261214sync28';
@@ -7,7 +7,7 @@ import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261214sync28';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215liveauth33';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215session34';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -304,12 +304,12 @@ async function appMembership(){
  const offline=async()=>{const member=await readOfflineMembership();if(!member)return null;const r=await validRecord(undefined,getDevice());if(!r)return null;if(catalogOwner===r.owner){offlineAccess=true;return member;}const data=restoreCatalog(r);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=r.owner;offlineAccess=true;return member;};
  if(navigator.onLine===false)return offline();
  try{
-  const cached=await validRecord(undefined,getDevice());const raw=localStorage.getItem('chido-auth-v1')||sessionStorage.getItem('chido-auth-v1');if(cached&&!raw)return offline();
+  const cached=await validRecord(undefined,getDevice());const {data:auth,error:authError}=await withNetworkDeadline(supabase.auth.getSession());if(authError){if(cached)return offline();throw authError;}if(cached&&!auth?.session)return offline();
   const member=await withNetworkDeadline(getMembership({offlineAware:true}));
   const old=await readRecord().catch(()=>null);
   if(member&&ownerKey(member)!==ownerKey(cloudMembership)){cloudSets=[];demoLibrary=[];showroomIndexes.clear();catalogOwner='';catalogRefreshAt=0;registerCloudProducts([],{unified:true});registerCloudMaterials([]);}
   if(old&&member&&ownerKey(member)!==old.owner)await clearOffline();
-  if(!member){cloudSets=[];demoLibrary=[];showroomIndexes.clear();catalogOwner='';registerCloudProducts([],{unified:true});registerCloudMaterials([]);await clearOffline();}
+  if(!member){if(cached)return offline();cloudSets=[];demoLibrary=[];showroomIndexes.clear();catalogOwner='';registerCloudProducts([],{unified:true});registerCloudMaterials([]);}
   if(member&&cached?.owner===ownerKey(member)&&catalogOwner!==cached.owner){const data=restoreCatalog(cached);cloudSets=data.sets;demoLibrary=data.demo;showroomIndexes=new Set(data.indexes||[]);catalogOwner=cached.owner;}
   offlineAccess=false;return member;
  }catch(error){if(temporaryNetworkError(error))return offline();throw error;}

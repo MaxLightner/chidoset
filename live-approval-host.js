@@ -1,4 +1,4 @@
-import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261215liveauth33';
+import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261215session34';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {supabase} from './chido-cloud.js';
 import {approvedLiveTopic} from './live-broadcast.js?v=0.16.3';
@@ -10,7 +10,7 @@ export class LiveApprovalHost{
   this.accept=this.card.querySelector('[data-approve]');this.reject=this.card.querySelector('[data-reject]');
   this.accept.onclick=()=>void this.decide(true);this.reject.onclick=()=>void this.decide(false);
   this.reauth=this.card.querySelector('[data-live-reauth]');
-  this.reauth.querySelector('[data-live-reauth-dismiss]').onclick=()=>{this.card.hidden=true;this.nextPoll=Date.now()+30000;};
+  this.reauth.querySelector('[data-live-reauth-dismiss]').onclick=()=>{this.authDismissed=true;this.card.hidden=true;this.nextPoll=Date.now()+30000;};
   this.reauth.onsubmit=async e=>{
    e.preventDefault();if(this.renewing)return;this.renewing=true;
    const form=this.reauth,submit=form.querySelector('[type=submit]');submit.disabled=true;
@@ -31,12 +31,12 @@ export class LiveApprovalHost{
   this.message.textContent='نشست آنلاین حساب معتبر نیست. برای دریافت درخواست نمایش، با همین حساب دوباره متصل شو. چیدمان فعلی محفوظ می‌ماند.';
   this.accept.parentElement.hidden=true;
   if(this.reauth.hidden){this.reauth.elements.username.value=this.getUsername();this.reauth.elements.password.value='';}
-  this.reauth.hidden=false;this.card.hidden=false;
-  this.nextPoll=Date.now()+15000;
+  this.reauth.hidden=false;this.card.hidden=!!this.authDismissed;
+  this.nextPoll=Date.now()+30000;
  }
  hideAuthPrompt(){
   if(!this.authRequired)return;
-  this.authRequired=false;this.reauth.hidden=true;this.accept.parentElement.hidden=false;this.card.hidden=true;
+  this.authRequired=false;this.authDismissed=false;this.reauth.hidden=true;this.accept.parentElement.hidden=false;this.card.hidden=true;
  }
  isAllowed(sessionId){return this.allowed.has(sessionId);}
  packet(state){return {...state,publisherClientId:this.clientId};}
@@ -82,7 +82,12 @@ export class LiveApprovalHost{
    if(!studio.interactive||this.getStudio()!==studio){void changeLiveViewRequest(request.id,{status:'ended'}).catch(()=>{});this.current=null;this.card.hidden=true;return;}
    this.accept.disabled=this.reject.disabled=false;
   }catch(error){
-   if(this.getStudio()===studio&&studio.interactive&&(error?.code==='LIVE_AUTH_REQUIRED'||error?.code==='42501'||error?.code==='PGRST301'||Number(error?.status)===401)){this.showAuthPrompt();return;}
+   if(this.getStudio()===studio&&studio.interactive){
+    const code=String(error?.code||''),status=Number(error?.status||0);
+    const permanent=['LIVE_AUTH_REQUIRED','refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired'].includes(code);
+    if(permanent){this.showAuthPrompt();return;}
+    this.nextPoll=Date.now()+(status===429||code==='over_request_rate_limit'?60000:15000);
+   }
    this.failedPolling=true;recordRuntimeError('live-request-poll-failed',error);if(this.getStudio()!==studio||!studio.interactive||!this.current){this.card.hidden=true;return;}this.title.textContent='ارتباط نمایش برقرار نیست';this.message.textContent='دریافت درخواست نمایش انجام نشد؛ در حال تلاش مجدد هستیم.';this.accept.disabled=this.reject.disabled=true;}
   finally{this.busy=false;}
  }

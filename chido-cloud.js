@@ -4,14 +4,17 @@ import { createClient } from './vendor/supabase-js-2.119.0.mjs';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, CHIDO_API_URL } from './backend-config.js';
 import {registerCloudProducts,getCloudProduct} from './cloud-product-registry.js';
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+// One authentication client per account storage namespace, even across module URL aliases.
+const cloudStorageKey=globalThis.location?.pathname.endsWith('/guest.html')?'chido-guest-auth-v1':'chido-auth-v1';
+const cloudClientKey=Symbol.for('chido.supabase.client:'+SUPABASE_URL+':'+cloudStorageKey);
+export const supabase = globalThis[cloudClientKey] ??= createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     persistSession: true,
     storage: authStorage('chido-auth-v1'),
     autoRefreshToken: true,
     detectSessionInUrl: false,
     // Opening a guest link must not replace the manager/showroom session.
-    storageKey: globalThis.location?.pathname.endsWith('/guest.html') ? 'chido-guest-auth-v1' : 'chido-auth-v1'
+    storageKey: cloudStorageKey
   }
 });
 
@@ -54,11 +57,11 @@ export async function signInShowroom(username,password){
  const response=await fetch(SUPABASE_URL+'/functions/v1/chido-company/showroom/login',{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({username,password})});
  const result=await response.json().catch(()=>({}));if(!response.ok||!result.session)throw Error(result.error||'ورود نمایشگاه انجام نشد.');
  const {error}=await supabase.auth.setSession(result.session);if(error)throw error;
- const membership=await getMembership();if(!membership||membership.role!=='branch'){await supabase.auth.signOut();throw Error('دسترسی نمایشگاه فعال نیست.');}return membership;
+ const membership=await getMembership();if(!membership||membership.role!=='branch'){await supabase.auth.signOut({scope:'local'});throw Error('دسترسی نمایشگاه فعال نیست.');}return membership;
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({scope:'local'});
   if (error) throw error;
 }
 
@@ -423,8 +426,8 @@ export async function archiveOfficialColorway(colorwayId) {
 }
 
 function telemetrySession(session){configureTelemetry(session?{userId:session.user.id,token:session.access_token,url:SUPABASE_URL+'/functions/v1/chido-metrics',key:SUPABASE_PUBLISHABLE_KEY,client:(location.pathname.endsWith('/guest.html')?'guest':location.pathname.endsWith('/company-studio.html')?'studio':location.pathname.endsWith('/company.html')?'company':'app')}:null);}
-supabase.auth.onAuthStateChange((_event,session)=>telemetrySession(session));
-void supabase.auth.getSession().then(({data})=>telemetrySession(data.session));
+const telemetryKey=Symbol.for('chido.supabase.telemetry:'+cloudStorageKey);
+if(!globalThis[telemetryKey]){globalThis[telemetryKey]=true;supabase.auth.onAuthStateChange((_event,session)=>telemetrySession(session));}
 
 
 // Keep Storage private and sign only the current showroom's catalogue.
