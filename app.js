@@ -1,13 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {LiveApprovalHost} from './live-approval-host.js?v=20261215session35';
+import {DirectLiveHost} from './live-approval-host.js?v=20261215direct36';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {liveSession} from './live-approval.js?v=20261212live21';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261214sync28';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261214sync28';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261214sync28';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215session35';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215direct36';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -64,7 +63,7 @@ let cloudMembership=null,cloudSets=[],demoLibrary=[],activeCloudSetId=null,activ
 let liveSceneTimer=null,lastLiveSceneSent=0,liveSceneBusy=false,liveSceneDirty=false,lastLiveCameraSent=0,lastLiveTransformsSent=0,lastLiveSceneKey=null,pendingLiveScene=null;
 let autoShareAttempted=false,liveShareStarting=false;
 let liveRetryAt=0,liveReconcileBusy=false,liveSharingPaused=false;
-const liveApproval=new LiveApprovalHost({getStudio:()=>studio,publish:publishApprovedLiveScene,getUserId:()=>cloudMembership?.user?.id,onConnection:state=>{const el=document.querySelector('#liveConnectionStatus');if(el)el.hidden=state!=='reconnecting';}});
+const liveHost=new DirectLiveHost({getStudio:()=>studio,getMember:()=>cloudMembership,getSession:()=>activeLiveSession,ensureSession:ensureDirectLiveSession,onConnection:state=>{const el=document.querySelector('#liveConnectionStatus');if(el)el.hidden=state!=='reconnecting';}});
 let appSessionLogged=false,lastHeartbeatAt=0;
 const catalogImages=[
  ['کاناپه','<rect x="14" y="24" width="74" height="46" rx="10"/><path d="M16 38h70M32 42v25m37-25v25"/>'],
@@ -568,28 +567,28 @@ async function persistPendingLiveScene(){
  finally{liveSceneBusy=false;if(pendingLiveScene&&activeLiveSession?.id===pendingLiveScene.sessionId)setTimeout(()=>void persistPendingLiveScene(),350);}
 }
 function scheduleLiveScenePublish(urgent=false){
- if(!activeLiveSession||!studio||!liveApproval.isAllowed(activeLiveSession.id))return;
+ if(!activeLiveSession||!studio||!liveHost.isAllowed(activeLiveSession.id))return;
  if(liveSceneTimer)return;
  const wait=Math.max(0,(urgent?40:100)-(performance.now()-lastLiveSceneSent));
  liveSceneTimer=setTimeout(()=>{
   liveSceneTimer=null;
-  if(!activeLiveSession||!studio||!liveApproval.isAllowed(activeLiveSession.id))return;
-  const payload=liveApproval.packet({...studio.exportLiveState(),timestamp:Date.now()}),key=liveSceneKey(payload);
+  if(!activeLiveSession||!studio||!liveHost.isAllowed(activeLiveSession.id))return;
+  const payload=liveHost.packet({...studio.exportLiveState(),timestamp:Date.now()}),key=liveSceneKey(payload);
   if(key===lastLiveSceneKey)return;
   lastLiveSceneKey=key;lastLiveSceneSent=performance.now();
-  liveApproval.broadcastScene(payload);
+  liveHost.broadcastScene(payload);
   pendingLiveScene={sessionId:activeLiveSession.id,payload};void persistPendingLiveScene();
  },wait);
 }
-function liveRuntimeFrame(time){void liveApproval.poll();liveCameraFrame(time);}
+function liveRuntimeFrame(time){void liveHost.poll();liveCameraFrame(time);}
 function liveCameraFrame(time){
- if(!activeLiveSession||!studio?.interactive||!liveApproval.isAllowed(activeLiveSession.id))return;
+ if(!activeLiveSession||!studio?.interactive||!liveHost.isAllowed(activeLiveSession.id))return;
  const cameraInterval=1000/25,transformInterval=1000/15;
  const dueBroadcast=time-lastLiveCameraSent>=cameraInterval,dueTransforms=time-lastLiveTransformsSent>=transformInterval;
  if(!dueBroadcast&&!dueTransforms)return;
- const state=liveApproval.packet(studio.cameraSnapshot());
- if(dueBroadcast){lastLiveCameraSent=time-(time-lastLiveCameraSent)%cameraInterval;liveApproval.broadcastPose(state);}
- if(dueTransforms){lastLiveTransformsSent=time-(time-lastLiveTransformsSent)%transformInterval;liveApproval.broadcastTransforms(liveApproval.packet({timestamp:state.timestamp,items:studio.items.map(mesh=>({id:mesh.userData.id,index:mesh.userData.index,position:mesh.position.toArray(),rotation:mesh.rotation.y,hidden:!!mesh.userData.hidden}))}));}
+ const state=liveHost.packet(studio.cameraSnapshot());
+ if(dueBroadcast){lastLiveCameraSent=time-(time-lastLiveCameraSent)%cameraInterval;liveHost.broadcastPose(state);}
+ if(dueTransforms){lastLiveTransformsSent=time-(time-lastLiveTransformsSent)%transformInterval;liveHost.broadcastTransforms(liveHost.packet({timestamp:state.timestamp,items:studio.items.map(mesh=>({id:mesh.userData.id,index:mesh.userData.index,position:mesh.position.toArray(),rotation:mesh.rotation.y,hidden:!!mesh.userData.hidden}))}));}
 }
 async function beginLiveShare({silent=false}={}){
  if(!studio?.interactive){if(!silent)toast('ابتدا وارد محیط چیدمان شو.');return;}
@@ -597,24 +596,25 @@ async function beginLiveShare({silent=false}={}){
  if(liveShareStarting)return;liveShareStarting=true;
  try{
   if(!activeLiveSession||Date.parse(activeLiveSession.expiresAt)<=Date.now()){
-   activeLiveSession=await findActiveLiveSession(cloudMembership?.user.id);
-   if(!activeLiveSession)activeLiveSession=await createLiveSession({sceneState:{...studio.exportLiveState(),items:[],cloudProducts:[],liveMaterials:[]},cameraState:{timestamp:0,waiting:true},membership:cloudMembership});
+   activeLiveSession=await ensureDirectLiveSession();if(!activeLiveSession)throw Error('نشست آنلاین در دسترس نیست.');
   }
   if(!silent)await openLiveShareDialog();
  }catch(error){recordRuntimeError('live-link-failed',error);if(!silent)toast('آماده‌سازی لینک نمایش انجام نشد.');}
  finally{liveShareStarting=false;}
 }
-async function publishApprovedLiveScene(request){
- const sender=studio;if(!sender?.interactive)throw Error('نشست AR فعال نیست.');
- const row=await liveSession(request.session_id);
- if(!sender.interactive||studio!==sender)throw Error('نشست AR تغییر کرده است.');
- const packet=state=>liveApproval.packet(state);
- await Promise.all([publishLiveScene(row.id,packet({...sender.exportLiveState(),timestamp:Date.now()})),publishLiveCamera(row.id,packet(sender.cameraSnapshot()))]);
- if(!sender.interactive||studio!==sender)throw Error('نشست AR پایان یافته است.');
- activeLiveSession={id:row.id,expiresAt:row.expires_at};lastLiveCameraSent=0;lastLiveTransformsSent=0;lastLiveSceneKey=null;pendingLiveScene=null;liveSharingPaused=false;sender.onFrame=liveRuntimeFrame;
- recordRuntime('live-initial-state-published',sender.renderer);
+async function ensureDirectLiveSession(){
+ const sender=studio,member=cloudMembership;
+ if(!sender?.interactive||!member||navigator.onLine===false)return null;
+ if(activeLiveSession&&Date.parse(activeLiveSession.expiresAt)>Date.now()+3000)return activeLiveSession;
+ const auth=await supabase.auth.getSession();
+ if(auth.error||auth.data.session?.user?.id!==member.user.id)return null;
+ let session=await findActiveLiveSession(member.user.id);
+ if(!session)session=await createLiveSession({sceneState:liveHost.packet({...sender.exportLiveState(),timestamp:Date.now()}),cameraState:liveHost.packet(sender.cameraSnapshot()),membership:member});
+ if(studio!==sender||!sender.interactive||cloudMembership?.user?.id!==member.user.id)return null;
+ activeLiveSession=session;lastLiveCameraSent=0;lastLiveTransformsSent=0;lastLiveSceneKey=null;pendingLiveScene=null;liveSharingPaused=false;
+ return session;
 }
-async function ensureLivePublisher(){await liveApproval.poll();}
+async function ensureLivePublisher(){await liveHost.poll();}
 async function openLiveShareDialog(){
  if(!activeLiveSession)return;
  const url=activeLiveSession.url||await getLiveShareLink(activeLiveSession.id);
@@ -626,7 +626,7 @@ async function openLiveShareDialog(){
  catch(error){console.warn('QR module unavailable',error);$('#liveShareQr').innerHTML='<span>QR در دسترس نیست؛ لینک را کپی کن.</span>';}
 }
 async function endLiveShare(silent=false){
- liveApproval.end();
+ liveHost.end();
  if(!silent)liveSharingPaused=true;
  const current=activeLiveSession;if(!current)return;
  try{await stopLiveSession(current.id);}catch(error){
