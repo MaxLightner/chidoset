@@ -1,6 +1,6 @@
 export const watchMarkup='<span class="watch-spinner" aria-hidden="true"></span><strong data-watch-title>محیط سه‌بعدی در حال آماده‌شدن است</strong><p data-watch-message>در حال دریافت صحنه اپلیکیشن…</p><progress data-watch-progress aria-label="مدل‌های بارگذاری‌شده" hidden></progress><button type="button" data-watch-retry hidden>تلاش دوباره</button>';
 export function renderWatchState(root,state){
- root.hidden=state.phase==='connected';root.dataset.phase=state.phase;
+ root.hidden=['connected','stale'].includes(state.phase);root.dataset.phase=state.phase;
  root.setAttribute('aria-busy',String(['loading','camera','scanning'].includes(state.phase)));
  root.querySelector('[data-watch-title]').textContent=state.label;
  root.querySelector('[data-watch-message]').textContent=state.message;

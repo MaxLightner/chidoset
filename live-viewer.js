@@ -1,5 +1,5 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261215direct36';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261215direct36';
+import {DirectLiveWatch} from './live-watch.js?v=20261215pull37';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261215pull37';
 import {Studio} from './scene.js?v=20261213material22';
 import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 const $=selector=>document.querySelector(selector);
@@ -36,7 +36,7 @@ async function refresh(){
   }
   await connect(session);
 
- }catch(error){console.error('Seller live monitor',error);$('#shareStatus').textContent=error.message||'اتصال به نشست زنده برقرار نشد.';setStatus('اتصال ناموفق؛ تلاش مجدد تا چند لحظه دیگر');if(wantWatch&&!watch.wanted)watch.emit('error','آماده‌سازی نشست نمایش انجام نشد','ارتباط با سامانه برقرار نشد؛ تلاش دوباره را بزن.');}
+ }catch(error){console.error('Seller live monitor',error);$('#shareStatus').textContent=error.message||'اتصال به نشست زنده برقرار نشد.';setStatus('اتصال ناموفق؛ تلاش مجدد تا چند لحظه دیگر');if(wantWatch&&watch.lastKey)watch.emit('stale','در انتظار اینترنت؛ آخرین صحنه حفظ شد');else if(wantWatch&&!watch.wanted)watch.emit('error','آماده‌سازی نشست نمایش انجام نشد','ارتباط با سامانه برقرار نشد؛ تلاش دوباره را بزن.');}
  finally{checking=false;}
 }
 const watchStage=$('.watch-stage'),watchParent=watchStage.parentNode,watchNext=watchStage.nextSibling;

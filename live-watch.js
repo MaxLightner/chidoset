@@ -1,31 +1,32 @@
-import {supabase,withLiveTimeout} from './chido-cloud.js?v=20261215direct36';
+import {supabase,withLiveTimeout} from './chido-cloud.js?v=20261215pull37';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
 import {LiveViewCamera} from './live-view-camera.js?v=20261211showroom2';
-import {directLiveTopic} from './live-broadcast.js?v=20261215direct36';
+import {directLiveTopic} from './live-broadcast.js?v=20261215pull37';
 export class DirectLiveWatch{
  constructor(studio,{onState=()=>{},onCamera=()=>{}}={}){
   Object.assign(this,{studio,onState,onCamera,clientId:crypto.randomUUID(),sessionId:null,userId:null,request:null,channel:null,fastChannel:null,fastTopic:null,busy:false,starting:false,epoch:0,lastKey:null,camera:null,wanted:false});
   studio.scene.background?.set('#ffffff');studio.renderer.setClearColor('#ffffff',1);studio.setPhotoMode(true);
   this.viewerCamera=new LiveViewCamera(studio);
   this.grid=new THREE.GridHelper(10,20,0xdce4df,0xeaf0ec);studio.scene.add(this.grid);
-  this.timer=setInterval(()=>void this.refresh(),2200);
+  this.timer=setInterval(()=>{this.requestData();this.progress();void this.refresh();},2200);this.onlineHandler=()=>{this.requestData(true);void this.refresh();};window.addEventListener('online',this.onlineHandler);
   this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، «نمایش همین‌جا» را بزن.');
  }
  emit(phase,label,message='',extra={}){const state={phase,label,message,...extra},key=JSON.stringify(state);if(key!==this.lastState){this.lastState=key;if(this.grid)this.grid.visible=!this.camera;this.onState(state);}}
  standby(){this.studio.externalCameraState=null;this.viewerCamera.reset();const camera=this.studio.camera;camera.position.set(5.2,4.4,6);camera.lookAt(.6,0,-.5);this.viewerCamera.setFov(this.viewerCamera.fov);this.studio.resize();}
  setLensFov(degrees){return this.viewerCamera.setFov(degrees);}
+ requestData(full=false){if(!this.wanted||!this.fastChannel||!this.subscribed)return;void this.fastChannel.send({type:'broadcast',event:'watch',payload:{viewerId:this.clientId,full}}).catch(()=>{});}
  async start(sessionId,userId){
   if(this.wanted&&this.sessionId===sessionId){void this.refresh();return;}
-  this.stop();this.wanted=true;this.sessionId=sessionId;this.userId=userId;
+  const keep=this.wanted&&!!this.lastKey;this.stop(keep);this.wanted=true;this.sessionId=sessionId;this.userId=userId;
   this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.publisher=null;
   const epoch=this.epoch;
-  this.emit('loading','در حال اتصال به نمایش زنده','در حال دریافت صحنه اپلیکیشن…');
+  this.emit(keep?'stale':'loading','در حال اتصال به نمایش زنده','در حال دریافت صحنه اپلیکیشن…');
   this.fastChannel=supabase.channel(directLiveTopic(sessionId),{config:{private:true}})
    .on('broadcast',{event:'pose'},m=>{if(this.epoch===epoch)this.applyCamera(m.payload);})
    .on('broadcast',{event:'transforms'},m=>{if(this.epoch===epoch)this.applyTransforms(m.payload);})
    .on('broadcast',{event:'scene'},m=>{if(this.epoch===epoch)this.applyScene(m.payload);})
-   .subscribe(status=>{if(status==='SUBSCRIBED'&&this.epoch===epoch)void this.refresh();});
+   .subscribe(status=>{if(this.epoch!==epoch)return;this.subscribed=status==='SUBSCRIBED';if(this.subscribed){this.requestData(true);void this.refresh();}else if(this.lastKey)this.emit('stale','در انتظار اینترنت؛ آخرین صحنه حفظ شد');});
   await this.refresh();
  }
  async refresh(){
@@ -38,8 +39,8 @@ export class DirectLiveWatch{
    ]);
    if(epoch!==this.epoch)return;
    if(scene.error)throw scene.error;if(camera.error)throw camera.error;
-   this.applyScene(scene.data.scene_state);this.applyCamera(camera.data.camera_state);this.progress();
-  }catch(error){if(epoch===this.epoch){recordRuntimeError('direct-watch-read',error);this.emit('error','در حال اتصال مجدد','صحنه به محض اتصال نمایش داده می‌شود.');}}
+   this.applyScene(scene.data.scene_state);this.applyCamera(camera.data.camera_state,false);this.progress();
+  }catch(error){if(epoch===this.epoch){recordRuntimeError('direct-watch-read',error);this.emit(this.lastKey?'stale':'error','در انتظار اتصال؛ آخرین صحنه حفظ شد','همگام‌سازی خودکار ادامه پیدا می‌کند.');}}
   finally{this.busy=false;}
  }
  acceptPublisher(state){
@@ -93,11 +94,11 @@ export class DirectLiveWatch{
   const items=this.studio.items.filter(item=>item.userData.imported),failed=items.filter(item=>item.userData.loadError),loaded=items.filter(item=>item.userData.modelLoaded).length,total=items.length;
   if(failed.length){this.emit('model-error','بعضی مدل‌ها بارگذاری نشدند','با «تلاش دوباره» دریافت مدل‌ها را تکرار کن.',{loaded,total});return;}
   if(loaded<total){this.emit('loading','در حال بارگذاری مدل‌ها',loaded+' از '+total+' مدل آماده است.',{loaded,total});return;}
-  if(!this.camera||!this.lastLivePoseAt||Date.now()-this.lastLivePoseAt>4000){this.emit('camera','منتظر نمای تازهٔ اپلیکیشن هستیم','هنوز زاویهٔ دید تازه‌ای از فرستنده دریافت نشده است.',{loaded,total});return;}
+  if(!this.camera||!this.lastLivePoseAt||Date.now()-this.lastLivePoseAt>4000){this.emit(this.lastKey?'stale':'camera',this.lastKey?'در انتظار اینترنت؛ آخرین صحنه حفظ شد':'منتظر نمای تازهٔ اپلیکیشن هستیم','همگام‌سازی خودکار ادامه پیدا می‌کند.',{loaded,total});return;}
   if(this.camera.tracking===false||this.camera.placed===false){this.emit('scanning','اتصال برقرار است؛ مدل‌ها آماده‌اند','فرستنده در حال اسکن یا بازیابی ردیابی محیط است.',{loaded,total});return;}
   this.emit('connected','نمایش زنده برقرار است',total?'همهٔ مدل‌ها بارگذاری شدند.':'اتصال برقرار است؛ صحنهٔ فرستنده خالی است.',{loaded,total});
  }
- async retry(){if(!this.sessionId)return;this.lastKey=null;await this.refresh();}
- stop(){this.wanted=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;this.sessionId=null;this.lastKey=null;this.camera=null;this.publisher=null;this.lastTransforms=null;this.studio.clear();this.standby();if(this.fastChannel)void supabase.removeChannel(this.fastChannel);this.fastChannel=null;this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، «نمایش همین‌جا» را بزن.');return Promise.resolve();}
- destroy(){const closing=this.stop();clearInterval(this.timer);this.viewerCamera.dispose();this.grid.removeFromParent();this.grid.geometry.dispose();this.grid.material.dispose();return closing;}
+ async retry(){if(!this.sessionId)return;this.requestData(true);await this.refresh();}
+ stop(keep=false){if(this.fastChannel&&this.subscribed)void this.fastChannel.send({type:'broadcast',event:'unwatch',payload:{viewerId:this.clientId}}).catch(()=>{});this.subscribed=false;this.wanted=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;this.sessionId=null;this.publisher=null;this.lastTransforms=null;if(!keep){this.lastKey=null;this.camera=null;this.studio.clear();this.standby();}if(this.fastChannel)void supabase.removeChannel(this.fastChannel);this.fastChannel=null;if(!keep)this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، «نمایش همین‌جا» را بزن.');return Promise.resolve();}
+ destroy(){const closing=this.stop();clearInterval(this.timer);window.removeEventListener('online',this.onlineHandler);this.viewerCamera.dispose();this.grid.removeFromParent();this.grid.geometry.dispose();this.grid.material.dispose();return closing;}
 }

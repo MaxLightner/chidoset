@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {DirectLiveHost} from './live-approval-host.js?v=20261215direct36';
+import {DirectLiveHost} from './live-approval-host.js?v=20261215pull37';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261214sync28';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261214sync28';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261214sync28';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215direct36';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215pull37';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -561,10 +561,10 @@ async function applyCloudColorway(record){
 function currentMaterialMap(){return instanceMaterialMap(studio?.items||[]);}
 function liveSceneKey(state){return JSON.stringify({items:state.items.map(({position,rotation,hidden,...item})=>item),architecture:state.architecture,spatial:state.spatial,whiteFloor:state.whiteFloor,cloudProducts:state.cloudProducts,liveMaterials:state.liveMaterials});}
 async function persistPendingLiveScene(){
- if(liveSceneBusy||!pendingLiveScene)return;
+ if(liveSceneBusy||!pendingLiveScene||!liveHost.isAllowed(pendingLiveScene.sessionId))return;
  const {sessionId,payload}=pendingLiveScene;pendingLiveScene=null;liveSceneBusy=true;
  try{await publishLiveScene(sessionId,payload);}catch(error){console.warn('Live scene snapshot failed',error);if(!pendingLiveScene&&activeLiveSession?.id===sessionId)pendingLiveScene={sessionId,payload};}
- finally{liveSceneBusy=false;if(pendingLiveScene&&activeLiveSession?.id===pendingLiveScene.sessionId)setTimeout(()=>void persistPendingLiveScene(),350);}
+ finally{liveSceneBusy=false;if(pendingLiveScene&&liveHost.isAllowed(pendingLiveScene.sessionId)&&activeLiveSession?.id===pendingLiveScene.sessionId)setTimeout(()=>void persistPendingLiveScene(),350);}
 }
 function scheduleLiveScenePublish(urgent=false){
  if(!activeLiveSession||!studio||!liveHost.isAllowed(activeLiveSession.id))return;
@@ -606,8 +606,6 @@ async function ensureDirectLiveSession(){
  const sender=studio,member=cloudMembership;
  if(!sender?.interactive||!member||navigator.onLine===false)return null;
  if(activeLiveSession&&Date.parse(activeLiveSession.expiresAt)>Date.now()+3000)return activeLiveSession;
- const auth=await supabase.auth.getSession();
- if(auth.error||auth.data.session?.user?.id!==member.user.id)return null;
  let session=await findActiveLiveSession(member.user.id);
  if(!session)session=await createLiveSession({sceneState:liveHost.packet({...sender.exportLiveState(),timestamp:Date.now()}),cameraState:liveHost.packet(sender.cameraSnapshot()),membership:member});
  if(studio!==sender||!sender.interactive||cloudMembership?.user?.id!==member.user.id)return null;
