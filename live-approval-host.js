@@ -1,4 +1,4 @@
-import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261212live21';
+import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261215livehost32';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {supabase} from './chido-cloud.js';
 import {approvedLiveTopic} from './live-broadcast.js?v=0.16.3';

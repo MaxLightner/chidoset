@@ -1787,3 +1787,7 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 @media(max-width:620px){#overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog),#overlay.floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog),#overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet:not(.accessory-catalog){height:calc(3 * var(--catalog-row-height) + 94px)!important}}
 #overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-tabs{flex:0 0 auto!important}
 #overlay #arToolSheet.set-catalog-sheet:not(.accessory-catalog) .set-catalog-rows{min-height:0!important;flex:1 1 auto!important;overflow-y:auto!important}
+
+/* An incoming live request must be above the catalog and CAD tool sheets. */
+#overlay #liveApprovalCard:not([hidden]){z-index:1100!important;visibility:visible!important;pointer-events:auto!important}
+#overlay #liveApprovalCard[hidden]{display:none!important}
