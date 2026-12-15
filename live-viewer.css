@@ -3,3 +3,9 @@
 #watchDialog{width:min(96vw,1300px);max-width:96vw;padding:12px;background:#f4f1e9;border:1px solid #b7c6bb;border-radius:16px}#watchDialog::backdrop{background:#14271dc9}#watchDialog .watch-stage{height:76dvh;min-height:240px;margin-top:10px}#watchDialog #closeWatch{min-height:44px}
 .viewer-fov{display:flex;gap:9px;align-items:center;background:#f7faf5ed;color:#294c40;padding:6px 10px;border-radius:11px;font-size:12px;margin:0}.viewer-fov input{width:110px;margin:0;accent-color:#286c51}.viewer-fov output{min-width:28px;text-align:center;direction:ltr}
 .viewer-fov-floating{position:absolute;top:12px;left:12px;z-index:3;box-shadow:0 3px 12px #253d3520}
+
+/* Same viewer and controls, without the duplicate global header in the dashboard. */
+body.manager-embedded .viewer-header{display:none!important}
+body.manager-embedded .viewer-shell{padding:clamp(10px,2vw,22px);max-width:none}
+body.manager-embedded .watch-stage{height:clamp(390px,55vh,660px)}
+body.manager-embedded .viewer-intro{margin-bottom:18px}

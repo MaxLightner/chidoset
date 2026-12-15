@@ -3,6 +3,8 @@ import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=0.16.1';
 import {Studio} from './scene.js?v=20261213material22';
 import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=0.16.10';
 const $=selector=>document.querySelector(selector);
+const managerEmbed=new URLSearchParams(location.search).get('embed')==='company'&&window.parent!==window;
+if(managerEmbed){document.body.classList.add('manager-embedded');$('.viewer-header').hidden=true;$('#authStatus').textContent='در حال بررسی دسترسی مدیر مجموعه…';}
 let studio=null,active=null,channel=null,link='',lastScene='',lastCamera=null,checking=false,stopping=false,watch=null,member=null,wantWatch=false;
 const setStatus=value=>{$('#watchStatus').textContent=value;};
 
@@ -53,9 +55,16 @@ window.addEventListener('pageshow',event=>{if(event.persisted)void refresh();});
 
 try{
  member=await getMembership();
- if(member?.role!=='branch')location.replace('login.html?retry=1');
+ const allowed=managerEmbed?member?.role==='company_admin':member?.role==='branch'||member?.role==='company_admin';
+ if(!allowed){
+  if(managerEmbed)$('#authStatus').textContent='برای نمایش زنده با حساب مدیر مجموعه وارد شو.';
+  else location.replace('login.html?retry=1');
+ }
  else{
-  $('#operatorName').textContent=(member.display_name||'عامل فروش')+' · '+(member.company?.name||'مجموعه');
+  const isManager=member.role==='company_admin',roleName=isManager?'مدیر مجموعه':'عامل فروش';
+  $('#operatorName').textContent=(member.display_name||roleName)+' · '+(member.company?.name||'مجموعه');
+  $('#viewerRoleLabel').textContent='پنل '+roleName;
+  if(isManager){$('#watchRoleLabel').lastChild.textContent=' مانیتور مدیر مجموعه';$('.share-card p').textContent='این کد برای مشتری و بیننده است؛ حساب مدیر مجموعه خودش مستقیم به صحنه وصل می‌شود.';}
   $('#viewerShell').hidden=false;$('#authStatus').textContent='';
   studio=new Studio($('#viewport'),()=>{});studio.events?.abort();studio.setPhotoMode(true);
   $('#waitingOverlay').innerHTML=watchMarkup;
@@ -64,4 +73,4 @@ try{
   $('#showHere').disabled=false;
   await refresh();setInterval(()=>void refresh(),3000);
  }
-}catch(error){$('#authStatus').textContent='اتصال به پنل عامل فروش انجام نشد. صفحه را دوباره بارگذاری کن.';console.error(error);}
+}catch(error){$('#authStatus').textContent='اتصال به پنل نمایش زنده انجام نشد. صفحه را دوباره بارگذاری کن.';console.error(error);}
