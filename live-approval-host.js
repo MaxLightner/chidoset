@@ -1,15 +1,42 @@
-import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261215livehost32';
+import {pendingHostViews,changeLiveViewRequest,endHostViews} from './live-approval.js?v=20261215liveauth33';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {supabase} from './chido-cloud.js';
 import {approvedLiveTopic} from './live-broadcast.js?v=0.16.3';
 export class LiveApprovalHost{
- constructor({getStudio,publish,onEnd}){
-  Object.assign(this,{getStudio,publish,onEnd,clientId:crypto.randomUUID(),allowed:new Set(),broadcasts:new Map(),busy:false,deciding:false,nextPoll:0,current:null,hadSession:false});
+ constructor({getStudio,publish,onEnd,renewSession,getUsername=()=>''}){
+  Object.assign(this,{getStudio,publish,onEnd,renewSession,getUsername,clientId:crypto.randomUUID(),allowed:new Set(),broadcasts:new Map(),busy:false,deciding:false,nextPoll:0,current:null,hadSession:false});
   this.card=document.querySelector('#liveApprovalCard');
   this.title=this.card.querySelector('h2');this.message=this.card.querySelector('[role=status]');
   this.accept=this.card.querySelector('[data-approve]');this.reject=this.card.querySelector('[data-reject]');
   this.accept.onclick=()=>void this.decide(true);this.reject.onclick=()=>void this.decide(false);
+  this.reauth=this.card.querySelector('[data-live-reauth]');
+  this.reauth.querySelector('[data-live-reauth-dismiss]').onclick=()=>{this.card.hidden=true;this.nextPoll=Date.now()+30000;};
+  this.reauth.onsubmit=async e=>{
+   e.preventDefault();if(this.renewing)return;this.renewing=true;
+   const form=this.reauth,submit=form.querySelector('[type=submit]');submit.disabled=true;
+   try{
+    this.message.textContent='در حال اتصال مجدد به حساب…';
+    await this.renewSession(form.elements.username.value,form.elements.password.value);
+    form.elements.password.value='';this.hideAuthPrompt();this.nextPoll=0;
+   }catch(error){this.message.textContent=error.message||'اتصال مجدد انجام نشد.';form.elements.password.value='';}
+   finally{this.renewing=false;submit.disabled=false;}
+   if(this.reauth.hidden)void this.poll();
+  };
   setInterval(()=>void this.poll(),1500);
+ }
+ showAuthPrompt(){
+  if(this.renewing)return;
+  this.authRequired=true;this.current=null;this.allowed.clear();this.syncBroadcasts([]);
+  this.title.textContent='اتصال آنلاین نمایش زنده';
+  this.message.textContent='نشست آنلاین حساب معتبر نیست. برای دریافت درخواست نمایش، با همین حساب دوباره متصل شو. چیدمان فعلی محفوظ می‌ماند.';
+  this.accept.parentElement.hidden=true;
+  if(this.reauth.hidden){this.reauth.elements.username.value=this.getUsername();this.reauth.elements.password.value='';}
+  this.reauth.hidden=false;this.card.hidden=false;
+  this.nextPoll=Date.now()+15000;
+ }
+ hideAuthPrompt(){
+  if(!this.authRequired)return;
+  this.authRequired=false;this.reauth.hidden=true;this.accept.parentElement.hidden=false;this.card.hidden=true;
  }
  isAllowed(sessionId){return this.allowed.has(sessionId);}
  packet(state){return {...state,publisherClientId:this.clientId};}
@@ -35,10 +62,12 @@ export class LiveApprovalHost{
  async poll(){
   const studio=this.getStudio();if(!studio?.interactive){if(this.hadSession)this.end();return;}
   this.hadSession=true;
-  if(this.busy||this.deciding||Date.now()<this.nextPoll)return;
+  if(this.busy||this.deciding||this.renewing||Date.now()<this.nextPoll)return;
+  if(navigator.onLine===false){this.nextPoll=Date.now()+15000;return;}
   this.nextPoll=Date.now()+1800;this.busy=true;
   try{
    const rows=await pendingHostViews(this.clientId);if(this.getStudio()!==studio||!studio.interactive)return;
+   this.hideAuthPrompt();
    const recovered=this.failedPolling;this.failedPolling=false;
    const approved=rows.filter(row=>row.status==='approved'&&row.host_client_id===this.clientId);
    this.allowed=new Set(approved.map(row=>row.session_id));this.syncBroadcasts(approved);
@@ -52,7 +81,9 @@ export class LiveApprovalHost{
    if(request.status==='requested')this.current=await changeLiveViewRequest(request.id,{status:'seen',host_client_id:this.clientId,host_message:''},'requested');
    if(!studio.interactive||this.getStudio()!==studio){void changeLiveViewRequest(request.id,{status:'ended'}).catch(()=>{});this.current=null;this.card.hidden=true;return;}
    this.accept.disabled=this.reject.disabled=false;
-  }catch(error){this.failedPolling=true;recordRuntimeError('live-request-poll-failed',error);if(this.getStudio()!==studio||!studio.interactive||!this.current){this.card.hidden=true;return;}this.title.textContent='ارتباط نمایش برقرار نیست';this.message.textContent='دریافت درخواست نمایش انجام نشد؛ در حال تلاش مجدد هستیم.';this.accept.disabled=this.reject.disabled=true;}
+  }catch(error){
+   if(this.getStudio()===studio&&studio.interactive&&(error?.code==='LIVE_AUTH_REQUIRED'||error?.code==='42501'||error?.code==='PGRST301'||Number(error?.status)===401)){this.showAuthPrompt();return;}
+   this.failedPolling=true;recordRuntimeError('live-request-poll-failed',error);if(this.getStudio()!==studio||!studio.interactive||!this.current){this.card.hidden=true;return;}this.title.textContent='ارتباط نمایش برقرار نیست';this.message.textContent='دریافت درخواست نمایش انجام نشد؛ در حال تلاش مجدد هستیم.';this.accept.disabled=this.reject.disabled=true;}
   finally{this.busy=false;}
  }
  async decide(approve){
@@ -72,5 +103,5 @@ export class LiveApprovalHost{
   }catch(error){recordRuntimeError('live-approval-publish-failed',error);this.message.textContent='ارسال نمایش انجام نشد. دوباره «تأیید نمایش» را بزن.';try{await changeLiveViewRequest(request.id,{host_message:'ارسال صحنه از AR انجام نشد؛ روی دستگاه فرستنده دوباره تأیید کن.'},'seen');}catch{}}
   finally{this.deciding=false;this.accept.disabled=this.reject.disabled=false;}
  }
- end(){this.hadSession=false;this.allowed.clear();this.syncBroadcasts([]);this.current=null;this.card.hidden=true;void endHostViews(this.clientId).catch(error=>recordRuntimeError('live-request-end-failed',error));this.onEnd?.();}
+ end(){this.hideAuthPrompt();this.hadSession=false;this.allowed.clear();this.syncBroadcasts([]);this.current=null;this.card.hidden=true;void endHostViews(this.clientId).catch(error=>recordRuntimeError('live-request-end-failed',error));this.onEnd?.();}
 }

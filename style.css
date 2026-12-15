@@ -1791,3 +1791,8 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 /* An incoming live request must be above the catalog and CAD tool sheets. */
 #overlay #liveApprovalCard:not([hidden]){z-index:1100!important;visibility:visible!important;pointer-events:auto!important}
 #overlay #liveApprovalCard[hidden]{display:none!important}
+
+#overlay #liveApprovalCard [hidden]{display:none!important}
+#overlay #liveApprovalCard [data-live-reauth]{display:grid;gap:8px}
+#overlay #liveApprovalCard [data-live-reauth] label{display:grid;gap:4px;font-size:16px}
+#overlay #liveApprovalCard [data-live-reauth] input{width:100%;min-width:0;min-height:42px;font-size:16px;border:1px solid #638776;border-radius:8px;padding:6px 10px;color:#253f33;background:white;box-sizing:border-box;user-select:text;touch-action:auto}

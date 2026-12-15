@@ -11,6 +11,9 @@ export const changeLiveViewRequest=(id,values,expected)=>{
 export async function pendingHostViews(clientId){
  // One authenticated request, filtered by the actual host account and server clock.
  // A slow or failed second parallel query must not discard pending approvals.
+ const {data:auth,error:authError}=await supabase.auth.getSession();
+ if(authError&&(/fetch|network|timeout/i.test(authError.message||'')||authError.status>=500))throw authError;
+ if(!auth?.session?.access_token){const error=new Error('Online session required');error.code='LIVE_AUTH_REQUIRED';throw error;}
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
   const {data,error}=await supabase.rpc('chido_pending_host_views',{p_client_id:clientId}).abortSignal(controller.signal);
