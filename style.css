@@ -1793,6 +1793,6 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 #overlay #liveApprovalCard[hidden]{display:none!important}
 
 #overlay #liveApprovalCard [hidden]{display:none!important}
-#overlay #liveApprovalCard [data-live-reauth]{display:grid;gap:8px}
-#overlay #liveApprovalCard [data-live-reauth] label{display:grid;gap:4px;font-size:16px}
-#overlay #liveApprovalCard [data-live-reauth] input{width:100%;min-width:0;min-height:42px;font-size:16px;border:1px solid #638776;border-radius:8px;padding:6px 10px;color:#253f33;background:white;box-sizing:border-box;user-select:text;touch-action:auto}
+
+#overlay #liveConnectionStatus:not([hidden]){position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));max-width:calc(100% - 24px);padding:6px 12px;background:#fffdf4e8;color:#725921;border-radius:8px;font-size:16px;pointer-events:none;z-index:65;text-align:center}
+#overlay #liveConnectionStatus[hidden]{display:none!important}

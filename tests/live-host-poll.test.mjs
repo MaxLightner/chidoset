@@ -9,8 +9,8 @@ test('host uses a single server-clock account-scoped poll',async()=>{
 });
 test('host approval dialog stays above catalog and the new release references the RPC polling module',()=>{
  assert.match(read('style.css'),/#liveApprovalCard:not\(\[hidden\]\)\{z-index:1100/);
- assert.match(read('app.js'),/live-approval-host\.js\?v=20261215session34/);
- assert.match(read('live-approval-host.js'),/live-approval\.js\?v=20261215session34/);
+ assert.match(read('app.js'),/live-approval-host\.js\?v=20261215session35/);
+ assert.match(read('live-approval-host.js'),/live-approval\.js\?v=20261215session35/);
 });
 
 test('a missing online session never sends anonymous approval polling',async()=>{
@@ -20,14 +20,7 @@ test('a missing online session never sends anonymous approval polling',async()=>
  vm.runInContext(source.slice(source.indexOf('export async function pendingHostViews'),source.indexOf('export const liveSession=')).replace('export async','async')+';globalThis.poll=pendingHostViews;',c);
  await assert.rejects(c.poll('client'),{code:'LIVE_AUTH_REQUIRED'});assert.equal(calls,0);
 });
-test('live reauthentication stays in current scene and checks identity before session replacement',()=>{
- const app=read('app.js'),host=read('live-approval-host.js');
- const renew=app.slice(app.indexOf('async function renewLiveSession'),app.indexOf('async function renewLiveSession')+1600);
- assert.ok(renew.indexOf('data.user?.id!==expected.user.id')<renew.indexOf('supabase.auth.setSession'));
- assert.match(host,/showAuthPrompt\(\)/);assert.match(read('index.html'),/data-live-reauth hidden/);
- assert.doesNotMatch(renew,/clearOffline\(|clearDraft\(|location.reload/);
-});
-
+test('live viewer never asks for credentials inside the app',()=>{assert.doesNotMatch(read('live-approval-host.js'),/showAuthPrompt|renewSession|reauth/);assert.doesNotMatch(read('app.js'),/renewLiveSession/);assert.doesNotMatch(read('index.html'),/data-live-reauth/);assert.match(read('index.html'),/id="liveConnectionStatus"/);});
 test('temporary refresh errors do not trigger password requests',async()=>{
  const source=read('live-approval.js');let calls=0;
  const error=Object.assign(new Error('rate limit'),{status:429,code:'over_request_rate_limit'});
@@ -35,7 +28,7 @@ test('temporary refresh errors do not trigger password requests',async()=>{
  const c={supabase,AbortController,setTimeout,clearTimeout};vm.createContext(c);
  vm.runInContext(source.slice(source.indexOf('export async function pendingHostViews'),source.indexOf('export const liveSession=')).replace('export async','async')+';globalThis.poll=pendingHostViews;',c);
  await assert.rejects(c.poll('client'),{status:429});assert.equal(calls,0);
- const host=read('live-approval-host.js');assert.match(host,/if\(permanent\)\{this.showAuthPrompt/);assert.match(host,/authDismissed/);
+ const host=read('live-approval-host.js');assert.doesNotMatch(host,/showAuthPrompt/);assert.match(host,/this.connection\('reconnecting'\)/);
 });
 test('cloud module aliases share the same auth client',()=>{
  const source=read('chido-cloud.js');const snippet=source.slice(source.indexOf('const cloudStorageKey='),source.indexOf('async function api(')).replace('export const supabase','const supabase');

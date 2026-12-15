@@ -1,5 +1,5 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {LiveApprovalHost} from './live-approval-host.js?v=20261215session34';
+import {LiveApprovalHost} from './live-approval-host.js?v=20261215session35';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {liveSession} from './live-approval.js?v=20261212live21';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261214sync28';
@@ -7,7 +7,7 @@ import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261214sync28';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215session34';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215session35';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -64,24 +64,7 @@ let cloudMembership=null,cloudSets=[],demoLibrary=[],activeCloudSetId=null,activ
 let liveSceneTimer=null,lastLiveSceneSent=0,liveSceneBusy=false,liveSceneDirty=false,lastLiveCameraSent=0,lastLiveTransformsSent=0,lastLiveSceneKey=null,pendingLiveScene=null;
 let autoShareAttempted=false,liveShareStarting=false;
 let liveRetryAt=0,liveReconcileBusy=false,liveSharingPaused=false;
-const liveApproval=new LiveApprovalHost({getStudio:()=>studio,publish:publishApprovedLiveScene,getUsername:()=>accountName('chido-auth-v1'),renewSession:renewLiveSession});
-async function renewLiveSession(username,password){
- const expected=cloudMembership,owner=ownerKey(expected);
- if(!expected?.user?.id||!studio?.interactive)throw Error('ابتدا وارد محیط چیدمان شو.');
- const result=await accountLogin(username,password);
- if(result.role!==expected.role)throw Error('با همان حساب فعلی وارد شو.');
- // Verify the new access token before replacing the current session; a different
- // account must never inherit the old account's scene or offline catalog.
- const {data,error}=await supabase.auth.getUser(result.session.access_token);
- if(error||data.user?.id!==expected.user.id||ownerKey(cloudMembership)!==owner)throw Error('با همان حساب فعلی وارد شو.');
- const login=await supabase.auth.setSession(result.session);if(login.error)throw login.error;
- const member=await getMembership({offlineAware:true});
- if(!member||ownerKey(member)!==owner)throw Error('دسترسی حساب فعلی معتبر نیست.');
- rememberAccount('chido-auth-v1',true,username);
- cloudMembership=member;offlineAccess=false;membershipCheckedAt=Date.now();
- updateAccountHeader();catalogRefreshAt=0;
- void refreshCatalogIfNeeded();
-}
+const liveApproval=new LiveApprovalHost({getStudio:()=>studio,publish:publishApprovedLiveScene,getUserId:()=>cloudMembership?.user?.id,onConnection:state=>{const el=document.querySelector('#liveConnectionStatus');if(el)el.hidden=state!=='reconnecting';}});
 let appSessionLogged=false,lastHeartbeatAt=0;
 const catalogImages=[
  ['کاناپه','<rect x="14" y="24" width="74" height="46" rx="10"/><path d="M16 38h70M32 42v25m37-25v25"/>'],
