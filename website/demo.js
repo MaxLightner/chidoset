@@ -4,7 +4,7 @@ import {configureMeshes} from '../imported-models.js';
 import {modelMaterialSlots,applyMaterialSlot,disposeRoleMaterials,ROLE_LABELS,materialPresets} from '../material-roles.js?v=20261214sync28';
 import {acceptAssetLibrary} from '../asset-library.js?v=0.16.23';
 import {CATALOG} from '../catalog-data.js';
-import {publicModels,publicSwatches,demoLayouts,demoRecipe,numberedSlots} from './demo-domain.mjs';
+import {publicModels,publicSwatches,demoLayouts,demoRecipe,numberedSlots} from './demo-domain.mjs?v=20261215b';
 const $=id=>document.getElementById(id);
 const view=$('view'),status=$('status'),products=$('products'),layouts=$('layouts'),objects=$('objects'),colorways=$('colorways');
 const message=text=>status.textContent=text;
@@ -62,7 +62,7 @@ function bounds(visual){
  return box;
 }
 function release(visual){
- disposeRoleMaterials(visual);const textures=new Set(),materials=new Set(),geometries=new Set();
+ disposeRoleMaterials(visual.userData.demoVisual||visual);const textures=new Set(),materials=new Set(),geometries=new Set();
  visual.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});
  for(const m of materials)m.dispose();for(const g of geometries)g.dispose();for(const t of textures)t.dispose();
 }
@@ -104,7 +104,7 @@ function selectObject(i){
  const part=parts[i];if(!part)return;
  const slots=slotsFor(part);
  for(const slot of slots){const b=document.createElement('button');b.type='button';b.textContent=slot.label;b.title=slot.name;b.setAttribute('aria-pressed','false');b.onclick=()=>showSwatches(slot,b);$('slots').append(b);}
- if(slots.length)$('slots').firstElementChild.click();
+ if(slots.length)$('slots').firstElementChild.click();else {const note=document.createElement('span');note.textContent='این قطعه متریال قابل تعویض ندارد.';$('slots').append(note);}
 }
 function choices(role){
  if(role==='fabric'||role==='wood')return publicSwatches(swatchDoc,role).map(s=>({source:role+':'+s.name,label:labels[s.name]||s.name,url:s.files.thumbnail||s.files.color}));

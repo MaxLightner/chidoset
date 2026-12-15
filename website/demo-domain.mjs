@@ -4,7 +4,9 @@ export function publicModels(doc){
  return (doc?.items||[]).filter(x=>x.kind==='model'&&x.status==='published'&&!x.company&&PUBLIC_DEMO_INDEXES.includes(x.catalog_index)&&/^assets\/chido\/[a-zA-Z0-9_.-]+\.glb$/.test(x.files?.glb||''));
 }
 export function publicSwatches(doc,role){
- return (doc?.items||[]).filter(x=>x.kind===role&&x.status==='published'&&/^(?:assets\/library\/materials\/)(?:fabric|wood)\/[a-zA-Z0-9_-]+\/color\.jpg$/.test(x.files?.color||''));
+ // The six original bundled demo swatches are public repository files, even though the Studio migration labels them draft.
+ const allowed=role==='fabric'?['dark','creme','gray']:role==='wood'?['oak','walnut','black']:[];
+ return (doc?.items||[]).filter(x=>x.kind===role&&x.legacy===true&&allowed.includes(x.name)&&x.id==='legacy-'+role+'-'+x.name&&!['archived','deleted'].includes(x.status)&&/^(?:assets\/library\/materials\/)(?:fabric|wood)\/[a-zA-Z0-9_-]+\/color\.jpg$/.test(x.files?.color||''));
 }
 export const demoLayouts=()=>layoutOptions('پذیرایی').filter(x=>['conversation','tv','u','l','facing'].includes(x.id));
 export function demoRecipe(kind,available){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {publicModels,demoRecipe,numberedSlots} from '../website/demo-domain.mjs';
+import {publicModels,publicSwatches,demoRecipe,numberedSlots} from '../website/demo-domain.mjs';
 const doc=JSON.parse(readFileSync(new URL('../assets/library/index.json',import.meta.url),'utf8'));
 test('demo only uses published public repository models',()=>{
  const models=publicModels({...doc,items:[...doc.items,{kind:'model',company:'private',catalog_index:22,status:'published',files:{glb:'assets/chido/private.glb'}}]});
@@ -19,4 +19,9 @@ test('demo replaces the dashboard section and loads its iframe only on request',
  const home=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
  assert.match(home,/id="interactive-demo"/);assert.doesNotMatch(home,/فضای اختصاصی مجموعه<\/span>/);
  assert.match(home,/createElement\('iframe'\)/);assert.doesNotMatch(home,/<iframe[^>]*src=/);
+});
+
+test('only the original public bundled sample swatches are available',()=>{
+ assert.deepEqual(publicSwatches(doc,'fabric').map(x=>x.name),['dark','creme','gray']);
+ assert.deepEqual(publicSwatches(doc,'wood').map(x=>x.name),['oak','walnut','black']);
 });
