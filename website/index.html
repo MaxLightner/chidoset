@@ -14,6 +14,33 @@
     {"imports":{"three":"./vendor/three.module.js"}}
   </script>
   <link rel="stylesheet" href="./pitch.css?v=20261210arcore2" />
+  <style>
+    /* Homepage navigation: keep the app launch visible without horizontal overflow. */
+    #topbar { width:100%; min-width:0; padding-inline:clamp(16px,3vw,64px); gap:12px; }
+    #topbar .brand { flex:0 0 auto; }
+    #topbar .desktop-nav { margin-inline-start:0; gap:clamp(12px,1.5vw,26px); }
+    #topbar .desktop-nav a, #topbar .quiet-btn, #topbar .header-start { font-size:16px; }
+    #topbar .header-actions { flex:0 0 auto; gap:10px; }
+    #topbar .header-start { padding-inline:16px; gap:8px; }
+    @media (max-width:1200px) {
+      #topbar .desktop-nav, #topbar .header-actions .quiet-btn { display:none; }
+      #topbar .header-start { display:inline-flex; min-height:44px; }
+      #topbar .menu-toggle { display:flex; flex:0 0 38px; }
+    }
+    @media (min-width:1201px) {
+      #mobile-nav { display:none; }
+    }
+    @media (max-width:540px) {
+      #topbar { padding-inline:10px; gap:6px; }
+      #topbar .brand { gap:6px; }
+      #topbar .header-actions { gap:5px; }
+      #topbar .header-start { padding-inline:10px; gap:5px; }
+    }
+    @media (max-width:380px) {
+      #topbar .brand-words small, #topbar .header-start span { display:none; }
+      #topbar .header-start { padding-inline:8px; }
+    }
+  </style>
 </head>
 <body>
   <div class="noise" aria-hidden="true"></div>
@@ -27,7 +54,7 @@
     <nav class="desktop-nav" aria-label="منوی اصلی">
       <a href="#/" data-nav="home">معرفی چیدو</a>
       
-      <a href="../company.html">داشبورد مجموعه</a>
+      
       <a href="./contract.html" data-nav="terms">قرارداد همکاری</a>
       <a href="./beyond.html">پشت صحنه چیدو</a><a href="./about.html">درباره ما</a>
     </nav>
@@ -38,7 +65,7 @@
     </div>
   </header>
   <div class="mobile-nav" id="mobile-nav" hidden>
-    <a href="#/">معرفی چیدو</a><a href="../company.html">داشبورد مجموعه</a><a href="./contract.html">قرارداد همکاری</a><a href="./beyond.html">پشت صحنه چیدو</a><a href="./about.html">درباره ما</a>
+    <a href="#/">معرفی چیدو</a><a href="./contract.html">قرارداد همکاری</a><a href="./beyond.html">پشت صحنه چیدو</a><a href="./about.html">درباره ما</a>
     <a data-site-login href="https://chidoset.ir/login.html">ورود به حساب</a>
     <a data-open-app href="https://chidoset.ir/index.html">ورود به اپلیکیشن ↗</a>
   </div>
