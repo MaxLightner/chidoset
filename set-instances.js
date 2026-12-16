@@ -230,10 +230,19 @@ export async function applySetColor(studio,instance,record){
  }
  studio.changed();return n;
 }
+import {planKind,planShape} from './plan-symbol.js?v=20261217pick1';
 export function planThumbnail(record){
  const items=(record?.scene_state?.items||[]).filter(x=>!x.hidden&&Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite)&&Number.isFinite(x.rotation));
  if(!items.length)return '<svg viewBox="0 0 100 64"><text x="50" y="36" text-anchor="middle" font-size="16">ست خالی</text></svg>';
  const boxes=items.map(x=>{const w=Number(x.size?.[0])||1,d=Number(x.size?.[2])||1,c=Math.abs(Math.cos(x.rotation)),s=Math.abs(Math.sin(x.rotation));return {x,w,d,hx:(w*c+d*s)/2,hz:(w*s+d*c)/2};});
  const minX=Math.min(...boxes.map(b=>b.x.position[0]-b.hx)),maxX=Math.max(...boxes.map(b=>b.x.position[0]+b.hx)),minZ=Math.min(...boxes.map(b=>b.x.position[2]-b.hz)),maxZ=Math.max(...boxes.map(b=>b.x.position[2]+b.hz)),cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,scale=Math.min(90/Math.max(.1,maxX-minX),54/Math.max(.1,maxZ-minZ));
- return '<svg viewBox="0 0 100 64" aria-hidden="true"><rect x="1" y="1" width="98" height="62" rx="4" fill="#efeee8"/>'+boxes.map(({x,w,d})=>'<rect x="'+(-w*scale/2)+'" y="'+(-d*scale/2)+'" width="'+w*scale+'" height="'+d*scale+'" rx="1" fill="#b5c2ad" stroke="#708274" stroke-width=".7" transform="translate('+(50+(x.position[0]-cx)*scale)+' '+(32+(x.position[2]-cz)*scale)+') rotate('+(-x.rotation*180/Math.PI)+')"/>').join('')+'</svg>';
+ const drawings=boxes.map(({x,w,d})=>{
+  const index=Number(x.index??x.catalog_index),product=getCloudProduct(index)||CATALOG[index];
+  const kind=planKind(index,product?.name,product?.metadata?.category);
+  const shape=planShape({kind,index,w:w*scale,d:d*scale,seats:x.seats,round:/گرد|round/i.test(product?.name||'')});
+  const pose='translate('+(50+(x.position[0]-cx)*scale)+' '+(32+(x.position[2]-cz)*scale)+') rotate('+(-x.rotation*180/Math.PI)+')';
+  return {rug:kind==='rug',svg:'<g transform="'+pose+'">'+shape+'</g>'};
+ });
+ return '<svg viewBox="0 0 100 64" aria-hidden="true"><rect x="1" y="1" width="98" height="62" rx="4" fill="#efeee8"/>'+
+  drawings.sort((a,b)=>Number(b.rug)-Number(a.rug)).map(p=>p.svg).join('')+'</svg>';
 }

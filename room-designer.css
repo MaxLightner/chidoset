@@ -1060,3 +1060,38 @@ body>header #appIdentity{max-width:min(210px,44vw)!important}body>header #appSig
 body[data-route=welcome] .chido-offline-tools{top:calc(var(--chido-safe-top) + 5px)!important}
 body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 12px)!important}
 @media(pointer:coarse){body:not([data-route=welcome]):not(.virtual-workspace-active)>header{padding-top:var(--chido-safe-top)!important;height:auto!important;min-height:calc(56px + var(--chido-safe-top))}}
+
+/* A single auto-sized grid keeps Delete in the viewport even with two woods
+   and two fabrics. The material controls remain first in reading order. */
+#overlay #objectQuick.object-quick:not([hidden]){
+ left:calc(env(safe-area-inset-left,0px) + 6px)!important;right:auto!important;
+ top:calc(50% - 14px)!important;bottom:auto!important;transform:translateY(-50%)!important;
+ width:var(--rail-width,84px)!important;min-width:0!important;max-width:none!important;
+ max-height:none!important;overflow:visible!important;padding:4px!important;box-sizing:border-box!important;
+}
+#overlay #objectQuick.object-quick .quick-object-actions{
+ display:grid!important;grid-template-columns:repeat(var(--rail-cols,1),minmax(0,1fr))!important;
+ grid-auto-rows:44px!important;gap:3px!important;overflow:visible!important;max-height:none!important;
+}
+#overlay #objectQuick.object-quick .quick-object-actions #quickMaterialButtons{display:contents!important}
+#overlay #objectQuick.object-quick .quick-object-actions button:not([hidden]){
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-width:0!important;min-height:0!important;height:44px!important;
+ margin:0!important;padding:1px!important;gap:1px!important;
+}
+#overlay #objectQuick.object-quick .quick-object-actions button[hidden]{display:none!important}
+#overlay #objectQuick.object-quick .quick-object-actions #quickDelete{background:#f7dcd5!important;color:#982e21!important}
+#overlay #objectQuick #quickUnlock,#overlay #arDock #arSceneTool.locked{background:#f6d598!important;color:#55390c!important}
+#overlay #objectQuick.object-quick.compact-rail #quickMaterialButtons button small{display:none!important}
+#overlay #objectQuick.object-quick.compact-rail #quickMaterialButtons button::after{content:attr(data-ordinal);font-size:16px;line-height:1}
+#overlay #arMaterialRail.quick-material-popover:not([hidden]){
+ left:calc(env(safe-area-inset-left,0px) + var(--rail-offset,99px))!important;right:auto!important;
+ max-width:calc(100vw - var(--rail-offset,99px) - 14px)!important;
+}
+#overlay #arSheetContent .ar-list-select img{object-fit:contain;border-radius:8px;background:white}
+#overlay #arSheetContent .ar-list-select span{overflow-wrap:anywhere}
+#overlay #arSheetContent .ar-list-row button{min-width:43px}
+#overlay.floor-ready #arDock.ar-dock:not([hidden]){grid-template-columns:repeat(9,minmax(0,1fr))!important}
+@media(max-width:450px){
+ #overlay.floor-ready #arDock.ar-dock:not([hidden]) button{flex:1 1 0!important;min-width:0!important;padding-inline:0!important;font-size:17px!important}
+}

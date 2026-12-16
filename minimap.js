@@ -2,6 +2,7 @@
 // The 2D canvas only edits spatial/architecture data. No second 3D engine.
 import * as THREE from './vendor/three.module.js';
 import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor} from './room-plan.js?v=20261211showroom2';
+import {planKind,planShape,planHit,symbolFor} from './plan-symbol.js?v=20261217pick1';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toFixed(2);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -98,7 +99,7 @@ export class LiveMiniMap{
    if((e.key==='Delete'||e.key==='Backspace')&&this.expanded&&e.target.tagName!=='INPUT'){e.preventDefault();this.removeSelected();}
   });
  }
- checkpoint(){const s=this.getStudio();if(!s||!this.expanded)return;const state=s.exportState();if(this.historyOwner!==s){this.historyOwner=s;this.undoStack=[];this.redoStack=[];}const key=JSON.stringify(state);if(this.undoStack.at(-1)?.key===key)return;this.undoStack.push({state,key});if(this.undoStack.length>24)this.undoStack.shift();this.redoStack=[];this.updateHistoryButtons();}
+ checkpoint(){const s=this.getStudio();if(!s?.exportState||!this.expanded)return;const state=s.exportState();if(this.historyOwner!==s){this.historyOwner=s;this.undoStack=[];this.redoStack=[];}const key=JSON.stringify(state);if(this.undoStack.at(-1)?.key===key)return;this.undoStack.push({state,key});if(this.undoStack.length>24)this.undoStack.shift();this.redoStack=[];this.updateHistoryButtons();}
  updateHistoryButtons(){this.panel.querySelector('[data-plan-undo]').disabled=!this.undoStack.length;this.panel.querySelector('[data-plan-redo]').disabled=!this.redoStack.length;}
  historyStep(redo){const s=this.getStudio();if(!s)return;const from=redo?this.redoStack:this.undoStack,to=redo?this.undoStack:this.redoStack;let next=from.pop();const state=s.exportState(),key=JSON.stringify(state);while(next&&next.key===key)next=from.pop();if(!next){this.updateHistoryButtons();return;}to.push({state,key});const pendingPlacement=s.roomPendingPlacement;s.clear();s.restoreState(next.state,{roomPendingPlacement:pendingPlacement});s.flushRoomGeometry();this.selectedArch=null;this.selectedWall=null;this.syncRoomFields();this.render();this.updateHistoryButtons();}
  updateTools(){
@@ -308,20 +309,23 @@ export class LiveMiniMap{
    this.selectedArch=candidate.id;this.selectedWall=null;
    this.render();return;
   }
+  const candidates=(this.planItems||[]).filter(v=>planHit(v,point)).reverse();
+  if(candidates.length){
+   const last=this.lastPlanTap;
+   const repeated=last&&performance.now()-last.time<900&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<10;
+   const i=repeated?candidates.findIndex(v=>v.mesh===last.mesh):-1;
+   const {mesh}=candidates[(i+1)%candidates.length];
+   this.lastPlanTap={mesh,x:e.clientX,y:e.clientY,time:performance.now()};
+   s.select(mesh);this.selectedArch=null;this.selectedWall=null;
+   const pos=s.roomPlan?mesh.position:s.planPosition(mesh);
+   this.gesture={type:'furniture',id:mesh.userData.id,dx:pos.x-point.x,dz:pos.z-point.z,startX:e.clientX,startY:e.clientY};
+   this.render();return;
+  }
+  this.lastPlanTap=null;
   const arch=e.target.closest('[data-plan-el]');
   if(s.roomPlan){const column=(s.roomPlan.columns||[]).find(c=>c.id===arch?.dataset.planEl);if(column){s.select(null);this.selectedArch=column.id;this.selectedWall=null;this.gesture={type:'column',id:column.id,dx:column.x-point.x,dz:column.z-point.z};this.render();return;}
    const el=(arch?s.roomPlan.elements.find(x=>x.id===arch.dataset.planEl):null)||this.roomElementAt(point,s.roomPlan);
    if(el){s.select(null);this.selectedArch=el.id;this.selectedWall=null;this.gesture={type:'architecture',id:el.id,startX:e.clientX,startY:e.clientY,moved:false};this.render();return;}
-  }
-  const furniture=e.target.closest('[data-object-id]');
-  if(furniture){
-   const mesh=s.items.find(m=>m.userData.id===Number(furniture.dataset.objectId));
-   if(mesh){
-    s.select(mesh);this.selectedArch=null;this.selectedWall=null;
-    const pos=s.roomPlan?{x:mesh.position.x,z:mesh.position.z}:s.planPosition(mesh);
-    this.gesture={type:'furniture',id:mesh.userData.id,dx:pos.x-point.x,dz:pos.z-point.z};
-    this.render();return;
-   }
   }
   const wall=this.nearWall(point,s.roomPlan);
   if(wall){
@@ -385,6 +389,8 @@ export class LiveMiniMap{
   }else if(g.type==='furniture'){
    const mesh=s.items.find(m=>m.userData.id===g.id);
    if(!mesh)return;
+   if(!g.moved&&Math.hypot(e.clientX-g.startX,e.clientY-g.startY)<5)return;
+   g.moved=true;this.lastPlanTap=null;
    let x=p.x+g.dx,z=p.z+g.dz;
    if(s.roomPlan){
     const [w,,d]=mesh.userData.product.size,halfX=Math.min(s.roomPlan.w/2-.2,w/2+.1),halfZ=Math.min(s.roomPlan.d/2-.2,d/2+.1);
@@ -428,10 +434,18 @@ export class LiveMiniMap{
  render(){
   const studio=this.getStudio();if(!studio||!this.svg)return;
   const state=studio.model,plan=studio.roomPlan;
-  const items=studio.items.map(mesh=>{
+  const items=studio.items.filter(mesh=>mesh.visible!==false&&!mesh.userData.hidden).map(mesh=>{
    const pos=plan?{x:mesh.position.x,z:mesh.position.z}:studio.planPosition(mesh),[w,,d]=mesh.userData.product.size,k=plan?1:state.correction;
-   return {mesh,x:pos.x,z:pos.z,w:w*k,d:d*k,angle:mesh.rotation.y+(plan?0:state.layoutYaw)};
-  });
+   const {index,product,asset,seats}=mesh.userData;
+   const kind=planKind(index,product.name,asset?.category);
+   const symbol=symbolFor(mesh,kind,()=>{
+    if(!this.pendingPlanFrame)this.pendingPlanFrame=requestAnimationFrame(()=>{this.pendingPlanFrame=0;this.render();});
+   });
+   return {mesh,index,kind,seats,round:/گرد|round/i.test(product.name),symbol,
+    layer:kind==='rug'?-1:mesh.position.y+product.size[1]/2,
+    x:pos.x,z:pos.z,w:w*k,d:d*k,angle:mesh.rotation.y+(plan?0:state.layoutYaw)};
+  }).sort((a,b)=>a.layer-b.layer);
+  this.planItems=items;
   const a=state.a,b=state.b;
   const lim=plan?[{x:-plan.w/2,z:-plan.d/2,w:0,d:0},{x:plan.w/2,z:plan.d/2,w:0,d:0}]:
    [{x:a.x,z:a.z,w:0,d:0},{x:b.x,z:b.z,w:0,d:0},...items];
@@ -503,13 +517,14 @@ export class LiveMiniMap{
   const lengthAB=Math.hypot(a.x-b.x,a.z-b.z)/Math.max(.001,state.correction);
   const marks=plan?'':'<path d="M'+a.x*100+' '+a.z*100+'L'+b.x*100+' '+b.z*100+'" stroke="#4b827c" stroke-width="2.5" stroke-dasharray="8 5"/>'+
     '<circle cx="'+a.x*100+'" cy="'+a.z*100+'" r="5" fill="#4b827c"/><circle cx="'+b.x*100+'" cy="'+b.z*100+'" r="5" fill="#4b827c"/>';
-  const objects=items.map(({mesh,x,z,w,d,angle})=>{
-   const id=mesh.userData.id,index=mesh.userData.index,wall=index>=16&&index<=21;
-   const selected=mesh===studio.selected,isRug=index===7;
-   const color=selected?'#478a80':wall?'#a47b63':isRug?'#e2caa9':[0,1,3,22,23,24].includes(index)?'#bda691':'#879d8d';
-   const title=esc(mesh.userData.product.name),caption=this.expanded?'<text text-anchor="middle" y="'+(-d*50-12)+'" font-size="16" fill="#655749" transform="rotate('+(angle*180/Math.PI)+')">'+title+'</text>':'';
-   return '<g data-object-id="'+id+'" aria-label="'+title+'" transform="translate('+x*100+' '+z*100+') rotate('+(-angle*180/Math.PI)+')" style="cursor:grab;opacity:'+(mesh.visible?1:.4)+'">'+
-    '<rect x="'+(-w*50)+'" y="'+(-d*50)+'" width="'+w*100+'" height="'+Math.max(wall?6:4,d*100)+'" rx="'+(isRug?1:4)+'" fill="'+color+'" stroke="'+(selected?'#245b53':'#786b60')+'" stroke-width="'+(selected?4:1.6)+'"/>'+caption+'</g>';
+  const focus='<defs><filter id="plan-focus" x="-25%" y="-25%" width="150%" height="150%">'+
+   '<feMorphology operator="dilate" radius="3" in="SourceAlpha" result="mask"/>'+
+   '<feFlood flood-color="#00816c"/><feComposite in2="mask" operator="in"/>'+
+   '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+  const objects=focus+items.map(v=>{
+   const {mesh,x,z,w,d,angle}=v;
+   return '<g data-object-id="'+mesh.userData.id+'" aria-label="'+esc(mesh.userData.product.name)+'" transform="translate('+x*100+' '+z*100+') rotate('+(-angle*180/Math.PI)+')" style="cursor:grab">'+
+    planShape({...v,w:w*100,d:d*100},mesh===studio.selected)+'</g>';
   }).join('');
   this.svg.innerHTML=gridPattern+'<rect x="'+left*100+'" y="'+top*100+'" width="'+width*100+'" height="'+height*100+'" fill="url(#chido-plan-grid)"/>'+grid+architecture+marks+objects;
   const measure=this.panel.querySelector('[data-map-measure]');

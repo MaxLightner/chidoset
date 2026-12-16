@@ -1,4 +1,5 @@
 import {CATALOG} from './catalog-data.js?v=0.16.16';
+import {planKind,planShape} from './plan-symbol.js?v=20261217pick1';
 export function savedFootprints(scene){
  if(!scene||!Array.isArray(scene.items))return [];
  return scene.items.filter(m=>m&&m.hidden!==true&&(m.size||CATALOG[m.index]?.size)&&Array.isArray(m.position)).map(m=>{
@@ -7,12 +8,20 @@ export function savedFootprints(scene){
  });
 }
 export function savedPlanSvg(scene){
- const objects=savedFootprints(scene),architecture=scene?.architecture||{},floor=architecture.floor||[],walls=architecture.walls||[];
+ const cloud=new Map((scene?.cloudProducts||[]).map(p=>[p.catalog_index,p]));
+ const objects=savedFootprints(scene).map(o=>{
+  const p=cloud.get(o.index)||CATALOG[o.index];
+  return {...o,kind:planKind(o.index,p?.name,p?.metadata?.category),round:/گرد|round/i.test(p?.name||'')};
+ }).sort((a,b)=>Number(b.kind==='rug')-Number(a.kind==='rug')),architecture=scene?.architecture||{},floor=architecture.floor||[],walls=architecture.walls||[];
  const room='<rect x="8" y="8" width="304" height="218" rx="9" fill="#f3eee7" stroke="#c6baa9" stroke-width="3"/>';
  const points=[...floor,...walls.flatMap(w=>[{x:w.x1,z:w.z1},{x:w.x2,z:w.z2}])];
  if(!objects.length&&!points.length)return '<svg viewBox="0 0 320 234" xmlns="http://www.w3.org/2000/svg">'+room+'</svg>';
- const extent=objects.reduce((e,o)=>({minX:Math.min(e.minX,o.x-o.width*.7),maxX:Math.max(e.maxX,o.x+o.width*.7),
-  minZ:Math.min(e.minZ,o.z-o.depth*.7),maxZ:Math.max(e.maxZ,o.z+o.depth*.7)}),{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity});
+ const extent=objects.reduce((e,o)=>{
+  const c=Math.abs(Math.cos(o.rotation)),s=Math.abs(Math.sin(o.rotation));
+  const dx=(o.width*c+o.depth*s)/2,dz=(o.depth*c+o.width*s)/2;
+  return {minX:Math.min(e.minX,o.x-dx),maxX:Math.max(e.maxX,o.x+dx),
+   minZ:Math.min(e.minZ,o.z-dz),maxZ:Math.max(e.maxZ,o.z+dz)};
+ },{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity});
  for(const p of points){extent.minX=Math.min(extent.minX,p.x);extent.maxX=Math.max(extent.maxX,p.x);extent.minZ=Math.min(extent.minZ,p.z);extent.maxZ=Math.max(extent.maxZ,p.z);}
  const scale=Math.min(275/(extent.maxX-extent.minX||1),191/(extent.maxZ-extent.minZ||1),90);
  const cx=(extent.minX+extent.maxX)/2,cz=(extent.minZ+extent.maxZ)/2;
@@ -22,10 +31,8 @@ export function savedPlanSvg(scene){
  const items=objects.map(o=>{
   const x=160+(o.x-cx)*scale,y=117+(o.z-cz)*scale;
   const w=o.width*scale,d=o.depth*scale;
-  const fill=[0,1,3].includes(o.index)?'#cab8a4':o.index===7?'#dfcfb7':[10,2,12,13].includes(o.index)?'#a78d73':'#9ea792';
   return '<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+(-o.rotation*180/Math.PI).toFixed(1)+')">'+
-   '<rect x="'+(-w/2).toFixed(1)+'" y="'+(-d/2).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+d.toFixed(1)+'" rx="4" fill="'+fill+'" stroke="#7b6a5a" stroke-width="1.5"/>'+
-   ([0,1,3].includes(o.index)?'<path d="M'+(-w*.42).toFixed(1)+' 0h'+(w*.84).toFixed(1)+'" stroke="#998472"/>':'')+'</g>';
+   planShape({...o,w,d})+'</g>';
  }).join('');
  return '<svg viewBox="0 0 320 234" role="img" aria-label="پلان چیدمان ذخیره‌شده" xmlns="http://www.w3.org/2000/svg">'+room+surface+edges+items+'</svg>';
 }

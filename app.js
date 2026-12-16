@@ -4,9 +4,9 @@ import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261214sync28';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261214sync28';
 import {rememberAccount,accountName} from './auth-storage.js';
-import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261214sync28';
+import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261215pull37';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261217pick1';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -19,9 +19,9 @@ import {RUG_STYLES,rugPreviewDataUrl} from './rug-textures.js?v=0.5.4';
 import {allowedCapacities,layoutOptions,buildLayout,layoutSummary,layoutPreviewSvg} from './layout-templates.js?v=0.5.4';
 import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwriteCustomLayout,removeCustomLayout} from './layout-storage.js?v=0.5.4';
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
-import {savedPlanSvg} from './saved-plan.js?v=0.16.16';
+import {savedPlanSvg} from './saved-plan.js?v=20261217pick1';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=20261214sync28';
+import {LiveMiniMap} from './minimap.js?v=20261217pick1';
 import {defaultRoomPlan} from './room-plan.js?v=20261211showroom2';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
@@ -128,7 +128,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261214sync28');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261217pick1');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -150,7 +150,13 @@ function loadSceneRecord(record){
 }
 window.addEventListener('pagehide',()=>{persistDraft();if(activeLiveSession)void stopLiveSession(activeLiveSession.id);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persistDraft();});
-function updateObjects(){if(!studio)return;updateSetTools();const buttons=studio.items.map(m=>`<button data-object="${m.userData.id}" class="${m===studio.selected?'selected':''}">${m.userData.product.name}</button>`).join('');for(const selector of ['#objects']){const el=$(selector);if(el){el.innerHTML=buttons||'<small>یک قطعه اضافه کن.</small>';el.querySelectorAll('[data-object]').forEach(b=>b.onclick=()=>studio.select(studio.items.find(m=>m.userData.id===+b.dataset.object)));}}
+function syncObjectLock(){
+ const locked=!!studio?.lockedItem;
+ $('#quickUnlock').hidden=!locked;
+ $('#arSceneTool').classList.toggle('locked',locked);
+ $('#arSceneTool').title=locked?'انتخاب قفل است · '+studio.lockedItem.userData.product.name:'اشیای صحنه';
+}
+function updateObjects(){if(!studio)return;syncObjectLock();updateSetTools();const buttons=studio.items.map(m=>`<button data-object="${m.userData.id}" class="${m===studio.selected?'selected':''}">${m.userData.product.name}</button>`).join('');for(const selector of ['#objects']){const el=$(selector);if(el){el.innerHTML=buttons||'<small>یک قطعه اضافه کن.</small>';el.querySelectorAll('[data-object]').forEach(b=>b.onclick=()=>studio.select(studio.items.find(m=>m.userData.id===+b.dataset.object)));}}
  const mesh=studio.selected,label=mesh?mesh.userData.product.name+' · '+mesh.userData.product.size.map(v=>fa(Math.round(v*100))).join(' × ')+' سانتی‌متر':'یک قطعه را لمس کن';for(const id of ['selection','arSelection']){const el=$('#'+id);if(el)el.textContent=label;}
  const rotation=$('#rotation');if(rotation)rotation.value=mesh?Math.round(mesh.rotation.y*180/Math.PI)%360:0;
  for(const id of ['rotate','delete','rotation']){const el=$('#'+id);if(el)el.disabled=!mesh;}for(const id of ['selectedARTools']){const el=$('#'+id);if(el)el.hidden=!mesh;}
@@ -485,6 +491,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
     $('#quickProps').title=selected.userData.index===7?'تنظیمات فرش':'ویژگی‌های آبجکت';
     $('#quickProps').setAttribute('aria-label',$('#quickProps').title);
     updateLampPowerControl();
+    fitSelectionTools();
    };
   studio.debugView.onUpdate=()=>{if(debugEnabled)refreshDebugPanel();};
   studio.setMeasureHandler((m,awaitSecond)=>$('#measureReadout').textContent=awaitSecond?'نقطه دوم را روی کف لمس کن':m===null?'نقطه اول را روی کف لمس کن':m.toFixed(2)+' متر');
@@ -918,6 +925,7 @@ function showArSheet(mode){
  if(!studio||(!studio.placed&&!minimap.expanded))return;
  if(navigator.onLine===false&&['save','request-layout'].includes(mode)){toast('انتشار رسمی و ارسال درخواست به اینترنت نیاز دارد؛ چیدمان فعلی روی دستگاه محفوظ است.');return;}
  if(arSheetMode===mode){closeArSheet();return;}
+ if(mode==='objects')studio.cancelGesture();
  closeArSheet();$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;arSheetMode=mode;
  const body=$('#arSheetContent'),title=$('#arSheetTitle');body.innerHTML='';
  const selected=studio.selected;
@@ -991,14 +999,30 @@ function showArSheet(mode){
    body.querySelectorAll('[data-material]').forEach(btn=>btn.onclick=()=>{if(!studio.selected)return;studio.color(btn.dataset.material);});
   }
  }else if(mode==='objects'){
-  title.textContent='اشیای داخل چیدمان · '+fa(studio.items.length);
-  body.innerHTML=`<div class="ar-object-list">${studio.items.map(m=>`<div class="ar-list-row ${m===selected?'selected':''}">
-    <button class="ar-list-select" data-select-id="${m.userData.id}">${objectIcon(m.userData.index)}<span>${m.userData.product.name}</span></button>
-    <button data-show-id="${m.userData.id}" aria-label="${m.visible?'پنهان کردن':'نمایش دادن'}">${m.visible?'◉':'◌'}</button>
-    <button data-delete-id="${m.userData.id}" aria-label="حذف">×</button>
-   </div>`).join('')}</div><small class="sheet-tip">با ◉ نمایش را خاموش یا روشن کن؛ × آبجکت را حذف می‌کند. برای ذخیره از پنل پایین استفاده کن.</small>`;
+  title.textContent='اشیای صحنه · '+fa(studio.items.length);
+  const counts=new Map();
+  body.innerHTML=studio.items.length?'<p class="sheet-tip">برای قفل کردن انتخاب روی عکس بزن. برای آزاد کردن، قفل نوار سمت چپ را بزن.</p><div class="ar-object-list">'+studio.items.map(m=>{
+   const {id,index,product}=m.userData,number=(counts.get(index)||0)+1;
+   counts.set(index,number);
+   const thumb=getCloudProduct(index)?.thumbnail_url||getCloudProductInfo(index)?.thumbnail_url||libraryThumbnail(index)||((index<32||index===1000)?'assets/chido/thumbs/'+index+'.jpg':'');
+   const icon=thumb?'<img loading="lazy" width="46" height="46" src="'+escSet(thumb)+'" alt="">':objectIcon(index);
+   return '<div class="ar-list-row '+(m===selected?'selected':'')+'">'+
+    '<button class="ar-list-select" data-select-id="'+id+'">'+icon+'<span>'+escSet(product.name)+' · '+fa(number)+(studio.lockedItem===m?' 🔒':'')+(!m.visible?' (پنهان)':'')+'</span></button>'+
+    '<button data-show-id="'+id+'" aria-label="'+(m.visible?'پنهان کردن':'نمایش دادن')+'">'+(m.visible?'◉':'◌')+'</button>'+
+    '<button data-delete-id="'+id+'" aria-label="حذف '+escSet(product.name)+'">×</button></div>';
+  }).join('')+'</div>':'<p>هنوز وسیله‌ای در صحنه نیست.</p>';
   const refresh=()=>{closeArSheet();showArSheet('objects');};
-  body.querySelectorAll('[data-select-id]').forEach(btn=>btn.onclick=()=>{studio.select(studio.items.find(m=>m.userData.id===Number(btn.dataset.selectId)));refresh();});
+  body.querySelectorAll('[data-select-id]').forEach(btn=>btn.onclick=()=>{
+   const item=studio.items.find(m=>m.userData.id===Number(btn.dataset.selectId));if(!item)return;
+   closeArSheet();closeRoomCenterMode();
+   if(studio.measureTool.active)$('#arRulerTool').click();
+   if(studio.moveLayoutMode)studio.setMoveLayoutMode(false);
+   if(studio.architecture?.mode)studio.architecture.cancelPlacement();
+   $('#arArchitectureActions').hidden=true;studio.setRoomCalibrationGuides(false);
+   if(!item.visible)studio.setItemVisible(item.userData.id,true);
+   studio.lockItem(item);syncObjectLock();
+   toast('انتخاب قفل شد. برای جابه‌جایی روی صحنه بکش.');
+  });
   body.querySelectorAll('[data-show-id]').forEach(btn=>btn.onclick=()=>{const id=Number(btn.dataset.showId),mesh=studio.items.find(m=>m.userData.id===id);studio.setItemVisible(id,!mesh.visible);refresh();});
   body.querySelectorAll('[data-delete-id]').forEach(btn=>btn.onclick=()=>{const item=studio.items.find(m=>m.userData.id===Number(btn.dataset.deleteId));if(item){studio.select(item);studio.remove();}refresh();});
  }else if(mode==='features'){
@@ -1131,6 +1155,23 @@ function showArSheet(mode){
 $('#abLengthButton').onclick=()=>{$('#abCalibrationSheet').hidden=false;studio?.setRoomCalibrationGuides(true);$('#aractual').value=studio?.measurement().actualCm||Math.round(studio?.measurement().correctedCm||100);showCalibrationKeypad();};
 $('#abCalibrationClose').onclick=closeCalibrationKeypad;
 $('#arCalibrationTool').onclick=()=>{closeArSheet();$('#arArchitectureActions').hidden=true;if(!$('#abCalibrationSheet').hidden){closeCalibrationKeypad();return;}$('#abCalibrationSheet').hidden=false;studio?.setRoomCalibrationGuides(true);$('#aractual').value=studio?.measurement().actualCm||Math.round(studio?.measurement().correctedCm||100);showCalibrationKeypad();};
+let railLayout='';
+function fitSelectionTools(){
+ const bar=$('#objectQuick'),count=$('#quickMaterialButtons').childElementCount+
+  bar.querySelectorAll('.quick-object-actions > button:not([hidden])').length;
+ const height=window.visualViewport?.height||innerHeight;
+ const key=count+'|'+height+'|'+innerWidth;
+ if(railLayout===key)return;
+ railLayout=key;
+ const rows=Math.max(2,Math.floor((height-205)/47));
+ const cols=Math.max(1,Math.ceil(count/rows));
+ const compact=height<540||cols>2||innerWidth<420;
+ const width=cols*(compact?47:76)+8;
+ bar.style.setProperty('--rail-cols',cols);
+ bar.style.setProperty('--rail-width',width+'px');
+ bar.classList.toggle('compact-rail',compact);
+ $('#arMaterialRail').style.setProperty('--rail-offset',(width+15)+'px');
+}
 function syncQuickMaterialButtons(mesh){
  const host=$('#quickMaterialButtons'),panel=$('#arMaterialRail');
  if(!host)return;
@@ -1152,6 +1193,7 @@ function syncQuickMaterialButtons(mesh){
   const button=document.createElement('button');
   button.type='button';button.dataset.materialSlot=String(slot.id);
   const ordinal=seen[slot.role]=(seen[slot.role]||0)+1;
+  if(counts[slot.role]>1)button.dataset.ordinal=fa(ordinal);
   const roleLabel=(roleLabels[slot.role]||slot.name||'متریال')+(slot.role&&counts[slot.role]>1?' '+fa(ordinal):'');
   button.title=roleLabel+' · '+slot.name;
   button.setAttribute('aria-label',roleLabel+' · '+slot.name);
@@ -1243,9 +1285,11 @@ $('#arArchitectureUndo').onclick=()=>{if(!studio?.architecture.undo())toast('ن�
 $('#arSheetClose').onclick=closeArSheet;
 // A short tap on the scene outside the catalog or preset sheet dismisses it. Drag/orbit gestures do not.
 let sheetTap=null;
-$('#arSurface').addEventListener('pointerdown',e=>{sheetTap=!$('#arToolSheet').hidden&&['add','accessories','set-layouts','set-colors'].includes(arSheetMode)?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;},true);
+$('#arSurface').addEventListener('pointerdown',e=>{sheetTap=!$('#arToolSheet').hidden&&['add','objects','accessories','set-layouts','set-colors'].includes(arSheetMode)?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;},true);
 $('#arSurface').addEventListener('pointerup',e=>{const tap=sheetTap;sheetTap=null;if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<10)closeArSheet();},true);
 $('#arSurface').addEventListener('pointercancel',()=>{sheetTap=null;},true);
+$('#arSceneTool').onclick=()=>showArSheet('objects');
+$('#quickUnlock').onclick=()=>{studio?.unlockItem();syncObjectLock();toast('انتخاب آزاد شد.');};
 $('#arAddTool').onclick=()=>showArSheet('add');
 $('#quickCopy').onclick=()=>{if(studio?.items.length>=MAX_SCENE_ITEMS){toast('ظرفیت صحنه تکمیل شده است.');return;}const item=studio?.duplicateSelected();toast(item?'نسخه دوم کنار آبجکت قبلی ساخته شد.':'در اطراف آبجکت فضای کافی برای کپی وجود ندارد.');};
 $('#quickChange').onclick=()=>showArSheet('replace');

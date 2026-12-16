@@ -56,12 +56,4 @@ export function createFurniture(index,size,color,seatCountOverride=null){
  return mesh;
 }
 
-// Child legs are selectable; guide labels/lines do not intercept object picking.
-export function furnitureHit(ray,items){
- for(const hit of ray.intersectObjects(items,true)){
-  if(!hit.object.isMesh)continue;
-  let item=hit.object;while(item&&!items.includes(item))item=item.parent;
-  if(item)return {...hit,object:item};
- }
- return null;
-}
+export {pickSurface as furnitureHit} from './selection.js?v=20261217pick1';

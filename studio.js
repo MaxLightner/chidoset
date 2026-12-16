@@ -1,12 +1,13 @@
 import * as THREE from './vendor/three.module.js';
-import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js?v=20261214sync28';
+import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js?v=20261217pick1';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=20261214sync28';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
 import {ArchitectureLayer} from './architecture.js?v=20261211showroom2';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261211showroom2';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
-import {createFurniture,furnitureHit} from './furniture.js?v=0.5.4';
+import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
+import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261217pick1';
 import {createDecor} from './decor.js?v=0.5.4';
 import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261214sync28';
 import {applyRugStyle} from './rug-textures.js?v=0.5.4';
@@ -152,12 +153,6 @@ void main(){
   const next=normalizeRoomPlan(data);if(!next)return false;
   const previouslyPlaced=!!this.session&&this.model.locked&&!this.roomPendingPlacement&&this.root.visible;
   this.roomPlan=next;
-  // Authored rooms do not show the legacy pulsing selection box, emissive rim or edge overlay.
-  for(const item of this.items){
-   item.userData.edges.visible=false;item.userData.edges.material.opacity=0;
-   if(item.userData.selectionHalo)item.userData.selectionHalo.visible=false;
-   if(item.material?.emissive&&!isLamp(item.userData.index))item.material.emissiveIntensity=0;
-  }
   if(this.session&&!previouslyPlaced){this.roomPendingPlacement=true;this.root.visible=false;}else if(this.virtualMode){this.roomPendingPlacement=false;this.root.visible=true;this.roomVisible=true;if(this.architecture?.group)this.architecture.group.visible=true;}
   // Keep CAD dragging responsive; build the single shared 3D scene after edits settle.
   this.roomGeometryDirty=true;
@@ -349,17 +344,16 @@ void main(){
   // factor to every object, including collision outlines, without touching room.
   // Imported GLB geometry already contains the authored dimensions.
   if(!isImportedModel(index))mesh.scale.multiplyScalar(FURNITURE_SIZE_FACTOR);
-  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color:0x9f927f,transparent:true,opacity:.15,depthWrite:false}));mesh.add(edges);
   // Do not build furniture dimension sprites: the 3D and tracked AR rooms remain visually clean.
   const label=null;
-  mesh.userData={...mesh.userData,id,index,height:h,price:product.price,product,edges,label,fabric:options.fabric||null,materialStyles:copyMaterialStyles(options.materialStyles),materialSlotStyles:structuredClone(options.materialSlotStyles||{}),
+  mesh.userData={...mesh.userData,id,index,height:h,price:product.price,product,label,fabric:options.fabric||null,materialStyles:copyMaterialStyles(options.materialStyles),materialSlotStyles:structuredClone(options.materialSlotStyles||{}),
   asset:assetMetadata(index,product.size),seats:options.seats||(index===0?3:1),cushionPreset:'none',
   collisionBox:new THREE.Box3(new THREE.Vector3(-w/2,-h/2,-d/2),new THREE.Vector3(w/2,h/2,d/2))};
   const loadingModel=isImportedModel(index)&&!mesh.userData.modelLoaded;let loadFill=null;
   if(loadingModel){
    loadFill=new THREE.Mesh(new THREE.BoxGeometry(w*.94,h*.94,d*.94),new THREE.MeshBasicMaterial({color:0x58a5cf,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide}));
    loadFill.name='chido-model-load-fill';loadFill.scale.y=.015;loadFill.position.y=-h/2+(h*.015)/2;loadFill.renderOrder=5;mesh.add(loadFill);
-   mesh.userData.loadFill=loadFill;mesh.userData.edges.material.color.set(0x58a5cf);mesh.userData.edges.material.opacity=.62;mesh.material.color.set(0x58a5cf);mesh.material.opacity=.025;
+   mesh.userData.loadFill=loadFill;mesh.material.color.set(0x58a5cf);mesh.material.opacity=.025;
    mesh.userData.onLoadProgress=state=>{
     mesh.userData.loadProgress=state;if(!loadFill?.parent)return;
     if(state?.fromCache){loadFill.visible=false;return;}
@@ -393,10 +387,10 @@ void main(){
      if(readyHandled)return;readyHandled=true;
      const fill=mesh.getObjectByName('chido-model-load-fill');if(fill){mesh.remove(fill);fill.geometry.dispose();fill.material.dispose();}
      mesh.userData.loadFill=null;mesh.userData.loadIndeterminate=false;mesh.material.opacity=0;
-     mesh.userData.edges.material.color.set(mesh===this.selected?'#d3a66e':'#8d7e6d');mesh.userData.edges.material.opacity=mesh===this.selected?.48:.13;
+     if(mesh===this.selected)this.syncContour();
     };
     mesh.userData.onModelReady=()=>{finishLoading();if(mesh.userData.tint)this.tintItem(mesh,mesh.userData.tint);this.enableShadowCasting(mesh);if(isLamp(index))this.initializeLamp(mesh,mesh.userData.lampOn);return this.restoreSavedMaterials(mesh).finally(()=>this.changed());};
-    mesh.userData.onModelError=error=>{const fill=mesh.getObjectByName('chido-model-load-fill');if(fill){fill.material.color.set('#cf654b');fill.material.opacity=.24;}mesh.material.color.set('#cf654b');mesh.material.opacity=.035;mesh.userData.edges.material.color.set('#cf654b');mesh.userData.edges.material.opacity=.78;this.onHint?.('بارگذاری '+product.name+' ناموفق بود: '+(error?.message||'خطای دریافت فایل'));};
+    mesh.userData.onModelError=error=>{const fill=mesh.getObjectByName('chido-model-load-fill');if(fill){fill.material.color.set('#cf654b');fill.material.opacity=.24;}mesh.material.color.set('#cf654b');mesh.material.opacity=.035;this.onHint?.('بارگذاری '+product.name+' ناموفق بود: '+(error?.message||'خطای دریافت فایل'));};
     if(mesh.userData.modelLoaded)mesh.userData.onModelReady();
    }
   if(!options.silentSelect)this.select(mesh);this.setGuides();return mesh;
@@ -429,26 +423,18 @@ void main(){
   for(const {mesh} of made)if(mesh.userData.index===4)this.snapVase(mesh);
   this.select(made.find(x=>[0,1,10,8,9].includes(x.mesh.userData.index))?.mesh||this.items[0]||null);
  }
- select(mesh){if(mesh)this.architecture?.clearSurface();if(this.virtualMode&&mesh&&mesh!==this.selected){this.root.updateMatrixWorld(true);mesh.getWorldPosition(this.virtualTarget);}this.selected=mesh;this.updateArtFloorHandle();
-  for(const m of this.items){
-   const highlighted=m===mesh&&!this.roomPlan;
-   m.userData.edges.material.color.set(highlighted?'#d3a66e':'#8d7e6d');
-   m.userData.edges.material.opacity=highlighted?.48:0;
-   m.userData.edges.visible=highlighted&&!this.photoMode;
-   if(m.material?.emissive&&!isLamp(m.userData.index)){
-    m.material.emissive.set(highlighted?'#b79363':'#000000');
-    m.material.emissiveIntensity=highlighted?.17:0;
-   }
-   if(m.userData.selectionHalo)m.userData.selectionHalo.visible=highlighted&&!this.photoMode;
-  }
-  if(mesh&&!this.roomPlan&&!mesh.userData.selectionHalo){
-   const [w,h,d]=mesh.userData.product.size;
-   const geometry=new THREE.EdgesGeometry(new THREE.BoxGeometry(w+.08,Math.max(.04,h)+.09,d+.08));
-   const halo=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({
-    color:0xffd49b,transparent:true,opacity:.45,depthTest:false,depthWrite:false
-   }));
-   halo.name='selected-object-halo';halo.renderOrder=17;mesh.add(halo);mesh.userData.selectionHalo=halo;
-  }
+ syncContour(){
+  const item=this.photoMode?null:this.selected;
+  if(this.contour&&this.contour.parent===item)return;
+  this.contour?.release();this.contour=outlineFor(item);
+ }
+ lockItem(item){
+  if(!this.items.includes(item)||!item.visible)return;
+  this.cancelGesture();this.select(item);this.lockedItem=item;this.changed();
+ }
+ unlockItem(){this.lockedItem=null;this.cancelGesture();this.changed();}
+ select(mesh){if(this.lockedItem!==mesh)this.lockedItem=null;if(mesh)this.architecture?.clearSurface();if(this.virtualMode&&mesh&&mesh!==this.selected){this.root.updateMatrixWorld(true);mesh.getWorldPosition(this.virtualTarget);}this.selected=mesh;this.updateArtFloorHandle();
+  this.syncContour();
   this.changed();
  }
  setItemVisible(id,value){
@@ -624,9 +610,9 @@ void main(){
   return {x:rect.left+(ndc.x+1)*rect.width/2,y:rect.top+(1-ndc.y)*rect.height/2};
  }
 
- remove(){const m=this.selected;if(!m)return;this.items=this.items.filter(x=>x!==m);for(const child of this.items)if(child.userData.attachment?.id===m.userData.id){child.userData.attachment=null;this.keepOnFloor(child);}this.root.remove(m);this.disposeObject(m);this.select(this.items.find(x=>x.userData.setInstanceId===m.userData.setInstanceId)||null);this.changed();}
- clear(){if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;this.effects?.setRoomSun(null,null);for(const m of this.items){this.root.remove(m);this.disposeObject(m);}this.items=[];this.setMotion=null;pruneControllers(this);this.selected=null;this.serial=0;this.architecture?.restore({floor:[],walls:[],windows:[]});this.changed();}
- disposeObject(object){disposeRoleMaterials(object.getObjectByName('imported-visual'));const imported=!!object.userData.imported;object.userData.disposed=true;object.traverse(o=>{o.geometry?.dispose();if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(!imported)material.map?.dispose();material.dispose();}}});}
+ remove(){const m=this.selected;if(!m)return;this.items=this.items.filter(x=>x!==m);for(const child of this.items)if(child.userData.attachment?.id===m.userData.id){child.userData.attachment=null;this.keepOnFloor(child);}this.root.remove(m);this.disposeObject(m);this.select(null);this.changed();}
+ clear(){this.lockedItem=null;this.contour?.release();this.contour=null;if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;this.effects?.setRoomSun(null,null);for(const m of this.items){this.root.remove(m);this.disposeObject(m);}this.items=[];this.setMotion=null;pruneControllers(this);this.selected=null;this.serial=0;this.architecture?.restore({floor:[],walls:[],windows:[]});this.changed();}
+ disposeObject(object){if(this.contour?.parent===object){this.contour.release();this.contour=null;}if(this.lockedItem===object)this.lockedItem=null;disposeRoleMaterials(object.getObjectByName('imported-visual'));const imported=!!object.userData.imported;object.userData.disposed=true;object.traverse(o=>{o.geometry?.dispose();if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(!imported)material.map?.dispose();material.dispose();}}});}
  rotate(degrees){if(!this.selected)return;const mesh=this.selected;const desired=degrees===undefined?mesh.rotation.y+Math.PI/4:degrees*Math.PI/180;
   mesh.rotation.y=this.safeObjectRotation(mesh,desired);
   this.keepOnFloor(mesh);this.refreshAttachments();this.changed();}
@@ -921,6 +907,14 @@ safeObjectMotion(mesh,desired){
     }
     return;
    }
+   if(this.lockedItem&&this.lockedItem===this.selected&&this.lockedItem.visible&&this.model.locked&&
+    !this.measureTool.active&&!this.moveLayoutMode&&!this.placementEnabled&&!this.roomCalibrationGuides){
+    if(this.points.size>=2||(this.session&&!this.tracking))return;
+    e.preventDefault();target.setPointerCapture(e.pointerId);
+    this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});
+    if(this.points.size===1)this.gesture=startDrag(e);else this.startTwist(target);
+    return;
+   }
    const archHandle=!this.virtualMode&&this.architecture?.pickHandle(e,target,this.activeCamera());
    if(archHandle&&this.model.locked){e.preventDefault();target.setPointerCapture(e.pointerId);this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});this.gesture={kind:'arch-window',handle:archHandle};return;}
   if(this.measureTool.active&&this.model.locked&&(!this.session||this.tracking)){
@@ -942,7 +936,14 @@ safeObjectMotion(mesh,desired){
      return;
     }
    }
-   const p=this.pointOnFloor(e,target);if(!p){if(this.virtualMode){this.setRay(e,target);const hit=furnitureHit(this.ray,this.items.filter(x=>x.visible));if(hit)this.select(hit.object);this.gesture={kind:'camera',surfaceTap:!hit,x:e.clientX,y:e.clientY};return;}this.cancelGesture();return;}
+   const p=this.pointOnFloor(e,target);
+   if(!p){
+    const hit=furnitureHit(this.ray,this.items);
+    if(hit){this.select(hit.object);this.gesture=isWallArt(hit.object.userData.index)?null:startDrag(e);}
+    else if(this.virtualMode)this.gesture={kind:'camera',surfaceTap:true,x:e.clientX,y:e.clientY};
+    else this.cancelGesture();
+    return;
+   }
    if(this.moveLayoutMode){this.gesture={kind:'layout',offset:this.model.layoutOffset.clone().sub(this.floorLocal(p))};return;}
    if(this.selected&&isWallArt(this.selected.userData.index)&&this.hitArtHandle(e,target)){this.gesture={kind:'art-handle',offset:this.selected.position.clone().sub(this.rootLocal(p))};return;}
    const handle=this.ruler.visible?this.hitHandle(e,target):null;if(handle){this.gesture={kind:handle,offset:this.model[handle.toLowerCase()].clone().sub(this.floorLocal(p))};return;}
@@ -955,7 +956,7 @@ safeObjectMotion(mesh,desired){
     const localHit=hit.object.worldToLocal(hit.point.clone());
     if(localHit.y> -hit.object.userData.height/2+(hit.object.userData.index===29?.25:.34)){this.gesture=null;this.onHint?.('آباژور را از پایه بگیر و جابه‌جا کن.');return;}
    }
-   this.gesture={kind:'object',offset:hit.object.position.clone().sub(this.rootLocal(p))};this.setDragOcclusion(true);
+   this.gesture=startDrag(e);this.setDragOcclusion(true);
   }else if(this.points.size===2&&this.selected&&this.gesture?.kind==='object'){this.startTwist(target);}else if(this.virtualMode&&this.points.size===2){this.setDragOcclusion(false);this.gesture={kind:'camera-pinch'};}
  }
  twistAngle(target){const [a,b]=[...this.points.values()];if(!a||!b)return null;const dx=b.clientX-a.clientX,dy=b.clientY-a.clientY;if(Math.hypot(dx,dy)<.5)return null;return Math.atan2(-dy,dx);}
@@ -966,17 +967,17 @@ safeObjectMotion(mesh,desired){
   if(!this.points.has(e.pointerId)||(this.photoMode&&!this.virtualMode)||(this.session&&!this.tracking))return;e.preventDefault();const previous=this.points.get(e.pointerId);const before=[...this.points.values()];this.points.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});const g=this.gesture;if(!g)return;
   if(this.virtualMode&&g.kind==='camera-pinch'&&this.points.size===2){const after=[...this.points.values()],d=(a)=>Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY);this.orbitVirtual((after[0].clientX+after[1].clientX-before[0].clientX-before[1].clientX)/2,(after[0].clientY+after[1].clientY-before[0].clientY-before[1].clientY)/2,Math.max(.85,Math.min(1.18,d(before)/Math.max(1,d(after)))),true);return;}
   if(this.virtualMode&&g.kind==='camera'){if(g.surfaceTap){if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<7)return;g.surfaceTap=false;}this.orbitVirtual(e.clientX-previous.clientX,e.clientY-previous.clientY,1,g.pan);return;}
-  if(this.points.size===2&&this.selected){if(g.kind!=='twist'){this.startTwist(target);return;}const angle=this.twistAngle(target);if(angle!==null){const desired=g.rotation+wrappedAngle(angle-g.start);const delta=desired-this.selected.rotation.y,c=Math.cos(delta),ss=Math.sin(delta);for(const chair of this.linkedChairs(this.selected)){const dx=chair.position.x-this.selected.position.x,dz=chair.position.z-this.selected.position.z;chair.position.x=this.selected.position.x+dx*c+dz*ss;chair.position.z=this.selected.position.z-dx*ss+dz*c;chair.rotation.y+=delta;}this.selected.rotation.y=desired;}this.keepOnFloor(this.selected);this.refreshAttachments();return;}
+  if(this.points.size===2&&this.selected){if(g.kind!=='twist'){this.startTwist(target);return;}const angle=this.twistAngle(target);if(angle!==null){const desired=g.rotation+wrappedAngle(angle-g.start);if(Math.abs(desired-this.selected.rotation.y)>.0001)g.moved=true;const delta=desired-this.selected.rotation.y,c=Math.cos(delta),ss=Math.sin(delta);for(const chair of this.linkedChairs(this.selected)){const dx=chair.position.x-this.selected.position.x,dz=chair.position.z-this.selected.position.z;chair.position.x=this.selected.position.x+dx*c+dz*ss;chair.position.z=this.selected.position.z-dx*ss+dz*c;chair.rotation.y+=delta;}this.selected.rotation.y=desired;}this.keepOnFloor(this.selected);this.refreshAttachments();this.onLiveChange?.("drag");return;}
   if(this.points.size!==1||g.kind==='twist')return;
    if(g.kind==='arch-window'){this.setRay(e,target);this.architecture?.dragHandle(g.handle,this.ray.ray);return;}
-   const p=this.pointOnFloor(e,target);if(!p)return;
+   const p=g.kind==='object'?dragTarget(this,e,target,g):this.pointOnFloor(e,target);if(!p)return;
   if(g.kind==='layout'){
    this.model.layoutOffset.copy(this.floorLocal(p).add(g.offset));this.syncSpatial();return;
   }
-  if((g.kind==='object'||g.kind==='art-handle')&&this.selected){const mesh=this.selected,local=this.rootLocal(p).add(g.offset);
+  if((g.kind==='object'||g.kind==='art-handle')&&this.selected){const mesh=this.selected,local=g.kind==='object'?p:this.rootLocal(p).add(g.offset);
     // Limit a single tracking update to prevent teleporting after XR tracking glitches.
     const dx=local.x-mesh.position.x,dz=local.z-mesh.position.z,dist=Math.hypot(dx,dz);
-    if(!Number.isFinite(dist)||dist<.004)return;
+    if(!Number.isFinite(dist)||dist<1e-7)return;
     const step=this.session ? .28 : .65,factor=dist>step?step/dist:1;
     const desired={x:mesh.position.x+dx*factor,z:mesh.position.z+dz*factor};
     if(this.roomPlan){
@@ -992,7 +993,7 @@ safeObjectMotion(mesh,desired){
   else if(g.kind==='B'){this.model.moveB(this.floorLocal(p).add(g.offset));this.syncSpatial();}
   this.updateArtFloorHandle();this.onLiveChange?.('drag');
  }
- up(e,target){if(!this.points.has(e.pointerId))return;const wasMoving=['object','twist'].includes(this.gesture?.kind);this.points.delete(e.pointerId);if(this.virtualMode&&['camera','camera-pinch'].includes(this.gesture?.kind)){const g=this.gesture;if(!this.photoMode&&g.surfaceTap&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<7){this.setRay(e,target);const tvId=this.roomPlan&&this.architecture?.pickTelevision(this.ray);if(tvId){this.select(null);this.onTelevisionTap?.(tvId);}else{this.select(null);if(!this.architecture?.pickWindow(this.ray)&&!this.architecture?.pickSurface(this.ray))this.architecture?.clearSurface();}}this.gesture=this.points.size?{kind:'camera'}:null;return;}if(this.points.size===1&&this.selected&&!this.moveLayoutMode){const remaining=[...this.points.values()][0],p=this.pointOnFloor(remaining,target);this.gesture=p&&!isWallArt(this.selected.userData.index)?{kind:'object',offset:this.selected.position.clone().sub(this.rootLocal(p))}:null;}else if(!this.points.size){if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;this.changed();}}
+ up(e,target){if(!this.points.has(e.pointerId))return;const wasMoving=!!this.gesture?.moved;this.points.delete(e.pointerId);if(this.virtualMode&&['camera','camera-pinch'].includes(this.gesture?.kind)){const g=this.gesture;if(!this.photoMode&&g.surfaceTap&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<7){this.setRay(e,target);const tvId=this.roomPlan&&this.architecture?.pickTelevision(this.ray);if(tvId){this.select(null);this.onTelevisionTap?.(tvId);}else{this.select(null);if(!this.architecture?.pickWindow(this.ray)&&!this.architecture?.pickSurface(this.ray))this.architecture?.clearSurface();}}this.gesture=this.points.size?{kind:'camera'}:null;return;}if(this.points.size===1&&this.selected&&!this.moveLayoutMode){const remaining=[...this.points.values()][0];this.gesture=(this.lockedItem||!isWallArt(this.selected.userData.index))?startDrag(remaining):null;}else if(!this.points.size){if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;this.changed();}}
  onARViewportChange(){
   if(!this.session)return;
   this.arViewSettlesAt=performance.now()+280;
@@ -1002,9 +1003,9 @@ safeObjectMotion(mesh,desired){
   this.setDragOcclusion(false);
  }
  viewIsSettling(){return !!this.session&&performance.now()<(this.arViewSettlesAt||0);}
- cancelGesture(){const wasMoving=['object','twist'].includes(this.gesture?.kind);this.points.clear();if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;}
+ cancelGesture(){const wasMoving=!!this.gesture?.moved;this.points.clear();if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;}
  setRoomCalibrationGuides(enabled){this.roomCalibrationGuides=!!enabled;this.setGuides();}
- setGuides(){const show=!this.photoMode;if(this.placementMarker)this.placementMarker.visible=show&&this.model.locked&&this.placementEnabled;if(this.measureTool)this.measureTool.group.visible=show&&this.model.locked&&this.measureTool.active;this.updateArtFloorHandle();this.floorNet.visible=!this.virtualMode&&show&&(this.model.locked||this.scanner.ready)&&!(this.roomPlan&&this.model.locked);this.ruler.visible=show&&this.model.locked&&(!this.roomPlan||this.roomCalibrationGuides);if(this.virtualMode)this.ruler.visible=show&&this.model.locked&&this.roomCalibrationGuides;for(const m of this.items){m.userData.edges.visible=show&&!this.roomPlan&&m===this.selected;if(m.userData.label)m.userData.label.visible=false;if(m.userData.selectionHalo)m.userData.selectionHalo.visible=show&&!this.roomPlan&&m===this.selected;}}
+ setGuides(){const show=!this.photoMode;if(this.placementMarker)this.placementMarker.visible=show&&this.model.locked&&this.placementEnabled;if(this.measureTool)this.measureTool.group.visible=show&&this.model.locked&&this.measureTool.active;this.updateArtFloorHandle();this.floorNet.visible=!this.virtualMode&&show&&(this.model.locked||this.scanner.ready)&&!(this.roomPlan&&this.model.locked);this.ruler.visible=show&&this.model.locked&&(!this.roomPlan||this.roomCalibrationGuides);if(this.virtualMode)this.ruler.visible=show&&this.model.locked&&this.roomCalibrationGuides;this.syncContour();}
  setPhotoMode(enabled){if(enabled&&!this.virtualMode&&this.wideMode!=='ar'){this.setWideView('ar');this.onWideViewReset?.();}this.cancelGesture();this.photoMode=enabled;this.setGuides();this.changed();}
  status(message){if(this.lastStatus!==message){this.lastStatus=message;this.onStatus?.(message);}}
  dropAnchor({release=true}={}){this.anchorGeneration++;if(release)for(const item of this.anchorNodes)try{item.anchor.delete();}catch{}this.anchorNodes=[];this.anchorCandidates=[];this.anchorActive=false;this.anchorRig=new AnchorStabilizer();this.needsAnchor=false;this.anchorPending=false;this.anchorState='مختصات ثابت';}
@@ -1094,7 +1095,7 @@ safeObjectMotion(mesh,desired){
   }else this.anchorState=`${this.anchorNodes.length}/۵ نقطه · آماده‌سازی`;
   if(this.anchorNodes.length>=5){this.hitSource?.cancel();this.hitSource=null;}
  }
- selectAR(event){if(this.viewIsSettling()||!this.model.locked)return;const pose=event.frame.getPose(event.inputSource.targetRaySpace,this.renderer.xr.getReferenceSpace());if(!pose)return;const matrix=new THREE.Matrix4().fromArray(pose.transform.matrix);this.ray.ray.origin.setFromMatrixPosition(matrix);this.ray.ray.direction.set(0,0,-1).transformDirection(matrix);this.floorFrame.updateMatrixWorld(true);const hit=furnitureHit(this.ray,this.items);if(hit)this.select(hit.object);}
+ selectAR(event){if(this.lockedItem||this.viewIsSettling()||!this.model.locked)return;const pose=event.frame.getPose(event.inputSource.targetRaySpace,this.renderer.xr.getReferenceSpace());if(!pose)return;const matrix=new THREE.Matrix4().fromArray(pose.transform.matrix);this.ray.ray.origin.setFromMatrixPosition(matrix);this.ray.ray.direction.set(0,0,-1).transformDirection(matrix);this.floorFrame.updateMatrixWorld(true);const hit=furnitureHit(this.ray,this.items);if(hit)this.select(hit.object);}
  endSession(){
   // Both the device event and the menu fallback arrive here. Never resize or
   // detach the canvas from inside Three's native sessionend event dispatch.
@@ -1186,11 +1187,6 @@ safeObjectMotion(mesh,desired){
   if(this.interactive&&this.model.locked){
    if(this.virtualMode){this.updateRoomCutaway();this.root.visible=true;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
    this.updatePlacementMarker(time);
-   if(!this.roomPlan&&this.selected?.userData.edges){
-    this.selected.userData.edges.material.opacity=.38+.10*Math.sin(time*.0035);
-    if(this.selected.userData.selectionHalo)this.selected.userData.selectionHalo.material.opacity=.36+.14*Math.sin(time*.0028);
-    if(this.selected.material?.emissive&&!isLamp(this.selected.userData.index))this.selected.material.emissiveIntensity=.13+.07*Math.sin(time*.0026);
-   }
    if(time-this.lastSelectionUI>65){this.onSelectionScreen?.(this.selectionScreenPosition());this.onABPosition?.(this.rulerScreenPosition());this.lastSelectionUI=time;}
   }
   this.effects.setRealShadows?.(!!(this.architecture?.data.floor.length||this.architecture?.data.walls.length));this.scaleLabels();
