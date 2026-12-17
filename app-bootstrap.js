@@ -7,7 +7,7 @@ function loadApplication(){
   const message=host.querySelector('[data-app-loading] p');
   if(message)message.textContent='بارگذاری طول کشیده؛ اتصال اینترنت را بررسی کن. هنوز در حال تلاش هستیم…';
  },10000);
- import('./app.js?v=20261217pick1').catch(error=>{
+ import('./app.js?v=20261217pick2').catch(error=>{
   host.innerHTML='<section class="page" role="alert"><h1>چیدو باز نشد</h1><p>دریافت فایل‌های اپلیکیشن کامل نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.</p><button type="button" class="primary" data-retry-app>تلاش دوباره</button> <a href="website/">بازگشت به سایت</a></section>';
   const details=document.createElement('details'),label=document.createElement('summary'),reason=document.createElement('p');
   label.textContent='جزئیات خطای شروع';
@@ -17,5 +17,18 @@ function loadApplication(){
   host.querySelector('[data-retry-app]').onclick=()=>location.reload();
  }).finally(()=>clearTimeout(loadingTimer));
 }
-void import('./offline-ui.js?v=20261217pick1').catch(()=>{});
-loadApplication();
+// Synchronize automatically before entering an online cached shell, without a separate update page.
+const offlineUI=import('./offline-ui.js?v=20261217pick2');
+async function boot(){
+ const home=!location.hash||location.hash==='#welcome'||location.hash==='#access';
+ if(home&&navigator.onLine!==false&&navigator.serviceWorker?.controller){
+  host.innerHTML='<section class="page" role="status"><h1>چیدو</h1><p>در حال بررسی نسخه برنامه…</p></section>';
+  try{
+   const ui=await offlineUI;
+   const result=await ui.updateChido({force:false});
+   if(result==='updated')return;
+  }catch(error){console.warn('Continuing with verified installed release',error);}
+ }else void offlineUI.catch(()=>{});
+ loadApplication();
+}
+void boot();

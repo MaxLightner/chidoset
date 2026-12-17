@@ -1,10 +1,10 @@
-import {STATIC_VERSION,STATIC_FILES,STATIC_HASHES} from './offline-files.js?v=20261217pick1';
-import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js?v=20261217pick1';
+import {STATIC_VERSION,STATIC_FILES,STATIC_HASHES} from './offline-files.js?v=20261217pick2';
+import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js?v=20261217pick2';
 // Include the release in the worker entry so installed clients also detect CSS-only changes.
-// 20261217-pick1
+// 20261217-pick2
 const CACHE='chido-app-'+STATIC_VERSION,root=new URL('./',self.location.href),files=new Set(STATIC_FILES.map(p=>new URL(p,root).pathname));
 const canonical=u=>new URL(u.pathname,u.origin).href;
-const EXPECTED_VERSION='20261217-pick1';
+const EXPECTED_VERSION='20261217-pick2';
 if(STATIC_VERSION!==EXPECTED_VERSION)throw Error('Inconsistent release manifest');
 function timeoutFetch(input,options,ms){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
@@ -75,8 +75,8 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  await fill();
  // Older app shells may have no auto-update UI at all. Activate in a safe
  // home-only session without depending on code cached in that old shell.
- const windows=await appClients();
- if(windows.every(homeClient)){await self.skipWaiting();}
+ // Existing open scenes retain their pinned, verified release. New navigations use the new release.
+ await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const older=(await caches.keys()).filter(name=>name.startsWith('chido-app-')&&name!==CACHE);
@@ -112,8 +112,6 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('message',e=>{
  if(e.data?.type==='CHIDO_ACTIVATE_UPDATE'){e.waitUntil((async()=>{
-  const windows=await appClients();
-  if(windows.some(c=>!homeClient(c))){e.ports[0]?.postMessage({ok:false});return;}
   e.ports[0]?.postMessage({ok:true});await self.skipWaiting();
  })());return;}
  if(e.data?.type==='CHIDO_OFFLINE_STATUS'){e.waitUntil((async()=>{const c=await caches.open(CACHE),keys=await c.keys();e.ports[0]?.postMessage({ready:!!(await c.match(marker))&&STATIC_FILES.every(p=>keys.some(k=>k.url===new URL(p,root).href)),version:STATIC_VERSION});})());}
@@ -145,6 +143,7 @@ self.addEventListener('fetch',event=>{
  if(u.origin===root.origin&&u.pathname.startsWith(new URL('website/',root).pathname))return;
  if(u.origin===root.origin&&req.mode==='navigate'){
   if(!isApp(u))return;
+  event.waitUntil(self.registration.update().catch(()=>{}));
   event.respondWith((async()=>{
    await pin(event.resultingClientId,CACHE);
    return releaseFile(req,new URL('index.html',root).href,true);

@@ -1,5 +1,5 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261217pick1';
-import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261217pick1';
+import {STATIC_VERSION} from './offline-files.js?v=20261217pick2';
+import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261217pick2';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts,catalogAssetURL,getAssetSyncHash} from './cloud-product-registry.js';
 import {supabase,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3} from './chido-cloud.js';
@@ -73,7 +73,11 @@ export function updateChido({force=false}={}){
   let reg=await startWorker();
   const remote=await serverVersion();
   if(remote!==STATIC_VERSION||reg.installing||reg.waiting)showCheck('دریافت نسخهٔ '+remote+'…');
-  if(!reg.waiting&&!reg.installing&&(force||remote!==STATIC_VERSION)){
+  if(remote!==STATIC_VERSION&&!reg.waiting&&!reg.installing){
+   // Use the server's release-qualified URL first, rather than the CDN's cached stable worker URL.
+   reg=await navigator.serviceWorker.register('./chido-sw.js?release='+encodeURIComponent(remote),{type:'module',scope:'./',updateViaCache:'none'});
+  }
+  if(!reg.waiting&&!reg.installing&&force&&remote===STATIC_VERSION){
    let timer;
    try{await Promise.race([reg.update(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('بررسی نسخه طول کشید. دوباره سینک کنید.')),30000);})]);}
    finally{clearTimeout(timer);}
