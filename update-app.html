@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f2eb"><title>به‌روزرسانی چیدو</title>
+<style>body{font:17px system-ui,sans-serif;background:#f5f2eb;color:#242e28;margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box}main{max-width:520px;width:100%;background:white;border:1px solid #ddd9cf;border-radius:20px;padding:24px;box-sizing:border-box}h1{font-size:24px;margin:0 0 16px}p{line-height:1.9}button,a{display:block;font:inherit;border:0;background:#245b53;color:white;border-radius:10px;padding:13px;text-align:center;text-decoration:none;width:100%;box-sizing:border-box;margin-top:12px}button:disabled{opacity:.6}small{display:block;font-size:16px;color:#606d64;line-height:1.8}</style>
+</head><body><main><h1>به‌روزرسانی چیدو</h1><p id="status" role="status" aria-live="polite">در حال بررسی نسخه سرور…</p><small>قبل از به‌روزرسانی، چیدمان باز را ذخیره کنید و سایر پنجره‌های اپلیکیشن چیدو را ببندید. حساب، مدل‌ها و فایل‌های آفلاین حذف نمی‌شوند.</small><button id="retry" disabled>تلاش دوباره</button><a id="launch" href="./index.html#welcome" hidden>ورود به نسخه جدید</a></main>
+<script>
+const status=document.getElementById('status'),retry=document.getElementById('retry'),launch=document.getElementById('launch');
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const tell=text=>status.textContent=text;
+function ask(worker,type,ms=5000){return new Promise((resolve,reject)=>{const channel=new MessageChannel();const timer=setTimeout(()=>{channel.port1.close();reject(Error('پاسخ به‌روزرسانی دریافت نشد.'));},ms);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data);};worker.postMessage({type},[channel.port2]);});}
+async function remoteVersion(){
+ const url=new URL('./offline-files.js',location.href);url.searchParams.set('release-check',Date.now());
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{const res=await fetch(url,{cache:'no-store',signal:controller.signal});if(!res.ok)throw Error('دسترسی به سرور برقرار نشد.');const version=(await res.text()).match(/export\s+const\s+STATIC_VERSION\s*=\s*['"]([\w.-]+)['"]/);if(!version)throw Error('نسخه سرور قابل تشخیص نیست.');return version[1];}finally{clearTimeout(timer);}
+}
+async function run(){
+ retry.disabled=true;launch.hidden=true;
+ try{
+  if(!navigator.serviceWorker)throw Error('این مرورگر از حالت آفلاین چیدو پشتیبانی نمی‌کند.');
+  tell('در حال بررسی نسخه سرور…');const version=await remoteVersion();
+  tell('دریافت و بررسی نسخه '+version+'؛ ممکن است چند دقیقه طول بکشد.');
+  const reg=await navigator.serviceWorker.register('./chido-sw.js?release='+encodeURIComponent(version),{type:'module',scope:'./',updateViaCache:'none'});
+  const deadline=Date.now()+240000;let requested=null;
+  while(Date.now()<deadline){
+   if(reg.waiting&&reg.waiting!==requested){
+    requested=reg.waiting;const reply=await ask(requested,'CHIDO_ACTIVATE_UPDATE',10000).catch(()=>null);
+    if(reply&&reply.ok===false)throw Error('نسخه آماده است؛ لطفاً سایر پنجره‌های چیدو را پس از ذخیره چیدمان ببندید و دوباره تلاش کنید.');
+   }
+   if(reg.active&&reg.active.state==='activated'&&!reg.installing&&!reg.waiting){
+    const result=await ask(reg.active,'CHIDO_OFFLINE_STATUS').catch(()=>null);
+    if(result?.ready&&result.version===version){
+     tell('نسخه '+version+' نصب و تأیید شد. اکنون اپلیکیشن را باز کنید.');
+     launch.href='./index.html?release='+encodeURIComponent(version)+'#welcome';launch.hidden=false;return;
+    }
+    if(!reg.installing&&!reg.waiting)throw Error('نسخهٔ جدید کامل دریافت نشده است. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
+   }
+   await delay(900);
+  }
+  throw Error('زمان دریافت نسخه به پایان رسید. نسخه قبلی محفوظ است.');
+ }catch(e){tell(e.message||'به‌روزرسانی انجام نشد. دوباره تلاش کنید.');}finally{retry.disabled=false;}
+}
+retry.addEventListener('click',run);run();
+</script></body></html>
