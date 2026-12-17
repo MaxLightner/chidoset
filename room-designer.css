@@ -1095,3 +1095,8 @@ body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 
 @media(max-width:450px){
  #overlay.floor-ready #arDock.ar-dock:not([hidden]) button{flex:1 1 0!important;min-width:0!important;padding-inline:0!important;font-size:17px!important}
 }
+
+/* Scene selection uses the add catalog's exact thumbnail sizing. No secondary controls. */
+#overlay #arToolSheet.set-catalog-sheet.scene-catalog .set-catalog-row{grid-template-columns:minmax(0,1fr)!important;display:grid!important}
+#overlay #arToolSheet.set-catalog-sheet.scene-catalog .set-product-strip{overflow-x:hidden!important}
+#overlay #arToolSheet.set-catalog-sheet.scene-catalog .set-product-tile.selected{outline:2px solid #315b46;outline-offset:-2px;background:#dce7d9!important}

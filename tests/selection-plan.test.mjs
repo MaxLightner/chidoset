@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.js';
 import {createFurniture,furnitureHit} from '../furniture.js';
 import {outlineFor,dragGain,dragTarget,startDrag} from '../selection.js';
-import {projectPlan,planHit} from '../plan-symbol.js';
+import {projectPlan,planHit,visualPlanBounds,planFootprint} from '../plan-symbol.js';
 import {Studio} from '../studio.js';
 import {LiveMiniMap} from '../minimap.js';
 function raster(item,size){
@@ -96,4 +96,18 @@ test('second tap cycles through overlapped objects and hidden items are not draw
  m.render();assert.deepEqual(m.planItems.map(v=>v.mesh),[a,b]);
  const e={pointerId:1,clientX:20,clientY:20,preventDefault(){},stopPropagation(){}};
  m.start(e);m.end(e);assert.equal(studio.selected,b);m.start(e);assert.equal(studio.selected,a);
+});
+
+test('a wide sofa with stale square catalog dimensions retains its entire footprint and yaw',()=>{
+ const item=new T.Group();item.userData.product={size:[.9,.9,.9]};
+ item.add(box(.2,.4,0,2.4,.8,.9));item.rotation.y=Math.PI/2;
+ const bounds=visualPlanBounds(item);
+ assert.ok(Math.abs(bounds.w-2.4)<1e-5);
+ assert.ok(Math.abs(bounds.cx-.2)<1e-5);
+ const gen=projectPlan(item,item.userData.product.size,undefined,bounds);let step;do{step=gen.next();}while(!step.done);
+ const symbol={...step.value,bounds},pos={x:3,z:4};
+ const v={...planFootprint(item,symbol,1,Math.PI/2,pos),angle:Math.PI/2,symbol};
+ assert.ok(Math.abs(v.w-2.4)<1e-5);assert.ok(Math.abs(v.z-3.8)<1e-5);
+ assert.ok(planHit(v,{x:3,z:4.7}));assert.ok(planHit(v,{x:3,z:2.8}));
+ assert.ok(!planHit(v,{x:4,z:3.8}));
 });

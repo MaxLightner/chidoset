@@ -2,7 +2,7 @@
 // The 2D canvas only edits spatial/architecture data. No second 3D engine.
 import * as THREE from './vendor/three.module.js';
 import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor} from './room-plan.js?v=20261211showroom2';
-import {planKind,planShape,planHit,symbolFor} from './plan-symbol.js?v=20261217pick1';
+import {planKind,planShape,planHit,symbolFor,planFootprint} from './plan-symbol.js?v=20261217pick3';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toFixed(2);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -435,15 +435,16 @@ export class LiveMiniMap{
   const studio=this.getStudio();if(!studio||!this.svg)return;
   const state=studio.model,plan=studio.roomPlan;
   const items=studio.items.filter(mesh=>mesh.visible!==false&&!mesh.userData.hidden).map(mesh=>{
-   const pos=plan?{x:mesh.position.x,z:mesh.position.z}:studio.planPosition(mesh),[w,,d]=mesh.userData.product.size,k=plan?1:state.correction;
+   const pos=plan?{x:mesh.position.x,z:mesh.position.z}:studio.planPosition(mesh),k=plan?1:state.correction;
    const {index,product,asset,seats}=mesh.userData;
    const kind=planKind(index,product.name,asset?.category);
    const symbol=symbolFor(mesh,kind,()=>{
     if(!this.pendingPlanFrame)this.pendingPlanFrame=requestAnimationFrame(()=>{this.pendingPlanFrame=0;this.render();});
    });
+   const angle=mesh.rotation.y+(plan?0:state.layoutYaw);
    return {mesh,index,kind,seats,round:/گرد|round/i.test(product.name),symbol,
     layer:kind==='rug'?-1:mesh.position.y+product.size[1]/2,
-    x:pos.x,z:pos.z,w:w*k,d:d*k,angle:mesh.rotation.y+(plan?0:state.layoutYaw)};
+    ...planFootprint(mesh,symbol,k,angle,pos),angle};
   }).sort((a,b)=>a.layer-b.layer);
   this.planItems=items;
   const a=state.a,b=state.b;

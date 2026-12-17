@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
 import {DirectLiveHost} from './live-approval-host.js?v=20261215pull37';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261214sync28';
-import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261214sync28';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261217pick3';
+import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261217pick3';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261217pick2';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261217pick3';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -19,9 +19,9 @@ import {RUG_STYLES,rugPreviewDataUrl} from './rug-textures.js?v=0.5.4';
 import {allowedCapacities,layoutOptions,buildLayout,layoutSummary,layoutPreviewSvg} from './layout-templates.js?v=0.5.4';
 import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwriteCustomLayout,removeCustomLayout} from './layout-storage.js?v=0.5.4';
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
-import {savedPlanSvg} from './saved-plan.js?v=20261217pick1';
+import {savedPlanSvg} from './saved-plan.js?v=20261217pick3';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=20261217pick1';
+import {LiveMiniMap} from './minimap.js?v=20261217pick3';
 import {defaultRoomPlan} from './room-plan.js?v=20261211showroom2';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
@@ -128,7 +128,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261217pick1');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261217pick3');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -531,7 +531,7 @@ function closeArSheet(){
  document.querySelector('#roomPropertyKeypad')?.remove();
  const settings=$('#arSettings');if(settings.parentElement===$('#arSheetContent'))$('#arSettingsBin').append(settings);
  settings.open=false;settings.hidden=true;
- $('#arToolSheet').hidden=true;$('#arToolSheet').classList.remove('set-catalog-sheet','set-preset-sheet','accessory-catalog');arSheetMode=null;
+ $('#arToolSheet').hidden=true;$('#arToolSheet').classList.remove('set-catalog-sheet','set-preset-sheet','accessory-catalog','scene-catalog');arSheetMode=null;
  if(studio?.architecture?.mode&&!studio?.photoMode)$('#arArchitectureActions').hidden=false;
  studio?.setPlacementEnabled(false);
 }
@@ -999,19 +999,17 @@ function showArSheet(mode){
    body.querySelectorAll('[data-material]').forEach(btn=>btn.onclick=()=>{if(!studio.selected)return;studio.color(btn.dataset.material);});
   }
  }else if(mode==='objects'){
-  title.textContent='اشیای صحنه · '+fa(studio.items.length);
-  const counts=new Map();
-  body.innerHTML=studio.items.length?'<p class="sheet-tip">برای قفل کردن انتخاب روی عکس بزن. برای آزاد کردن، قفل نوار سمت چپ را بزن.</p><div class="ar-object-list">'+studio.items.map(m=>{
-   const {id,index,product}=m.userData,number=(counts.get(index)||0)+1;
-   counts.set(index,number);
-   const thumb=getCloudProduct(index)?.thumbnail_url||getCloudProductInfo(index)?.thumbnail_url||libraryThumbnail(index)||((index<32||index===1000)?'assets/chido/thumbs/'+index+'.jpg':'');
-   const icon=thumb?'<img loading="lazy" width="46" height="46" src="'+escSet(thumb)+'" alt="">':objectIcon(index);
-   return '<div class="ar-list-row '+(m===selected?'selected':'')+'">'+
-    '<button class="ar-list-select" data-select-id="'+id+'">'+icon+'<span>'+escSet(product.name)+' · '+fa(number)+(studio.lockedItem===m?' 🔒':'')+(!m.visible?' (پنهان)':'')+'</span></button>'+
-    '<button data-show-id="'+id+'" aria-label="'+(m.visible?'پنهان کردن':'نمایش دادن')+'">'+(m.visible?'◉':'◌')+'</button>'+
-    '<button data-delete-id="'+id+'" aria-label="حذف '+escSet(product.name)+'">×</button></div>';
-  }).join('')+'</div>':'<p>هنوز وسیله‌ای در صحنه نیست.</p>';
-  const refresh=()=>{closeArSheet();showArSheet('objects');};
+  title.textContent='اشیای صحنه';
+  $('#arToolSheet').classList.add('set-catalog-sheet','scene-catalog');
+  const tiles=studio.items.map(m=>{
+   const {id,index,product}=m.userData;
+   const p=getCloudProduct(index)||getCloudProductInfo(index),thumb=p?.thumbnail_url||libraryThumbnail(index)||((index<32||index===1000)?'assets/chido/thumbs/'+index+'.jpg':'');
+   const name=escSet(product.name),selected=studio.lockedItem===m;
+   return '<button type="button" class="set-product-tile'+(selected?' selected':'')+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+selected+'" data-select-id="'+id+'">'+
+    (thumb?'<img src="'+escSet(thumb)+'" loading="lazy" decoding="async" alt="">':'<span class="set-model-icon">◈</span>')+'</button>';
+  });
+  const rows=[];for(let i=0;i<tiles.length;i+=5)rows.push('<div class="set-catalog-row"><div class="set-product-strip">'+tiles.slice(i,i+5).join('')+'</div></div>');
+  body.innerHTML='<div class="set-catalog-rows">'+(rows.join('')||'<p class="set-empty">هنوز وسیله‌ای در صحنه نیست.</p>')+'</div>';
   body.querySelectorAll('[data-select-id]').forEach(btn=>btn.onclick=()=>{
    const item=studio.items.find(m=>m.userData.id===Number(btn.dataset.selectId));if(!item)return;
    closeArSheet();closeRoomCenterMode();
@@ -1021,10 +1019,7 @@ function showArSheet(mode){
    $('#arArchitectureActions').hidden=true;studio.setRoomCalibrationGuides(false);
    if(!item.visible)studio.setItemVisible(item.userData.id,true);
    studio.lockItem(item);syncObjectLock();
-   toast('انتخاب قفل شد. برای جابه‌جایی روی صحنه بکش.');
   });
-  body.querySelectorAll('[data-show-id]').forEach(btn=>btn.onclick=()=>{const id=Number(btn.dataset.showId),mesh=studio.items.find(m=>m.userData.id===id);studio.setItemVisible(id,!mesh.visible);refresh();});
-  body.querySelectorAll('[data-delete-id]').forEach(btn=>btn.onclick=()=>{const item=studio.items.find(m=>m.userData.id===Number(btn.dataset.deleteId));if(item){studio.select(item);studio.remove();}refresh();});
  }else if(mode==='features'){
   if(!selected){title.textContent='ابتدا یک مدل انتخاب کن';return;}
   const i=selected.userData.index;

@@ -1,11 +1,24 @@
-import {Matrix4,Vector3} from './vendor/three.module.js';
+import {Box3,Matrix4,Vector3} from './vendor/three.module.js';
 import {surfaces} from './selection.js?v=20261217pick1';
 
 // Local +X is screen right, +Z is down. Neither world yaw nor an AR anchor
 // enters the cached symbol. The SVG group applies the pose exactly once.
 const cache=new Map(),byItem=new WeakMap();
-export function* projectPlan(item,size,parts=surfaces(item)){
- const [w,,d]=size,scale=128/Math.max(w,d);
+export function visualPlanBounds(item,parts=surfaces(item)){
+ item.updateWorldMatrix(true,true);
+ const inverse=new Matrix4().copy(item.matrixWorld).invert(),box=new Box3();
+ for(const part of parts){
+  const g=part.geometry;if(!g?.attributes?.position)continue;
+  if(!g.boundingBox)g.computeBoundingBox();
+  if(g.boundingBox&&!g.boundingBox.isEmpty())box.union(g.boundingBox.clone().applyMatrix4(new Matrix4().multiplyMatrices(inverse,part.matrixWorld)));
+ }
+ if(box.isEmpty())return null;
+ const w=box.max.x-box.min.x,d=box.max.z-box.min.z;
+ if(!Number.isFinite(w+d)||w<=0||d<=0)return null;
+ return {w,d,cx:(box.min.x+box.max.x)/2,cz:(box.min.z+box.max.z)/2};
+}
+export function* projectPlan(item,size,parts=surfaces(item),bounds=null){
+ const w=bounds?.w??size[0],d=bounds?.d??size[2],cx=bounds?.cx??0,cz=bounds?.cz??0,scale=128/Math.max(w,d);
  const nx=Math.max(2,Math.round(w*scale)),nz=Math.max(2,Math.round(d*scale));
  const height=new Float32Array(nx*nz).fill(-Infinity);
  const a=new Vector3(),b=new Vector3(),c=new Vector3();
@@ -17,7 +30,7 @@ export function* projectPlan(item,size,parts=surfaces(item)){
   const local=new Matrix4().multiplyMatrices(inverse,part.matrixWorld);
   function read(v,i){
    v.fromBufferAttribute(attr,idx?idx.getX(i):i).applyMatrix4(local);
-   v.x=(v.x/w+.5)*nx-.5;v.z=(v.z/d+.5)*nz-.5;
+   v.x=((v.x-cx)/w+.5)*nx-.5;v.z=((v.z-cz)/d+.5)*nz-.5;
   }
   const end=Math.min(idx?.count??attr.count,g.drawRange.start+g.drawRange.count);
   for(let i=g.drawRange.start;i+2<end;i+=3){
@@ -87,20 +100,30 @@ export function planKind(index,name='',category=''){
 export function symbolFor(mesh,kind,ready){
  const data=mesh.userData;
  if(data.imported&&!data.modelLoaded||typeof document==='undefined')return null;
- if(byItem.has(mesh))return byItem.get(mesh);
  const parts=surfaces(mesh);if(!parts.length)return null;
  const size=data.product.size,key=[data.index,data.assetSource||'',...size,data.seats,data.cushionPreset,kind,
-  ...(data.imported?parts.map(p=>p.geometry.uuid):[])].join('|');
+  ...parts.map(p=>p.geometry.uuid)].join('|');
+ const existing=byItem.get(mesh);if(existing?.key===key)return existing.symbol;
+ const bounds=visualPlanBounds(mesh,parts);
  let symbol=cache.get(key);
  if(!symbol){
-  symbol={};cache.set(key,symbol);
+  symbol={bounds};cache.set(key,symbol);
   if(cache.size>96)cache.delete(cache.keys().next().value);
   const colors=kind==='table'?[0xdba875,0xc89261,0xb77f52,0x694932]:
    kind==='rug'?[0xeee3d2,0xeadcc6,0xdbccb3,0xb29c82]:[0xd4e2de,0x9cbbb2,0x658b82,0x274e49];
-  jobs.push({generator:projectPlan(mesh,size,parts),symbol,colors,ready});
+  jobs.push({generator:projectPlan(mesh,size,parts,bounds),symbol,colors,ready});
   if(jobs.length===1)idle(work);
  }
- byItem.set(mesh,symbol);return symbol;
+ byItem.set(mesh,{key,symbol});return symbol;
+}
+// Placement uses the actual visible footprint, scaled only once; rotation moves
+// any off-centre geometry with the object rather than cropping or stretching it.
+export function planFootprint(mesh,symbol,k,angle,pos){
+ const [w,,d]=mesh.userData.product.size,b=symbol?.bounds;
+ if(!b)return {x:pos.x,z:pos.z,w:w*k,d:d*k};
+ const sx=Math.abs(mesh.scale?.x??1),sz=Math.abs(mesh.scale?.z??1);
+ const ox=b.cx*sx*k,oz=b.cz*sz*k,c=Math.cos(angle),s=Math.sin(angle);
+ return {x:pos.x+ox*c+oz*s,z:pos.z-ox*s+oz*c,w:b.w*sx*k,d:b.d*sz*k};
 }
 export function planHit({x,z,w,d,angle,symbol,round},p){
  const c=Math.cos(angle),s=Math.sin(angle);

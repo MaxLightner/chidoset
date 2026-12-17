@@ -29,9 +29,12 @@ export function materialPresets(role){
   return [...cloud,...fallback];
 }
 function solidColorURL(hex){const c=document.createElement('canvas');c.width=c.height=8;const ctx=c.getContext('2d');ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(hex||'')?hex:'#d6cfc7';ctx.fillRect(0,0,8,8);return c.toDataURL('image/jpeg',1);}
-const validSource=value=>typeof value==='string'&&((/^cloud:[a-zA-Z0-9_-]{1,160}$/.test(value))||fabricPresets.some(p=>p.source===value)||Object.keys(woodColors).some(id=>'wood:'+id===value)||Object.keys(surfaceColors).some(id=>'surface:'+id===value)||(/^data:image\/(jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(value)&&value.length<=90000));
+const DEFAULT_SOURCES={fabric:'default:fabric',wood:'default:wood',metal:'surface:black',glass:'surface:smoke',gold:'surface:champagne',detail:'surface:black'};
+const DEFAULT_IMAGES={'default:fabric':'assets/library/materials/fabric/legacy-fabric-gray/thumbnail.jpg','default:wood':'assets/library/materials/wood/legacy-wood-walnut/thumbnail.jpg'};
+const DEFAULT_COLORS={fabric:'#99928a',wood:'#795737',metal:'#343638',glass:'#89999d',gold:'#b69a68',detail:'#4b4947'};
+const validSource=value=>typeof value==='string'&&(Object.hasOwn(DEFAULT_IMAGES,value)||(/^cloud:[a-zA-Z0-9_-]{1,160}$/.test(value))||fabricPresets.some(p=>p.source===value)||Object.keys(woodColors).some(id=>'wood:'+id===value)||Object.keys(surfaceColors).some(id=>'surface:'+id===value)||(/^data:image\/(jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(value)&&value.length<=90000));
 export function copyMaterialStyles(styles){const out={};for(const role of SUPPORTED_ROLES){const style=styles?.[role]||(role==='wood'?styles?.body:null);if(validSource(style?.source))out[role]={source:style.source};}return out;}
-function sourceURL(source){if(source.startsWith('cloud:'))return getCloudMaterialSwatch(source.slice(6))?.albedoUrl||'';if(source.startsWith('surface:'))return surfaceImage(source.slice(8));if(source.startsWith('wood:'))return woodImage(source.slice(5));const preset=fabricPresets.find(p=>p.source===source);return preset?(librarySwatch('fabric',source.slice(7))||preset.url):source;}
+function sourceURL(source){if(DEFAULT_IMAGES[source])return DEFAULT_IMAGES[source];if(source.startsWith('cloud:'))return getCloudMaterialSwatch(source.slice(6))?.albedoUrl||'';if(source.startsWith('surface:'))return surfaceImage(source.slice(8));if(source.startsWith('wood:'))return woodImage(source.slice(5));const preset=fabricPresets.find(p=>p.source===source);return preset?(librarySwatch('fabric',source.slice(7))||preset.url):source;}
 export function roleMaterials(visual){
  const entries=[];visual?.traverse(node=>{if(node.isMesh&&node.geometry?.attributes.uv)for(const m of Array.isArray(node.material)?node.material:[node.material])if(m?.isMeshStandardMaterial||(m?.isMeshBasicMaterial&&m.userData.chido_baked_lighting_v1))entries.push({node,material:m,role:materialRole(m.userData.chido_material_role||m.userData.tripo_prep_role||m.name)});});
  return entries;
@@ -59,12 +62,24 @@ export function installColorAO(material,texture){
 }
 const presetTextures=new Map(),bakedRoleStates=new WeakMap(),materialOriginals=new WeakMap(),materialRequests=new WeakMap();
 function managedMaterialSource(source){
- if(typeof source!=='string'||source.startsWith('cloud:'))return source;
+ if(typeof source!=='string'||source.startsWith('cloud:')||source.startsWith('default:'))return source;
  for(const family of listCloudMaterialFamilies()) {
   const found=family.swatches.find(sw=>sw.legacySource===source&&(sw.albedoUrl||sw.colorOnly));
   if(found)return 'cloud:'+found.code;
  }
  return source;
+}
+// Default swatches are bundled with the app, not dependent on the account's
+// palette or an internet request. Generate a small weave/grain if decoding fails.
+function defaultImage(source){
+ const c=document.createElement('canvas');c.width=c.height=64;
+ const ctx=c.getContext('2d'),im=ctx.createImageData(64,64),wood=source==='default:wood';
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+  const wave=wood?Math.sin(x*1.45+Math.sin(y*.16)*.65)*9+Math.sin(x*.31)*7:((x+y)%2?3:-3)+Math.sin(x*Math.PI/2)*4+Math.sin(y*Math.PI/2)*4;
+  const base=wood?[118,78,48]:[150,144,135];const i=(y*64+x)*4;
+  im.data.set([base[0]+wave,base[1]+wave,base[2]+wave,255],i);
+ }
+ ctx.putImageData(im,0,0);return c;
 }
 function textureFor(source,role){
  source=managedMaterialSource(source);
@@ -80,9 +95,9 @@ function textureFor(source,role){
    if(cloud?.colorOnly){url=solidColorURL(cloud.hexColor);}else if(source.startsWith('cloud:')){if(!cloud?.albedoUrl)throw Error('فایل این کالیته در دسترس نیست؛ برای دریافت آن به اینترنت نیاز است.');const blob=await loadTextureBlob(cloud.albedoUrl,cloud.fileHash);objectUrl=URL.createObjectURL(blob);url=objectUrl;}
    try{
      await new Promise((resolve,reject)=>{
-       const timeout=setTimeout(()=>reject(Error('بارگذاری تکسچر کامل نشد.')),30000);
+       const timeout=setTimeout(()=>reject(Error('بارگذاری تکسچر کامل نشد.')),DEFAULT_IMAGES[source]?3500:30000);
        new THREE.TextureLoader().load(url,loaded=>{clearTimeout(timeout);texture.image=loaded.image;texture.needsUpdate=true;loaded.dispose();resolve();},undefined,error=>{clearTimeout(timeout);reject(error);});
-     });
+     }).catch(error=>{if(!DEFAULT_IMAGES[source])throw error;texture.image=defaultImage(source);texture.needsUpdate=true;});
      return texture;
    }finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}
  })();
@@ -173,6 +188,7 @@ function rememberMaterial(m){
 function restoreOriginalMaterial(m){
  const original=materialOriginals.get(m);if(!original)return;
  clearBakedRoleTexture(m);
+ if(m.userData.chidoDefaultTile){m.userData.chidoDefaultTile.dispose();delete m.userData.chidoDefaultTile;}
  m.map=original.map;if(original.color&&m.color)m.color.copy(original.color);
  for(const key of ['roughness','metalness','sheen'])if(original[key]!==undefined)m[key]=original[key];
  m.onBeforeCompile=original.onBeforeCompile;m.customProgramCacheKey=original.customProgramCacheKey;
@@ -242,7 +258,7 @@ export async function applyRoleMaterial(visual,role,style){
 }
 export function disposeRoleMaterials(visual){
  if(!visual)return;visual.userData.disposed=true;
- visual.traverse(node=>{for(const m of Array.isArray(node.material)?node.material:[node.material])if(m){clearBakedRoleTexture(m);materialOriginals.delete(m);materialRequests.delete(m);}});
+ visual.traverse(node=>{for(const m of Array.isArray(node.material)?node.material:[node.material])if(m){clearBakedRoleTexture(m);m.userData.chidoDefaultTile?.dispose();delete m.userData.chidoDefaultTile;materialOriginals.delete(m);materialRequests.delete(m);}});
 }
 export function instanceMaterialMap(items){return {version:2,items:items.map(m=>({itemId:m.userData.id,index:m.userData.index,color:'#'+m.material.color.getHexString(),tint:m.userData.tint||null,fabric:m.userData.fabric||null,materialStyles:copyMaterialStyles(m.userData.materialStyles)}))};}
 export async function applyInstanceMaterialMap(studio,map){
@@ -292,4 +308,35 @@ export function modelMaterialSlots(visual){
 export async function applyMaterialSlot(visual,index,style){
  const slot=modelMaterialSlots(visual)[index];if(!slot)return false;
  return applyMaterialEntries(visual,slot.entries,slot.role,style);
+}
+
+// Initial finish is implicit: saved slots/roles and explicit tint always win.
+// Use authored UV_COLOR when present; a UV0-only material retains its existing
+// map (e.g. baked AO), receiving a neutral color if a fresh tile cannot be used.
+export async function applyInitialMaterials(visual,data={},fallbackRole=null){
+ if(!visual||data.disposed||data.tint)return;
+ const slots=modelMaterialSlots(visual);
+ await Promise.all(slots.map(async slot=>{
+  const role=slot.role||materialRole(slot.name)||fallbackRole;
+  if(!DEFAULT_SOURCES[role]||data.materialSlotStyles?.[slot.id]||data.materialStyles?.[role]||(role==='fabric'&&data.fabric))return;
+  // Unknown authored materials with a genuine color/map are not recolored.
+  const entries=slot.entries.filter(({material:m})=>slot.role||materialRole(slot.name)||(!m.map&&m.color&&m.color.r>.83&&m.color.g>.83&&m.color.b>.83&&!m.transparent&&(m.transmission||0)===0&&(!m.emissive||m.emissive.getHex()===0)));
+  if(!entries.length)return;
+  const source=DEFAULT_SOURCES[role],layered=entries.filter(({node})=>node.geometry.getAttribute('chidoTileUv')||!DEFAULT_IMAGES[source]);
+  const plain=entries.filter(e=>!layered.includes(e));
+  for(const {material:mat,node} of plain){
+   if(!mat.color)continue;
+   const ticket={};rememberMaterial(mat);materialRequests.set(mat,ticket);
+   // UV0-only meshes without a native texture can still receive the default tile.
+   if(!mat.map&&node.geometry.getAttribute('uv')&&!mat.userData.chido_baked_lighting_v1){
+    const entry=textureFor(source,role);
+    try{await entry.ready;if(data.disposed||materialRequests.get(mat)!==ticket)continue;
+     const tile=entry.texture.clone();tile.channel=0;tile.needsUpdate=true;mat.map=tile;mat.userData.chidoDefaultTile=tile;mat.color.set(0xffffff);mat.needsUpdate=true;continue;
+    }catch{}
+   }
+   if(!data.disposed&&materialRequests.get(mat)===ticket){mat.color.set(DEFAULT_COLORS[role]);mat.needsUpdate=true;}
+  }
+  if(layered.length)try{await applyMaterialEntries(visual,layered,role,{source});}
+  catch(error){if(!data.disposed)console.warn('Default material could not be applied:',role,error);}
+ }));
 }

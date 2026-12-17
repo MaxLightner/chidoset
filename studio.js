@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js?v=20261217pick1';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
-import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials} from './material-roles.js?v=20261214sync28';
+import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261217pick3';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
 import {ArchitectureLayer} from './architecture.js?v=20261211showroom2';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261211showroom2';
@@ -9,7 +9,7 @@ import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
 import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261217pick1';
 import {createDecor} from './decor.js?v=0.5.4';
-import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261214sync28';
+import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261217pick3';
 import {applyRugStyle} from './rug-textures.js?v=0.5.4';
 import {MeasureTool} from './measure-tool.js?v=0.18.20';
 import {bindXRExit} from './xr-lifecycle.js?v=0.14.0';
@@ -626,6 +626,7 @@ void main(){
   if(!applied||mesh.userData.disposed)return false;
   mesh.userData.materialStyles??={};if(clean)mesh.userData.materialStyles[role]=clean;else delete mesh.userData.materialStyles[role];
 
+  if(!clean)await applyInitialMaterials(visual,mesh.userData);
   this.changed();return true;
  }
  async setMaterialSlotStyle(index,style,mesh=this.selected){
@@ -636,7 +637,7 @@ void main(){
   mesh.userData.materialSlotStyles??={};
   mesh.userData.retryMaterialSlots?.delete(String(index));
   if(style)mesh.userData.materialSlotStyles[index]={source:style.source};
-  else delete mesh.userData.materialSlotStyles[index];
+  else{delete mesh.userData.materialSlotStyles[index];await applyInitialMaterials(visual,mesh.userData);}
   this.changed();return true;
  }
  async restoreSavedMaterials(mesh){
@@ -644,6 +645,9 @@ void main(){
   if(d.restoringMaterials)return d.restoringMaterials;
   const task=(async()=>{
    let failed=false;const styles=copyMaterialStyles(d.materialStyles),slots=structuredClone(d.materialSlotStyles||{});
+   const visual=mesh.getObjectByName('imported-visual');
+   const fallback=isSofa(d.index)||/مبل|صندلی|کاناپه|sofa|chair/i.test(d.product.name)?'fabric':isTable(d.index)||/میز|table|desk/i.test(d.product.name)?'wood':'detail';
+   if(!d.initialMaterialApplied){await applyInitialMaterials(visual,d,fallback);d.initialMaterialApplied=true;}
    if(d.fabric&&!styles.fabric){try{const visual=mesh.getObjectByName('imported-visual');if(visual&&!await applySofaFabric(visual,d.fabric))failed=true;}catch{failed=true;}}
    for(const [role,style] of Object.entries(styles)){if(d.disposed)break;if(d.materialStyles?.[role]?.source!==style.source)continue;try{if(!await this.setMaterialStyle(role,style,mesh))failed=true;}catch{failed=true;}}
    for(const [index,style] of Object.entries(slots)){if(d.disposed)break;if(d.materialSlotStyles?.[index]?.source!==style.source)continue;try{if(!await this.setMaterialSlotStyle(Number(index),style,mesh))failed=true;}catch{failed=true;}}

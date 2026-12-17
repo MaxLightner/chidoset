@@ -1,5 +1,5 @@
 import {CATALOG} from './catalog-data.js?v=0.16.16';
-import {planKind,planShape} from './plan-symbol.js?v=20261217pick1';
+import {planKind,planShape} from './plan-symbol.js?v=20261217pick3';
 export function savedFootprints(scene){
  if(!scene||!Array.isArray(scene.items))return [];
  return scene.items.filter(m=>m&&m.hidden!==true&&(m.size||CATALOG[m.index]?.size)&&Array.isArray(m.position)).map(m=>{
