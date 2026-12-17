@@ -1,7 +1,10 @@
+import {isSetMember} from '../cloud-product-registry.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import vm from 'node:vm';
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'),css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
 const code=app.slice(app.indexOf('const SET_TABS='),app.indexOf('const ACCESSORY_TABS='));
-const context={categoryForIndex:()=> 'seating',libraryHidden:()=>false};vm.createContext(context);vm.runInContext(code+';globalThis.tabs=SET_TABS;globalThis.categorize=setCategory;globalThis.visible=visibleSetProducts;',context);
+const context={isSetMember,categoryForIndex:()=> 'seating',libraryHidden:()=>false};vm.createContext(context);vm.runInContext(code+';globalThis.tabs=SET_TABS;globalThis.categorize=setCategory;globalThis.visible=visibleSetProducts;',context);
 test('six canonical set categories override individual geometry classifications',()=>{assert.equal(context.tabs.length,6);for(const category of ['living','bedroom','dining','office','accessories','other'])assert.equal(context.categorize({category,name:'تست',products:[{category:'seating'}]}),category);assert.equal(context.categorize({category:'عمومی',name:'متفرقه'}),'other');assert.equal(context.categorize({category:'seating',name:'ناهارخوری ۱'}),'dining');});
 test('only available live products appear, including a single-product set',()=>{assert.deepEqual(Array.from(context.visible({products:[{catalog_index:2011,status:'live',active:true},{catalog_index:2009,status:'requested',active:false}]},new Set([2011,2009]))),[2011]);});
 test('material toolbar grows without scrolling and duplicate roles are numbered',()=>{assert.match(app,/many-materials/);assert.match(app,/counts\[slot.role\]>1/);assert.match(css,/\.quick-material-buttons\{max-height:none!important;overflow:visible!important/);});
+
+test('explicit standalone and accessory items never become true set members',()=>{assert.deepEqual(Array.from(context.visible({products:[{catalog_index:1,active:true,status:'live',metadata:{chido_placement_kind:'standalone'}},{catalog_index:2,active:true,status:'live',metadata:{chido_placement_kind:'accessory'}},{catalog_index:3,active:true,status:'live',metadata:{chido_placement_kind:'set'}}]},new Set([1,2,3]))),[3]);});

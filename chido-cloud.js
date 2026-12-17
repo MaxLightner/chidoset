@@ -80,29 +80,32 @@ export async function getMembership({offlineAware=false}={}) {
   return { ...data, user: userData.user, company: data.companies };
 }
 
-export async function loadCompanySets(companyId,{register=true,sign=true}={}) {
+export async function loadCompanySets(companyId,{register=true,sign=true,includeGeneral=false}={}) {
+  const companyIds=[companyId];let generalId=null;
+  if(includeGeneral){const {data:general,error}=await supabase.from('companies').select('id').eq('code','GEN').maybeSingle();if(error)throw error;generalId=general?.id||null;if(generalId&&!companyIds.includes(generalId))companyIds.push(generalId);}
+  const {isSetMember}=await import('./cloud-product-registry.js');
   const { data, error } = await supabase
     .from('sets')
     .select('id,company_id,name,category,description,created_at,set_products(sort_order,products(id,company_id,product_code,catalog_index,name,category,asset_path,thumbnail_path,live_glb_path,live_thumb_path,glb_hash,size_m,metadata,status,active)),layouts(id,name,room,template_kind,capacity,scene_state,status),colorways(id,name,material_map,status)')
-    .eq('company_id', companyId)
+    .in('company_id', companyIds)
     .eq('status', 'published')
     .order('created_at', { ascending: true });
   if (error) throw error;
-  const allProducts=(data||[]).flatMap(s=>(s.set_products||[]).map(x=>x.products).filter(p=>p?.active));
+  const allProducts=(data||[]).flatMap(s=>(s.set_products||[]).map(x=>x.products).filter(p=>p&&isSetMember(p)));
   if(sign){const resolve=await signCatalogAssets(allProducts.flatMap(p=>[p.live_glb_path||p.asset_path,p.live_thumb_path,p.thumbnail_path]));
   for(const p of allProducts){p.asset_url=resolve(p.live_glb_path||p.asset_path);p.thumbnail_url=resolve(p.live_thumb_path)||resolve(p.thumbnail_path);p.signed_at=Date.now();}}
   if(register)registerCloudProducts(allProducts);
   if(register)for(const s of data||[])for(const layout of s.layouts||[])if(layout.scene_state?.cloudProducts)layout.scene_state.cloudProducts=layout.scene_state.cloudProducts.map(p=>getCloudProduct(p.catalog_index)||p);
   return (data || []).map(set => ({
-    ...set,
-    products: (set.set_products || []).map(item => item.products).filter(p=>p?.active).sort((a, b) => {
+    ...set,catalog_scope:generalId&&set.company_id===generalId?'general':'company',
+    products: (set.set_products || []).map(item => item.products).filter(p=>p&&isSetMember(p)).sort((a, b) => {
       const left = set.set_products.find(x => x.products?.id === a.id)?.sort_order ?? 0;
       const right = set.set_products.find(x => x.products?.id === b.id)?.sort_order ?? 0;
       return left - right;
     }),
     layouts: (set.layouts || []).filter(item => item.status === 'published'),
     colorways: (set.colorways || []).filter(item => item.status === 'published')
-  }));
+  })).filter(set=>set.products.length>0);
 }
 
 // The demo showroom has a shared, independently managed model library.
@@ -522,3 +525,4 @@ export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,
   registerCloudProducts(rows,{unified:true});
   return {products:rows,materials,manifestRows:m.data||[],manifestCount:(m.data||[]).length};
 }
+

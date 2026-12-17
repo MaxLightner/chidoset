@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {productDisplayCategory,isSetMember,showroomProducts} from '../cloud-product-registry.js';
+test('standalone catalog category overrides geometry',()=>{assert.equal(productDisplayCategory({category:'seating',metadata:{chido_placement_kind:'standalone',catalog_category:'bedroom'}}),'bedroom');assert.equal(productDisplayCategory({category:'seating',metadata:{chido_placement_kind:'accessory'}}),'accessories');assert.equal(isSetMember({status:'live',active:true,metadata:{chido_placement_kind:'standalone'}}),false);});
+test('General set membership and private company isolation',()=>{const rows=[{id:'G',company_id:'general',companies:{code:'GEN'},catalog_index:2016,active:true,status:'live'},{id:'X',company_id:'foreign',companies:{code:'OTHER'},catalog_index:2009,active:true,status:'live'}];assert.deepEqual(showroomProducts(rows,{companyId:'DEC'}).map(p=>p.id),['G']);});

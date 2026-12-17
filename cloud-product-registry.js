@@ -83,8 +83,7 @@ export function registerCloudMaterials(families=[],{owner='',preserveUnavailable
   }
 }
 
-// The general library is not a showroom catalog. Only the company's own
-// products, explicit set assignments, and explicitly shared accessories enter it.
+// Shared General models are readable by showrooms; private furniture remains account-scoped.
 export function showroomProducts(rows=[],{companyId,companyCode,sets=[]}={}){
  const assigned=new Set(sets.flatMap(s=>(s.products||[]).map(p=>p.id)).filter(Boolean));
  const indexes=new Set(sets.flatMap(s=>(s.products||[]).map(p=>Number(p.catalog_index))));
@@ -93,8 +92,20 @@ export function showroomProducts(rows=[],{companyId,companyCode,sets=[]}={}){
   const own=!!companyId&&p.company_id===companyId;
   const legacyOwn=!!companyCode&&!Object.hasOwn(p,'company_id')&&p.companies?.code===companyCode;
   const shared=p.metadata?.chido_placement_kind==='accessory'&&p.metadata?.show_all_companies===true;
-  return own||legacyOwn||assigned.has(p.id)||indexes.has(Number(p.catalog_index))||shared;
+  const general=p.company_id===null||p.companies?.code==='GEN';
+  return own||legacyOwn||general||assigned.has(p.id)||indexes.has(Number(p.catalog_index))||shared;
  });
+}
+export const CATALOG_GROUPS=['living','bedroom','dining','office','accessories','other'];
+export function productDisplayCategory(p={}){
+ const m=p.metadata||{}, explicit=m.catalog_category;
+ if(m.chido_placement_kind==='accessory')return 'accessories';
+ if(CATALOG_GROUPS.includes(explicit))return explicit;
+ const type=p.category||m.category;
+ return ({seating:'living','low-tables':'living',bedroom:'bedroom',dining:'dining',workspace:'office',decor:'accessories',rugs:'accessories','wall-art':'accessories'})[type]||'other';
+}
+export function isSetMember(p={}){
+ return p.active!==false&&(!p.status||p.status==='live')&&!['accessory','standalone'].includes(p.metadata?.chido_placement_kind);
 }
 export function registerCloudProducts(records=[],{unified=false}={}) {
   if (unified) { unifiedCatalogLoaded=true; liveLegacyIndexes.clear(); products.clear();productsByCode.clear();catalogInfo.clear(); }
@@ -104,7 +115,7 @@ export function registerCloudProducts(records=[],{unified=false}={}) {
     const category=categories.includes(p.category)?p.category:categories.includes(p.metadata?.category)?p.metadata.category:'decor';
     // Explicit Studio placement wins over old name-based accessory guesses.
     const placement=p.metadata?.chido_placement_kind,accessory=p.metadata?.accessory_category;
-    const metadata={category,...(placement==='set'?{chido_placement_kind:'set'}:placement==='accessory'&&['rug','lamp','vase','sculpture'].includes(accessory)?{chido_placement_kind:'accessory',accessory_category:accessory}:{})};
+    const metadata={category,catalog_category:productDisplayCategory(p),...(['set','standalone'].includes(placement)?{chido_placement_kind:placement}:placement==='accessory'?{chido_placement_kind:'accessory',...(['rug','lamp','vase','sculpture'].includes(accessory)?{accessory_category:accessory}:{})}:{}),...(p.metadata?.show_all_companies===true?{show_all_companies:true}:{})};
     const prior=products.get(index);
     const sourceSignedAt=Number(p.signed_at);
     if(prior&&Number.isFinite(sourceSignedAt)&&Number(prior.signed_at)>sourceSignedAt)continue;
@@ -141,3 +152,4 @@ export function registerLiveMaterials(records=[]){
  materialSwatches.set(sw.code,sw);materialFamilies.set(f.code,{...old,code:f.code,kind:f.kind,name:String(f.name||f.code),tileCm:num(f.tileCm,70),roughnessFactor:num(f.roughnessFactor,.85),normalScale:num(f.normalScale,1),metalnessFactor:num(f.metalnessFactor,0),sheenFactor:num(f.sheenFactor,0),normalUrl:liveMaterialURL(f.normalUrl),roughnessUrl:liveMaterialURL(f.roughnessUrl),manifestHash:String(f.manifestHash||''),revision:num(f.revision,0),swatches:[...(old?.swatches||[]).filter(x=>x.code!==sw.code),sw]});
  }
 }
+

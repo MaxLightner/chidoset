@@ -1,4 +1,4 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261217pick4';
+import {STATIC_VERSION} from './offline-files.js?v=20261217catalog1';
 import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261217pick2';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts,catalogAssetURL,getAssetSyncHash} from './cloud-product-registry.js';
@@ -130,7 +130,7 @@ export function restoreCatalog(record){
  const c=record.catalog;
  registerSyncManifest(c.unified.manifestRows||[]);
  const companyId=record.owner?.split(':')[0],companyCode=record.lease?.membership?.company?.code;
- const sets=(c.sets||[]).filter(s=>!s.company_id||s.company_id===companyId);
+ const sets=(c.sets||[]).filter(s=>!s.company_id||s.company_id===companyId||s.catalog_scope==='general');
  // The unified records are authoritative. Nested set records only fill a
  // missing product, and never replace the same product's canonical revision.
  const byIndex=new Map();
@@ -228,3 +228,4 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{},o
  }
  host.append(panel);observer.observe(document.body,{childList:true,subtree:true});
 }
+
