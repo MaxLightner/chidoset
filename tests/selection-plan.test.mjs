@@ -47,8 +47,9 @@ test('sofa back and seat have different elevations and the table is lighter deta
  const table=raster(createFurniture(2,[1.1,.4,.6],'gray'),[1.1,.4,.6]);
  assert.equal(table.bands[Math.floor(table.nz*.5)*table.nx+64],1);
 });
-test('drag decreases with distance, suppresses jitter, caps jumps and never catches up',()=>{
- assert.deepEqual([1,2,3,4,5,6,9].map(dragGain),[1,.75,.5,.35,.25,.2,.2]);
+test('AR drag slows gently with distance, suppresses jitter, caps jumps and never catches up',()=>{
+ assert.deepEqual([1,2,3,4,5,6,9].map(d=>dragGain(d)),[1,.93,.85,.78,.71,.65,.65]);
+ assert.ok(dragGain(3.5)<.85&&dragGain(3.5)>.78);
  const item=new T.Group(),camera=new T.PerspectiveCamera();
  const studio={selected:item,activeCamera:()=>camera,rootLocal:p=>p};
  const target={getBoundingClientRect:()=>({height:800})};
@@ -58,9 +59,19 @@ test('drag decreases with distance, suppresses jitter, caps jumps and never catc
  const near=dragTarget(studio,e(10),target,g);
  camera.position.z=6;
  const far=dragTarget(studio,e(20),target,g);
- assert.ok(Math.abs(near.x-5*far.x)<1e-6);
- assert.ok(dragTarget(studio,e(500),target,g).length()<=.120001);
+ assert.ok(Math.abs(near.x*.65-far.x)<1e-6);
+ assert.ok(dragTarget(studio,e(500),target,g).length()<=.180001);
  assert.equal(dragTarget(studio,e(500),target,g),null);
+});
+test('virtual 3D drag is distance independent and has no AR event cap',()=>{
+ assert.deepEqual([1,2,3,4,5,6,9,100].map(d=>dragGain(d,true)),Array(8).fill(1));
+ const item=new T.Group(),camera=new T.PerspectiveCamera();
+ const target={getBoundingClientRect:()=>({height:800})};
+ const studio={selected:item,activeCamera:()=>camera,rootLocal:p=>p,virtualMode:true,renderer:{domElement:target}};
+ const e=x=>({clientX:x,clientY:20});
+ camera.position.z=1;const near=dragTarget(studio,e(50),target,startDrag(e(0)));
+ camera.position.z=15;const far=dragTarget(studio,e(50),target,startDrag(e(0)));
+ assert.ok(Math.abs(near.x-.25)<1e-6);assert.equal(far.x,near.x);
 });
 test('locked drag works from unrelated points, re-grabs, twists and unlocks on deletion',()=>{
  const studio=Object.create(Studio.prototype),camera=new T.PerspectiveCamera(),root=new T.Group();
@@ -78,7 +89,7 @@ test('locked drag works from unrelated points, re-grabs, twists and unlocks on d
   studio.down(e(x),target);studio.drag(e(x+12),target);studio.up(e(x+12),target);
   assert.equal(studio.lockedItem,m);
  }
- assert.ok(m.position.x>.05&&m.position.x<.07);
+ assert.ok(m.position.x>.10&&m.position.x<.104);
  studio.down(e(10),target);studio.down(e(100,2),target);studio.drag(e(100,2,120),target);
  assert.ok(Math.abs(m.rotation.y)>.7);
  studio.up(e(100,2,120),target);studio.up(e(10),target);
@@ -111,3 +122,4 @@ test('a wide sofa with stale square catalog dimensions retains its entire footpr
  assert.ok(planHit(v,{x:3,z:4.7}));assert.ok(planHit(v,{x:3,z:2.8}));
  assert.ok(!planHit(v,{x:4,z:3.8}));
 });
+

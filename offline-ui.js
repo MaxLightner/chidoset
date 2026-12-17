@@ -1,4 +1,4 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261217catalog1';
+import {STATIC_VERSION} from './offline-files.js?v=20261217drag1';
 import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261217pick2';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts,catalogAssetURL,getAssetSyncHash} from './cloud-product-registry.js';
@@ -228,4 +228,5 @@ export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{},o
  }
  host.append(panel);observer.observe(document.body,{childList:true,subtree:true});
 }
+
 

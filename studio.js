@@ -7,7 +7,7 @@ import {ArchitectureLayer} from './architecture.js?v=20261211showroom2';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261211showroom2';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
-import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261217pick1';
+import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261217drag1';
 import {createDecor} from './decor.js?v=0.5.4';
 import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261217pick3';
 import {applyRugStyle} from './rug-textures.js?v=0.5.4';
@@ -1224,5 +1224,6 @@ safeObjectMotion(mesh,desired){
  pause(){clearTimeout(this.sessionEndTimer);this.sessionEndTimer=null;this.suspended=true;this.renderer.setAnimationLoop(null);this.resizeObserver.disconnect();this.events.abort();this.xrExitBinding?.dispose();for(const item of this.items)item.traverse(node=>node.userData.disposed=true);this.renderer.domElement.remove();}
  destroy(){if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.pause();this.effects?.dispose();this.architecture?.dispose();this.wideView?.dispose();this.wideView=null;this.resizeObserver.disconnect();this.events.abort();this.renderer.setAnimationLoop(null);this.dropAnchor();this.clear();this.disposeObject(this.ruler);this.disposeObject(this.artFloorHandle);this.scanCrosses[0]?.geometry.dispose();for(const m of this.scanCrosses)m.material.dispose();this.debugView.dispose();this.measureTool?.dispose();this.placementMarker.geometry.dispose();this.placementMarker.material.dispose();this.floorNet.geometry.dispose();this.floorNet.material.dispose();this.virtualFloor.geometry.dispose();this.virtualFloor.material.dispose();this.virtualGrid.geometry.dispose();this.virtualGrid.material.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
+
 
 

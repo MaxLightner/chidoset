@@ -67,8 +67,10 @@ export function outlineFor(item){
  return group;
 }
 
-const gains=[1,1,.75,.5,.35,.25,.2];
-export function dragGain(distance){
+// Virtual 3D has constant sensitivity; AR uses a gentle, bounded falloff.
+const gains=[1,1,.93,.85,.78,.71,.65];
+export function dragGain(distance,virtualMode=false){
+ if(virtualMode)return 1;
  const d=Math.min(6,Math.max(1,distance)),i=Math.floor(d);
  return gains[i]+(d-i)*((gains[i+1]??gains[i])-gains[i]);
 }
@@ -87,10 +89,11 @@ export function dragTarget(studio,e,target,g){
  right.y=0;if(right.lengthSq()<.0001)return null;
  right.normalize();
  const height=(studio.virtualMode?studio.renderer.domElement:target).getBoundingClientRect().height;
- const scale=4*dragGain(eye.distanceTo(pos))/Math.max(240,height);
+ const scale=4*dragGain(eye.distanceTo(pos),studio.virtualMode)/Math.max(240,height);
  const move=new THREE.Vector3(dx*right.x-dy*right.z,0,dx*right.z+dy*right.x).multiplyScalar(scale);
  if(!Number.isFinite(move.lengthSq())||!move.lengthSq())return null;
- move.clampLength(0,.12);
+ if(!studio.virtualMode)move.clampLength(0,.18);
  g.moved=true;
  return studio.rootLocal(pos.add(move));
 }
+
