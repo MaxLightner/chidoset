@@ -54,11 +54,11 @@ test('approval-specific broadcast topics do not use a predictable session name',
 test('tablet pose broadcasts frequently without reinitializing the viewer framebuffer',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'),watch=readFileSync(new URL('../live-watch.js',import.meta.url),'utf8');
  const guest=readFileSync(new URL('../guest.js',import.meta.url),'utf8'),seller=readFileSync(new URL('../live-viewer.js',import.meta.url),'utf8');
- assert.match(app,/liveApproval\.broadcastPose\(state\)/);
- assert.match(app,/liveApproval\.broadcastTransforms/);
+ assert.match(app,/liveHost\.broadcastPose\(state\)/);
+ assert.match(app,/liveHost\.broadcastTransforms/);
  assert.match(app,/cameraInterval=1000\/25,transformInterval=1000\/15/);
  assert.doesNotMatch(app,/lastLiveCameraPersist/);
- assert.match(watch,/event:'request-state'/);
+ assert.match(watch,/this\.request\.status!=='approved'/);
  assert.match(watch,/\.on\('broadcast',\{event:'pose'\}/);
  assert.match(watch,/\.on\('broadcast',\{event:'transforms'\}/);
  assert.doesNotMatch(guest,/onCamera:state=>\{[^}]*resize\(/);

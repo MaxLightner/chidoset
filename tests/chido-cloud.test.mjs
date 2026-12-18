@@ -13,7 +13,8 @@ test('guest viewer follows the host tracked pose without requesting camera or AR
  assert.doesNotMatch(html,/<video\b/i);
  assert.doesNotMatch(js,/getUserMedia|requestSession\s*\(|startAR\s*\(/);
  assert.match(js,/authenticateGuest\(token\)/);
- assert.match(js,/ApprovedLiveWatch/);
+ assert.match(js,/DirectLiveWatch/);
+ assert.match(watch,/this\.request\.status!=='approved'/);
  assert.match(watch,/this\.viewerCamera\.setPose\(state\)/);
  assert.match(read('live-view-camera.js'),/setFov\(degrees\)/);
  assert.doesNotMatch(read('live-view-camera.js'),/sceneOverviewBounds|viewer-tablet-position/);
@@ -26,7 +27,7 @@ test('the host shares scene and camera state, not a screen or camera stream',()=
  const app=read('app.js'),cloud=read('chido-cloud.js'),studio=read('studio.js');
  assert.match(app,/createLiveSession\(/);
  assert.match(app,/studio\.cameraSnapshot\(\)/);
- assert.match(app,/publishLiveCamera\(/);
+ assert.match(read('live-approval-host.js'),/publishLiveCamera\(/);
  assert.match(app,/publishLiveScene\(/);
  assert.match(studio,/cameraSnapshot\(\)/);
  assert.match(studio,/applyExternalCameraState\(state\)/);
