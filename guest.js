@@ -1,7 +1,7 @@
 import {Studio} from './scene.js?v=20261209live';
 import {supabase,authenticateGuest,guestStatus} from './chido-cloud.js?v=20261215session34';
-import {DirectLiveWatch} from './live-watch.js?v=20261218approval1';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218approval1';
+import {DirectLiveWatch} from './live-watch.js?v=20261218approval2';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218approval2';
 const $=selector=>document.querySelector(selector),token=new URLSearchParams(location.search).get('token');
 let studio=null,watch=null,expiresAt=0,checking=false,ended=false,timer=null,lastCamera=null;
 $('#guestMessage').innerHTML='<div>'+watchMarkup+'</div>';

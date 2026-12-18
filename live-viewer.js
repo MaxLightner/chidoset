@@ -1,5 +1,5 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261218approval1';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218approval1';
+import {DirectLiveWatch} from './live-watch.js?v=20261218approval2';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218approval2';
 import {Studio} from './scene.js?v=20261213material22';
 import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 const $=selector=>document.querySelector(selector);

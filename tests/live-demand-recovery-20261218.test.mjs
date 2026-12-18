@@ -54,3 +54,42 @@ test('requests are scoped to the signed-in user and specific session; manager do
  assert.match(app,/sceneState:\{timestamp:0,waiting:true/);
  assert.doesNotMatch(viewer,/if\(managerEmbed\)wantWatch=true/);
 });
+
+test('reloaded tablet shows a fresh request despite another approved client and clock skew',async()=>{
+ const published=[];
+ const studio={interactive:true,exportLiveState:()=>({items:[]}),cameraSnapshot:()=>({timestamp:Date.now()})};
+ let rows=[
+  {id:'old-approval',requester_id:'user',status:'approved',host_client_id:'old-tablet',created_at:'2020-01-01T00:00:00Z'},
+  {id:'new-request',requester_id:'user',status:'requested',host_client_id:null,created_at:'2020-01-01T00:01:00Z'}
+ ];
+ function query(){
+  return {filters:[],values:null,select(){return this},eq(k,v){this.filters.push(r=>r[k]===v);return this},is(k,v){return this.eq(k,v)},in(k,v){this.filters.push(r=>v.includes(r[k]));return this},order(){return this},update(v){this.values=v;return this},maybeSingle(){this.single=true;return this}}
+ }
+ const Host=instantiate('live-approval-host.js','DirectLiveHost',{
+  supabase:{from:query},directLiveTopic:x=>x,withLiveTimeout:async q=>{
+   const matches=rows.filter(r=>q.filters.every(f=>f({...r,session_id:'session'})));
+   if(q.values)for(const r of matches)Object.assign(r,q.values);
+   return {data:q.single?(matches[0]||null):matches};
+  },
+  publishLiveScene:async(id,state)=>published.push(state),publishLiveCamera:async()=>{}
+ });
+ const host=new Host({getStudio:()=>studio,getMember:()=>({user:{id:'user'}}),ensureSession:async()=>({id:'session'})});
+ host.connect=function(id){this.sessionId=id;this.connected=false};
+ await host.poll();
+ assert.equal(host.pending.id,'new-request');
+ assert.equal(host.isAllowed('session'),false);
+ assert.equal(published.length,0);
+ await host.approve();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(rows[0].status,'ended');
+ assert.equal(rows[1].status,'approved');
+ assert.equal(rows[1].host_client_id,'tablet-1');
+ assert.equal(host.isAllowed('session'),true);
+ assert.equal(published.length,1);
+ assert.equal(published[0].publisherClientId,'tablet-1');
+});
+test('viewer retry explicitly creates new consent request instead of waiting on stale approval',async()=>{
+ const Watch=instantiate('live-watch.js','DirectLiveWatch',{});
+ const watch=Object.create(Watch.prototype);
+ Object.assign(watch,{sessionId:'session',userId:'user',request:{status:'approved'},phase:'stale',start:(...args)=>args});
+ assert.deepEqual(Array.from(await watch.retry()),['session','user',true]);
+});

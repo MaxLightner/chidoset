@@ -5,5 +5,5 @@ export function renderWatchState(root,state){
  root.querySelector('[data-watch-title]').textContent=state.label;
  root.querySelector('[data-watch-message]').textContent=state.message;
  const progress=root.querySelector('[data-watch-progress]');progress.hidden=state.total===undefined;progress.max=Math.max(1,state.total||0);progress.value=state.total===0?1:state.loaded||0;
- root.querySelector('[data-watch-retry]').hidden=!['error','model-error','camera','ended'].includes(state.phase);
+ root.querySelector('[data-watch-retry]').hidden=!['approval','error','model-error','camera','stale','ended'].includes(state.phase);
 }

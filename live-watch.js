@@ -2,7 +2,7 @@ import {supabase,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
 import {LiveViewCamera} from './live-view-camera.js?v=20261211showroom2';
-import {directLiveTopic} from './live-broadcast.js?v=20261218approval1';
+import {directLiveTopic} from './live-broadcast.js?v=20261218approval2';
 export class DirectLiveWatch{
  constructor(studio,{onState=()=>{},onCamera=()=>{}}={}){
   Object.assign(this,{studio,onState,onCamera,clientId:crypto.randomUUID(),sessionId:null,userId:null,request:null,channel:null,fastChannel:null,fastTopic:null,busy:false,starting:false,epoch:0,lastKey:null,camera:null,wanted:false});
@@ -12,7 +12,7 @@ export class DirectLiveWatch{
   this.timer=setInterval(()=>{this.requestData();this.progress();void this.refresh();},2200);this.onlineHandler=()=>{this.requestData(true);void this.refresh();};window.addEventListener('online',this.onlineHandler);
   this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، «نمایش همین‌جا» را بزن.');
  }
- emit(phase,label,message='',extra={}){const state={phase,label,message,...extra},key=JSON.stringify(state);if(key!==this.lastState){this.lastState=key;if(this.grid)this.grid.visible=!this.camera;this.onState(state);}}
+ emit(phase,label,message='',extra={}){this.phase=phase;const state={phase,label,message,...extra},key=JSON.stringify(state);if(key!==this.lastState){this.lastState=key;if(this.grid)this.grid.visible=!this.camera;this.onState(state);}}
  standby(){this.studio.externalCameraState=null;this.viewerCamera.reset();const camera=this.studio.camera;camera.position.set(5.2,4.4,6);camera.lookAt(.6,0,-.5);this.viewerCamera.setFov(this.viewerCamera.fov);this.studio.resize();}
  setLensFov(degrees){return this.viewerCamera.setFov(degrees);}
  async requestData(){
@@ -26,12 +26,12 @@ export class DirectLiveWatch{
    const result=found.data?found:await withLiveTimeout(supabase.from('live_view_requests').insert({session_id:sessionId,requester_id:userId,client_id:clientId}).select(fields).single());
    if(result.error)throw result.error;
    if(epoch!==this.epoch){if(result.data)void this.endRequest(result.data.id);return;}
-   this.request=result.data;this.emit('approval','در انتظار تأیید تبلت','روی دستگاه فرستنده «شروع نمایش» را بزن.');
+   this.request=result.data;this.requestSeenAt=performance.now();this.emit('approval','در انتظار تأیید تبلت','روی دستگاه فرستنده «شروع نمایش» را بزن.');
   }catch(error){if(epoch===this.epoch){recordRuntimeError('live-request-create',error);this.emit('error','ارسال درخواست انجام نشد','در حال تلاش مجدد برای ارسال درخواست…');}}
   finally{this.starting=false;}
  }
- async start(sessionId,userId){
-  if(this.wanted&&this.sessionId===sessionId){void this.refresh();return;}
+ async start(sessionId,userId,force=false){
+  if(!force&&this.wanted&&this.sessionId===sessionId){void this.refresh();return;}
   const keep=this.wanted&&!!this.lastKey;this.stop(keep);this.wanted=true;this.sessionId=sessionId;this.userId=userId;this.clientId=crypto.randomUUID();this.request=null;this.ended=false;this.approvedHost=null;
   this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.publisher=null;
   this.emit('approval','در حال ارسال درخواست نمایش','منتظر تأیید روی تبلت بمان.');
@@ -62,7 +62,7 @@ export class DirectLiveWatch{
     this.emit('ended','نمایش پایان یافت','برای شروع مجدد، درخواست تازه بفرست.');return;
    }
    if(this.request.status!=='approved'||!this.request.host_client_id){
-    if(Date.now()-Date.parse(this.request.created_at)>300000){this.ended=true;void this.endRequest(this.request.id);this.emit('ended','مهلت درخواست تمام شد','درخواست تازه بفرست.');return;}
+    if(performance.now()-this.requestSeenAt>300000){this.ended=true;void this.endRequest(this.request.id);this.emit('ended','مهلت درخواست تمام شد','درخواست تازه بفرست.');return;}
     this.emit('approval','در انتظار تأیید تبلت','روی دستگاه فرستنده «شروع نمایش» را بزن.');return;
    }
    this.connectApproved(this.request.host_client_id,epoch);
@@ -128,7 +128,7 @@ export class DirectLiveWatch{
   if(this.camera.tracking===false||this.camera.placed===false){this.emit('scanning','اتصال برقرار است؛ مدل‌ها آماده‌اند','فرستنده در حال اسکن یا بازیابی ردیابی محیط است.',{loaded,total});return;}
   this.emit('connected','نمایش زنده برقرار است',total?'همهٔ مدل‌ها بارگذاری شدند.':'اتصال برقرار است؛ صحنهٔ فرستنده خالی است.',{loaded,total});
  }
- async retry(){if(!this.sessionId)return;if(this.ended){const id=this.sessionId,user=this.userId;this.stop();return this.start(id,user);}await this.requestData();await this.refresh();}
+ async retry(){if(!this.sessionId)return;if(this.ended||(this.request&&['approval','stale','camera'].includes(this.phase)))return this.start(this.sessionId,this.userId,true);await this.requestData();await this.refresh();}
  stop(keep=false){if(this.request?.id)void this.endRequest(this.request.id);this.request=null;this.approvedHost=null;this.ended=false;this.subscribed=false;this.wanted=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;this.sessionId=null;this.publisher=null;this.lastTransforms=null;if(!keep){this.lastKey=null;this.camera=null;this.studio.clear();this.standby();}if(this.fastChannel)void supabase.removeChannel(this.fastChannel);this.fastChannel=null;if(!keep)this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، «نمایش همین‌جا» را بزن.');return Promise.resolve();}
  destroy(){const closing=this.stop();clearInterval(this.timer);window.removeEventListener('online',this.onlineHandler);this.viewerCamera.dispose();this.grid.removeFromParent();this.grid.geometry.dispose();this.grid.material.dispose();return closing;}
 }

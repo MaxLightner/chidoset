@@ -1,5 +1,5 @@
 import {supabase,publishLiveScene,publishLiveCamera,withLiveTimeout} from './chido-cloud.js';
-import {directLiveTopic} from './live-broadcast.js?v=20261218approval1';
+import {directLiveTopic} from './live-broadcast.js?v=20261218approval2';
 // The tablet cannot publish until it atomically claims a persisted viewer request.
 export class DirectLiveHost{
  constructor({getStudio,getMember,getSession,ensureSession,onConnection=()=>{}}){
@@ -35,7 +35,7 @@ export class DirectLiveHost{
  broadcastTransforms(state){this.send('transforms',state);}
  broadcastScene(state){if(JSON.stringify(state).length<180000)this.send('scene',state);}
  async readRequests(id){
-  const {data,error}=await withLiveTimeout(supabase.from('live_view_requests').select('id,requester_id,status,host_client_id,created_at').eq('session_id',id).in('status',['requested','approved']).order('created_at',{ascending:true}));
+  const {data,error}=await withLiveTimeout(supabase.from('live_view_requests').select('id,requester_id,status,host_client_id,created_at').eq('session_id',id).in('status',['requested','approved']).order('created_at',{ascending:true}).order('id',{ascending:true}));
   if(error)throw error;
   return data||[];
  }
@@ -74,10 +74,24 @@ export class DirectLiveHost{
    this.connect(session.id);
    const rows=await this.readRequests(session.id);
    if(epoch!==this.epoch||this.sessionId!==session.id||this.getMember()?.user?.id!==owner)return;
-   this.approved=new Set(rows.filter(r=>r.status==='approved'&&r.host_client_id===this.clientId&&!this.ending.has(r.id)).map(r=>r.id));
-   const other=rows.some(r=>r.status==='approved'&&r.host_client_id!==this.clientId);
-   this.pending=other?null:rows.find(r=>r.status==='requested'&&!r.host_client_id&&Date.now()-Date.parse(r.created_at)<300000)||null;
+   // Server order decides the newest approval, never the tablet's wall clock.
+   const approvals=rows.filter(r=>r.status==='approved'&&r.host_client_id);
+   const latest=approvals.at(-1);
+   this.approved=new Set(latest?.host_client_id===this.clientId?approvals.filter(r=>r.host_client_id===this.clientId&&!this.ending.has(r.id)).map(r=>r.id):[]);
+   // A request is independent of previous tablet IDs. Always show the newest pending request.
+   this.pending=rows.filter(r=>r.status==='requested'&&!r.host_client_id).at(-1)||null;
    this.render();
+   if(this.approved.size){
+    // Close only the older approvals observed in this read; never close a concurrently created approval.
+    const superseded=approvals.filter(r=>r.host_client_id!==this.clientId).map(r=>r.id);
+    if(superseded.length){
+     try{
+      const {error}=await withLiveTimeout(supabase.from('live_view_requests').update({status:'ended'}).eq('session_id',session.id).in('id',superseded).eq('status','approved'));
+      if(error)throw error;
+     }catch(error){console.warn('Superseded live approval cleanup will retry',error);}
+    }
+   }
+   if(epoch!==this.epoch||this.sessionId!==session.id||this.getMember()?.user?.id!==owner)return;
    if(!this.isAllowed(session.id)){this.onConnection('idle');return;}
    const now=Date.now();if(now-this.lastSnapshotAt<1200)return;this.lastSnapshotAt=now;
    const scene=this.packet({...studio.exportLiveState(),timestamp:now}),camera=this.packet(studio.cameraSnapshot());
