@@ -60,7 +60,7 @@ function installCss(){
  const style=el('style');style.id='chido-kalite-preview-css';style.textContent=`
  .chido-kalite-preview{display:flex;flex-direction:column;gap:5px;width:min(calc(50vw - 20px), 418px);max-width:100%;min-width:0;direction:rtl;color:#415547}
  .chido-kalite-tabs{display:flex;gap:3px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;min-width:0;border-bottom:1px solid #d3c9b8;align-items:stretch}
- .chido-kalite-tabs>button{flex:0 0 auto;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:#415547;font:inherit;font-size:13px!important;white-space:nowrap;padding:5px 9px!important;min-height:28px!important;cursor:pointer}
+ .chido-kalite-tabs>button{flex:0 0 auto;border:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;background:transparent;color:#415547;font:inherit;font-size:16px!important;white-space:nowrap;padding:3px 7px!important;min-height:28px!important;cursor:pointer}
  .chido-kalite-tabs>button[aria-selected=true]{background:#e3ecdf;border-bottom-color:#39805f;color:#295441;font-weight:600}
  .chido-kalite-swatches{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;direction:rtl;min-width:0;padding:3px 1px 5px;touch-action:pan-x;cursor:grab;overscroll-behavior-x:contain}
  .chido-kalite-swatches:active{cursor:grabbing}
@@ -68,7 +68,7 @@ function installCss(){
  .chido-kalite-swatch[aria-pressed=true]{border-color:#39805f;background:#d5e8d9}
  .chido-kalite-swatch.pending{border-color:#bd984b}
  .chido-kalite-swatch canvas,.chido-kalite-swatch img{width:100%;height:100%;display:block;object-fit:cover;border-radius:3px;pointer-events:none}
- .chido-kalite-note{font-size:13px;line-height:1.3;color:#59725c}.chido-kalite-note[hidden]{display:none!important}
+ .chido-kalite-note{font-size:16px;line-height:1.3;color:#59725c}.chido-kalite-note[hidden]{display:none!important}
  @media(max-width:600px){.chido-kalite-preview{width:min(calc(100vw - 22px), 418px)}}
  `;
  document.head.append(style);
