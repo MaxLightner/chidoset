@@ -2,7 +2,7 @@ import {supabase,withLiveTimeout} from './chido-cloud.js';
 import {recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
 import {LiveViewCamera} from './live-view-camera.js?v=20261211showroom2';
-import {directAccountTopic} from './live-broadcast.js?v=20261218direct3';
+import {directAccountTopic} from './live-broadcast.js?v=20261219live5';
 const command=(client,action,request=null)=>withLiveTimeout(supabase.rpc('chido_direct_live',{p_role:'site',p_client:client,p_action:action,p_request:request,p_scene:null,p_camera:null})).then(({data,error})=>{if(error)throw error;return data;});
 export class DirectLiveWatch{
  constructor(studio,{onState=()=>{},onCamera=()=>{}}={}){
@@ -24,10 +24,16 @@ export class DirectLiveWatch{
   this.emit('approval','در حال ارسال درخواست نمایش','منتظر تأیید روی تبلت بمان.');
   await this.refresh();
  }
- disconnect(){if(this.fastChannel)void supabase.removeChannel(this.fastChannel);this.fastChannel=null;this.approvedHost=null;this.subscribed=false;}
+ retireChannel(){
+  const old=this.fastChannel;this.fastChannel=null;this.subscribed=false;
+  if(old)this.retiringChannel=Promise.resolve(supabase.removeChannel(old)).catch(error=>console.warn('Watch channel cleanup',error)).finally(()=>{this.retiringChannel=null;});
+ }
+ disconnect(){this.retireChannel();this.approvedHost=null;}
  connectApproved(host,request){
-  if(this.approvedHost===host&&this.sessionId===request&&this.fastChannel)return;
-  this.disconnect();this.viewerCamera.reset();this.sessionId=request;this.approvedHost=host;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.camera=null;this.lastTransforms=null;this.snapshotSeq=-1;
+  if(this.approvedHost!==host||this.sessionId!==request){
+   this.disconnect();this.viewerCamera.reset();this.sessionId=request;this.approvedHost=host;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.camera=null;this.lastTransforms=null;this.snapshotSeq=-1;
+  }
+  if(this.fastChannel||this.retiringChannel)return;
   const epoch=this.epoch;
   const channel=supabase.channel(directAccountTopic(request),{config:{private:true}});
   this.fastChannel=channel;
@@ -35,7 +41,7 @@ export class DirectLiveWatch{
   channel.on('broadcast',{event:'pose'},m=>{if(current())this.applyCamera(m.payload);})
    .on('broadcast',{event:'transforms'},m=>{if(current())this.applyTransforms(m.payload);})
    .on('broadcast',{event:'scene'},m=>{if(current())this.applyScene(m.payload);})
-   .subscribe(status=>{if(current()){this.subscribed=status==='SUBSCRIBED';if(this.subscribed)void this.refresh();}});
+   .subscribe((status,err)=>{ if(!current())return; if(status==='SUBSCRIBED'){this.subscribed=true;void this.refresh();return;} if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){console.warn('Direct watch channel error',status,err);this.retireChannel();} });
  }
  async refresh(){
   if(!this.userId||this.busy||this.destroyed||navigator.onLine===false)return;
@@ -61,7 +67,7 @@ export class DirectLiveWatch{
    this.ended=false;this.connectApproved(row.device_client,row.request_id);
    if(row.snapshot_seq!==this.snapshotSeq){
     this.snapshotSeq=row.snapshot_seq;if(row.scene_state)this.applyScene(row.scene_state);
-    if(row.camera_state)this.applyCamera(row.camera_state,true);
+    if(row.camera_state)this.applyCamera(row.camera_state,false);
    }
    this.progress();
   }catch(error){if(epoch===this.epoch){recordRuntimeError('direct-watch-read',error);if(this.wanted)this.emit(this.lastKey?'stale':'error','در انتظار اتصال؛ آخرین صحنه حفظ شد','همگام‌سازی خودکار ادامه پیدا می‌کند.');}}

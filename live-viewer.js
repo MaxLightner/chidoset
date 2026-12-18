@@ -1,5 +1,5 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261218direct3';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218direct3';
+import {DirectLiveWatch} from './live-watch.js?v=20261219live5';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261219live5';
 import {Studio} from './scene.js?v=20261213material22';
 import {supabase,getMembership} from './chido-cloud.js';
 const $=selector=>document.querySelector(selector);
