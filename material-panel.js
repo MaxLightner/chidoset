@@ -1,4 +1,4 @@
-import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=20261212font16';
+import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=20261219kalite1';
 import {refreshCloudMaterialsV3} from './chido-cloud.js';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=20261217pick3';
@@ -33,16 +33,14 @@ export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=
    try{const ok=await applyTracked(studio,slotIndex,source?{source}:null,mesh);if(ticket===serial&&!ok&&host.isConnected)notify('متریال قابل تغییر نیست');return ok;}
    catch(e){if(ticket===serial&&host.isConnected)notify(e?.message||'تکسچر بارگذاری نشد');return false;}
   };
-  function paint(){
-   const palettes=buildMaterialPalettes(role,listCloudMaterialFamilies(role),materialPresets(role));
-   const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
-   host.replaceChildren();
-   mountMaterialPalette(host,mesh,slotIndex,palettes,ROLE_LABELS[role],{chosen,onSelect:apply,onReset:()=>void apply(null)});
-  }
-  paint();
-  void refreshCloudMaterialsV3().then(()=>{
-   if(activePanels.get(host)===panel&&host.isConnected&&studio.selected===mesh&&!serial&&!host.contains(document.activeElement))paint();
-  }).catch(error=>console.warn('Kalite refresh unavailable',error));
+  const palettes=()=>buildMaterialPalettes(role,listCloudMaterialFamilies(role),materialPresets(role));
+  const chosen=mesh.userData.materialSlotStyles?.[slotIndex]?.source;
+  const view=mountMaterialPalette(host,mesh,slotIndex,palettes(),ROLE_LABELS[role],{chosen,onSelect:apply});
+  const current=()=>activePanels.get(host)===panel&&host.isConnected;
+  // Always request the current catalogue on open, regardless of focus, selection or model sync.
+  if(navigator.onLine!==false)void refreshCloudMaterialsV3({onCatalog:()=>{if(current())view.update(palettes());}})
+   .then(()=>{if(current())view.update(palettes());})
+   .catch(error=>{if(current())view.status('دریافت کالیته‌ها ناموفق بود؛ پنل را دوباره باز کنید.');console.warn('Kalite refresh unavailable',error);});
   return;
  }
  const escape=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

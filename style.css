@@ -1796,3 +1796,12 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 
 #overlay #liveConnectionStatus:not([hidden]){position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));max-width:calc(100% - 24px);padding:6px 12px;background:#fffdf4e8;color:#725921;border-radius:8px;font-size:16px;pointer-events:none;z-index:65;text-align:center}
 #overlay #liveConnectionStatus[hidden]{display:none!important}
+
+/* Kalite popover: never exceed half the viewport on tablets and desktop. */
+#overlay .object-quick .quick-material-popover{max-width:min(50vw,calc(100vw - 155px));padding:4px 6px;box-sizing:border-box}
+#overlay .quick-material-popover #arMaterialRailBody{max-width:100%;min-width:0;width:max-content}
+@media(max-width:600px){
+ #overlay .object-quick .quick-material-popover:has(.chido-kalite-preview){position:fixed!important;left:6px;right:6px;top:auto;bottom:60px;width:auto;max-width:calc(100vw - 12px);border-radius:9px;border-left:1px solid #d7cbbc}
+ #overlay .quick-material-popover:has(.chido-kalite-preview) #arMaterialRailBody{width:100%}
+ #overlay .quick-material-popover .chido-kalite-preview{width:100%}
+}

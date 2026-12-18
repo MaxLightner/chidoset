@@ -451,10 +451,13 @@ async function signCatalogAssets(values, {strict=false}={}) {
 }
 
 let pendingKalite=null;
-export function refreshCloudMaterialsV3(){
+const kaliteListeners=new Set();
+function notifyKaliteCatalog(){for(const listener of kaliteListeners){try{listener();}catch(error){console.warn('Kalite panel update failed',error);}}}
+export function refreshCloudMaterialsV3({onCatalog}={}){
+  if(onCatalog)kaliteListeners.add(onCatalog);
   if(pendingKalite)return pendingKalite;
   pendingKalite=(async()=>{
-    const {registerCloudMaterials}=await import('./cloud-product-registry.js');
+    const {registerCloudMaterials,catalogAssetURL,listCloudMaterialFamilies}=await import('./cloud-product-registry.js');
     const membership=await getMembership({offlineAware:true});
     if(!membership)throw Error('دریافت حساب برای به‌روزرسانی کالیته‌ها انجام نشد.');
     const [f,l]=await Promise.all([
@@ -467,24 +470,9 @@ export function refreshCloudMaterialsV3(){
     const families=(f.data||[]).filter(family=>family.scope==='shared'
       ? (family.show_all_companies===true || allowed.has(family.id))
       : family.scope==='company'&&family.owner_company_id===membership.company_id);
-    const resolve=await signCatalogAssets(families.flatMap(family=>[
-      family.palette_path,family.normal_path,family.roughness_path,family.material_json_path,
-      ...visibleSwatches(family).flatMap(sw=>[sw.albedo_path,sw.thumb_path,sw.legacy_albedo_path,sw.legacy_thumb_path])
-    ]),{strict:true});
-    // Only read JSON files referenced by an authorized family; no arbitrary JSON storage URLs.
-    const withJson=await Promise.all(families.map(async family=>{
-      if(!family.material_json_path)return family;
-      const url=resolve(family.material_json_path);if(!url)return family;
-      try{
-        const u=new URL(url,location.href);if(family.material_json_hash)u.searchParams.set('v',family.material_json_hash);
-        const response=await fetch(u.href,{cache:'no-store'});if(!response.ok)throw Error('Kalite JSON unavailable');
-        const json=await response.json();
-        if(json.schema!==1||json.code!==family.code||json.kind!==family.kind||!Array.isArray(json.slots)||json.slots.length!==Number(json.count)||json.slots.length>100||!json.settings)throw Error('Invalid Kalite JSON');
-        if(json.slots.some((slot,i)=>slot.slot!==i+1||slot.code!==family.code+'-'+String(i+1).padStart(2,'0')||!/^#[0-9a-f]{6}$/i.test(slot.hex)))throw Error('Invalid Kalite slots');
-        return {...family,kalite_json:json};
-      }catch(error){console.warn('Kalite JSON unavailable:',family.code,error);return family;}
-    }));
-    const signedFamilies=withJson.map(family=>({
+    // Metadata only. Private URLs are signed on demand by fetchAsset, not in a batch.
+    const resolve=value=>{const path=assetPath(value);return bundledAsset(path)?path:'';};
+    const signedRows=rows=>rows.map(family=>({
       ...family,normal_url:resolve(family.normal_path),roughness_url:resolve(family.roughness_path),
       palette_url:resolve(family.palette_path),
       material_swatches:visibleSwatches(family).map(sw=>({
@@ -492,12 +480,40 @@ export function refreshCloudMaterialsV3(){
         thumb_url:resolve(sw.thumb_path)||resolve(sw.legacy_thumb_path)||resolve(sw.albedo_path)||resolve(sw.legacy_albedo_path)
       }))
     }));
-    const current=await getMembership({offlineAware:true});if(!current||current.company_id!==membership.company_id||current.user.id!==membership.user.id)throw Error('حساب کالیته‌ها تغییر کرده است.');
     const owner=membership.company_id+':'+membership.user.id;
+    const assertAccount=async()=>{const {data,error}=await supabase.auth.getSession();if(error||data?.session?.user?.id!==membership.user.id)throw Error('حساب کالیته‌ها تغییر کرده است.');};
+    await assertAccount();
+    // Database rows carry the same committed settings as the manifest. Publish the tabs immediately.
+    const cacheSnapshot=async rows=>{try{
+      const {cacheMaterialSnapshot,assetIdentity}=await import('./offline-store.js');
+      const keys=new Set();for(const f of listCloudMaterialFamilies())for(const url of [f.paletteUrl,f.normalUrl,f.roughnessUrl,...f.swatches.flatMap(s=>[s.albedoUrl,s.thumbUrl])]){const key=assetIdentity(url);if(key)keys.add(key);}
+      await cacheMaterialSnapshot(owner,rows,[...keys]);
+    }catch(error){console.warn('Palette cache save failed',error);}};
+    const metadata=signedRows(families);
+    registerCloudMaterials(metadata,{owner,preserveUnavailable:true});
+    await cacheSnapshot(metadata);
+    notifyKaliteCatalog();
+    // Only read JSON files referenced by an authorized family; no arbitrary JSON storage URLs.
+    const withJson=await Promise.all(families.map(async family=>{
+      if(!family.material_json_path)return family;
+      const url=catalogAssetURL('',family.material_json_path,family.material_json_hash);if(!url)return family;
+      try{
+        const u=new URL(url,location.href);if(family.material_json_hash)u.searchParams.set('v',family.material_json_hash);
+        const {fetchAsset}=await import('./model-asset-cache.js?v=20261214sync28');
+        const response=await fetchAsset(u.href,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('Kalite JSON unavailable');
+        const json=await response.json();
+        if(json.schema!==1||json.code!==family.code||json.kind!==family.kind||!Array.isArray(json.slots)||json.slots.length!==Number(json.count)||json.slots.length>100||!json.settings)throw Error('Invalid Kalite JSON');
+        if(json.slots.some((slot,i)=>slot.slot!==i+1||slot.code!==family.code+'-'+String(i+1).padStart(2,'0')||!/^#[0-9a-f]{6}$/i.test(slot.hex)))throw Error('Invalid Kalite slots');
+        return {...family,kalite_json:json};
+      }catch(error){console.warn('Kalite JSON unavailable:',family.code,error);return family;}
+    }));
+    const signedFamilies=signedRows(withJson);
+    await assertAccount();
     registerCloudMaterials(signedFamilies,{owner,preserveUnavailable:true});
-    try{const {cacheMaterialSnapshot,assetIdentity}=await import('./offline-store.js');const {listCloudMaterialFamilies}=await import('./cloud-product-registry.js');const keys=new Set();for(const f of listCloudMaterialFamilies())for(const url of [f.paletteUrl,f.normalUrl,f.roughnessUrl,...f.swatches.flatMap(s=>[s.albedoUrl,s.thumbUrl])]){const key=assetIdentity(url);if(key)keys.add(key);}await cacheMaterialSnapshot(owner,signedFamilies,[...keys]);}catch(error){console.warn('Palette cache save failed',error);}
+    notifyKaliteCatalog();
+    await cacheSnapshot(signedFamilies);
     return signedFamilies;
-  })().finally(()=>{pendingKalite=null;});
+  })().finally(()=>{pendingKalite=null;kaliteListeners.clear();});
   return pendingKalite;
 }
 

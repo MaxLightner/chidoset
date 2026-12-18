@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
 import {DirectLiveHost} from './live-approval-host.js?v=20261218direct3';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261217pick3';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261219kalite1';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261217pick3';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261218direct3';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261219kalite1';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -639,7 +639,8 @@ async function refreshCloudSets({force=false}={}){
    cloudSets=sets;demoLibrary=demo;showroomIndexes=new Set(unified.products.map(p=>Number(p.catalog_index)));catalogOwner=owner;catalogRefreshAt=Date.now();catalogLoadError='';
    repaintOpenCatalog();
    const catalog={sets,demo,unified};
-   try{const saved=await persistAuthorizedCatalog(member,catalog,startedAt);void refreshCloudMaterialsV3().then(()=>{if(ownerKey(cloudMembership)===owner)studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));if(saved&&previous?.owner===owner){const {refreshCachedModelRevisions}=await import('./model-asset-cache.js?v=20261214sync28');const changed=await refreshCachedModelRevisions(previous,saved,unified.products);if(changed.some(p=>!p.updated))toast('بعضی نسخه‌های جدید مدل‌ها هنوز دریافت نشده‌اند.');}}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
+   void refreshCloudMaterialsV3().then(()=>{if(ownerKey(cloudMembership)===owner)studio?.retryMissingMaterials?.();}).catch(error=>console.warn('Independent palette refresh unavailable',error));
+    try{const saved=await persistAuthorizedCatalog(member,catalog,startedAt);if(saved&&previous?.owner===owner){const {refreshCachedModelRevisions}=await import('./model-asset-cache.js?v=20261214sync28');const changed=await refreshCachedModelRevisions(previous,saved,unified.products);if(changed.some(p=>!p.updated))toast('بعضی نسخه‌های جدید مدل‌ها هنوز دریافت نشده‌اند.');}}catch(error){console.warn('Offline catalog persistence failed',error);toast('ذخیره اطلاعات برای استفاده آفلاین انجام نشد.');}
    void flushPresetQueue();
    const set=getActiveCloudSet();if(set){activeCloudLayout=set.layouts.find(x=>x.id===activeCloudLayout?.id)||activeCloudLayout;activeCloudColorway=set.colorways.find(x=>x.id===activeCloudColorway?.id)||activeCloudColorway;}
   }catch(error){
