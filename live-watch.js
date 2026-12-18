@@ -35,7 +35,7 @@ export class DirectLiveWatch{
   channel.on('broadcast',{event:'pose'},m=>{if(current())this.applyCamera(m.payload);})
    .on('broadcast',{event:'transforms'},m=>{if(current())this.applyTransforms(m.payload);})
    .on('broadcast',{event:'scene'},m=>{if(current())this.applyScene(m.payload);})
-   .subscribe(status=>{if(current()){this.subscribed=status==='SUBSCRIBED';if(this.subscribed)void this.refresh();}});
+   .subscribe((status,err)=>{ if(!current())return; if(status==='SUBSCRIBED'){this.subscribed=true;void this.refresh();return;} if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){console.warn('Direct watch channel error',status,err);this.subscribed=false;this.fastChannel=null;this.approvedHost=null;} });
  }
  async refresh(){
   if(!this.userId||this.busy||this.destroyed||navigator.onLine===false)return;
@@ -61,7 +61,7 @@ export class DirectLiveWatch{
    this.ended=false;this.connectApproved(row.device_client,row.request_id);
    if(row.snapshot_seq!==this.snapshotSeq){
     this.snapshotSeq=row.snapshot_seq;if(row.scene_state)this.applyScene(row.scene_state);
-    if(row.camera_state)this.applyCamera(row.camera_state,true);
+    if(row.camera_state)this.applyCamera(row.camera_state,false);
    }
    this.progress();
   }catch(error){if(epoch===this.epoch){recordRuntimeError('direct-watch-read',error);if(this.wanted)this.emit(this.lastKey?'stale':'error','در انتظار اتصال؛ آخرین صحنه حفظ شد','همگام‌سازی خودکار ادامه پیدا می‌کند.');}}
