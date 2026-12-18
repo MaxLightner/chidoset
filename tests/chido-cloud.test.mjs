@@ -7,28 +7,28 @@ import {dirname,join} from 'node:path';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const read=name=>readFileSync(join(root,name),'utf8');
 
-test('guest viewer follows the host tracked pose without requesting camera or AR access',()=>{
- const html=read('guest.html'),js=read('guest.js'),watch=read('live-watch.js');
- assert.match(html,/guest\.js/);
- assert.doesNotMatch(html,/<video\b/i);
- assert.doesNotMatch(js,/getUserMedia|requestSession\s*\(|startAR\s*\(/);
- assert.match(js,/authenticateGuest\(token\)/);
+test('same-account dashboard follows the host tracked pose; guest QR is disabled',()=>{
+ const html=read('live-viewer.html'),js=read('live-viewer.js'),watch=read('live-watch.js');
+ assert.match(html,/live-viewer\.js/);
+ assert.doesNotMatch(html,/<video\b|shareQr/i);
+ assert.doesNotMatch(js,/getUserMedia|requestSession\s*\(|startAR\s*\(|authenticateGuest/);
  assert.match(js,/DirectLiveWatch/);
- assert.match(watch,/this\.request\.status!=='approved'/);
+ assert.match(watch,/row\.status!=='approved'/);
  assert.match(watch,/this\.viewerCamera\.setPose\(state\)/);
  assert.match(read('live-view-camera.js'),/setFov\(degrees\)/);
  assert.doesNotMatch(read('live-view-camera.js'),/sceneOverviewBounds|viewer-tablet-position/);
- assert.match(watch,/live_session_scenes/);
- assert.match(watch,/live_session_cameras/);
+ assert.match(watch,/row\.scene_state/);
+ assert.match(watch,/row\.camera_state/);
  assert.match(js,/studio\.events\?\.abort\(\)/);
+ assert.match(read('guest.html'),/نمایش مهمان غیرفعال است/);
 });
 
 test('the host shares scene and camera state, not a screen or camera stream',()=>{
- const app=read('app.js'),cloud=read('chido-cloud.js'),studio=read('studio.js');
- assert.match(app,/createLiveSession\(/);
+ const app=read('app.js'),cloud=read('chido-cloud.js'),studio=read('studio.js'),host=read('live-approval-host.js');
+ assert.doesNotMatch(app,/createLiveSession\(/);
  assert.match(app,/studio\.cameraSnapshot\(\)/);
- assert.match(read('live-approval-host.js'),/publishLiveCamera\(/);
- assert.match(app,/publishLiveScene\(/);
+ assert.match(host,/studio\.exportLiveState\(\)/);
+ assert.match(host,/command\(client,'publish',id,scene,camera\)/);
  assert.match(studio,/cameraSnapshot\(\)/);
  assert.match(studio,/applyExternalCameraState\(state\)/);
  assert.match(studio,/this\.onFrame\?\.\(time,frame\)/);
