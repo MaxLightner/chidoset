@@ -1,7 +1,7 @@
 import {supabase,withLiveTimeout} from './chido-cloud.js';
 import {recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
-import {LiveViewCamera} from './live-view-camera.js?v=20261211showroom2';
+import {LiveViewCamera} from './live-view-camera.js?v=20261219live7';
 import {directAccountTopic} from './live-broadcast.js?v=20261219live5';
 const command=(client,action,request=null)=>withLiveTimeout(supabase.rpc('chido_direct_live',{p_role:'site',p_client:client,p_action:action,p_request:request,p_scene:null,p_camera:null})).then(({data,error})=>{if(error)throw error;return data;});
 export class DirectLiveWatch{
