@@ -1,4 +1,5 @@
 import {authStorage} from './auth-storage.js';
+import {createKaliteTransport} from './kalite-network.js';
 import {configureTelemetry} from './telemetry.js';
 import { createClient } from './vendor/supabase-js-2.119.0.mjs';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, CHIDO_API_URL } from './backend-config.js';
@@ -17,6 +18,24 @@ export const supabase = globalThis[cloudClientKey] ??= createClient(SUPABASE_URL
     storageKey: cloudStorageKey
   }
 });
+
+function storedCloudSession(){
+ try{const raw=authStorage('chido-auth-v1').getItem(cloudStorageKey);if(!raw)return null;const value=JSON.parse(raw);return value?.currentSession||value?.session||value;}catch{return null;}
+}
+const kaliteTransport=createKaliteTransport({
+ baseUrl:SUPABASE_URL,apiKey:SUPABASE_PUBLISHABLE_KEY,storedSession:storedCloudSession,
+ getSession:()=>supabase.auth.getSession(),refreshSession:session=>supabase.auth.refreshSession(session)
+});
+// Storage URL signing follows server authorization. No token or password is
+// exposed and no extra session validation is required for an already logged-in account.
+export async function signKaliteAsset(path){
+ if(typeof path!=='string'||!path.startsWith('materials/')||path.includes('..'))throw Error('مسیر کالیته معتبر نیست.');
+ const data=await kaliteTransport.json('/storage/v1/object/sign/chido-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:3600}});
+ const value=data.signedURL||data.signedUrl;if(!value)throw Error('لینک فایل کالیته دریافت نشد.');
+ const url=new URL(value.startsWith('/object/')?'/storage/v1'+value:value.startsWith('object/')?'/storage/v1/'+value:value,SUPABASE_URL);
+ if(url.origin!==new URL(SUPABASE_URL).origin||url.pathname!=='/storage/v1/object/sign/chido-assets/'+path.split('/').map(encodeURIComponent).join('/'))throw Error('لینک فایل کالیته معتبر نیست.');
+ return url.href;
+}
 
 async function api(path, { body, token, method = 'POST' } = {}) {
   const headers = { apikey: SUPABASE_PUBLISHABLE_KEY };
@@ -450,22 +469,22 @@ async function signCatalogAssets(values, {strict=false}={}) {
   return value=>{const path=assetPath(value);return bundledAsset(path)?path:(signed.get(path)||'');};
 }
 
-let pendingKalite=null;
-const kaliteListeners=new Set();
-function notifyKaliteCatalog(){for(const listener of kaliteListeners){try{listener();}catch(error){console.warn('Kalite panel update failed',error);}}}
-export function refreshCloudMaterialsV3({onCatalog}={}){
-  if(onCatalog)kaliteListeners.add(onCatalog);
-  if(pendingKalite)return pendingKalite;
-  pendingKalite=(async()=>{
+let kaliteRequest=0;
+export function refreshCloudMaterialsV3({membership:knownMembership=null,onCatalog}={}){
+  const request=++kaliteRequest,startedAt=Date.now();
+  // Each panel open independently reads the latest catalogue.
+  const run=(async()=>{
     const {registerCloudMaterials,catalogAssetURL,listCloudMaterialFamilies}=await import('./cloud-product-registry.js');
-    const membership=await getMembership({offlineAware:true});
-    if(!membership)throw Error('دریافت حساب برای به‌روزرسانی کالیته‌ها انجام نشد.');
-    const [f,l]=await Promise.all([
-      supabase.from('material_families').select(familyFields).eq('active',true),
-      supabase.from('company_materials').select('family_id').eq('company_id',membership.company_id)
+    const membership=knownMembership||await getMembership({offlineAware:true});
+    if(!membership?.user?.id||!membership.company_id)throw Error('حساب فعال در دسترس نیست.');
+    const userId=membership.user.id;
+    const query=(path,params)=>kaliteTransport.json('/rest/v1/'+path+'?'+new URLSearchParams(params),{userId});
+    const [familyRows,links]=await Promise.all([
+      query('material_families',{select:familyFields,active:'eq.true'}),
+      query('company_materials',{select:'family_id',company_id:'eq.'+membership.company_id})
     ]);
-    if(f.error)throw f.error;
-    if(l.error)throw l.error;
+    if(!Array.isArray(familyRows)||!Array.isArray(links))throw Error('فهرست کالیته‌های سرور معتبر نیست.');
+    const f={data:familyRows},l={data:links};
     const allowed=new Set((l.data||[]).map(link=>link.family_id));
     const families=(f.data||[]).filter(family=>family.scope==='shared'
       ? (family.show_all_companies===true || allowed.has(family.id))
@@ -481,18 +500,21 @@ export function refreshCloudMaterialsV3({onCatalog}={}){
       }))
     }));
     const owner=membership.company_id+':'+membership.user.id;
-    const assertAccount=async()=>{const {data,error}=await supabase.auth.getSession();if(error||data?.session?.user?.id!==membership.user.id)throw Error('حساب کالیته‌ها تغییر کرده است.');};
-    await assertAccount();
+    const current=()=>request===kaliteRequest;
+    const assertAccount=()=>{if(kaliteTransport.currentUser()!==userId)throw Error('نشست حساب فعال تغییر کرده است.');};
+    if(!current())return null;
+    assertAccount();
     // Database rows carry the same committed settings as the manifest. Publish the tabs immediately.
     const cacheSnapshot=async rows=>{try{
       const {cacheMaterialSnapshot,assetIdentity}=await import('./offline-store.js');
       const keys=new Set();for(const f of listCloudMaterialFamilies())for(const url of [f.paletteUrl,f.normalUrl,f.roughnessUrl,...f.swatches.flatMap(s=>[s.albedoUrl,s.thumbUrl])]){const key=assetIdentity(url);if(key)keys.add(key);}
-      await cacheMaterialSnapshot(owner,rows,[...keys]);
+      await cacheMaterialSnapshot(owner,rows,[...keys],startedAt);
     }catch(error){console.warn('Palette cache save failed',error);}};
     const metadata=signedRows(families);
     registerCloudMaterials(metadata,{owner,preserveUnavailable:true});
+    onCatalog?.();
+    globalThis.dispatchEvent?.(new Event('chido-kalite-catalog'));
     await cacheSnapshot(metadata);
-    notifyKaliteCatalog();
     // Only read JSON files referenced by an authorized family; no arbitrary JSON storage URLs.
     const withJson=await Promise.all(families.map(async family=>{
       if(!family.material_json_path)return family;
@@ -508,13 +530,15 @@ export function refreshCloudMaterialsV3({onCatalog}={}){
       }catch(error){console.warn('Kalite JSON unavailable:',family.code,error);return family;}
     }));
     const signedFamilies=signedRows(withJson);
-    await assertAccount();
+    if(!current())return null;
+    assertAccount();
     registerCloudMaterials(signedFamilies,{owner,preserveUnavailable:true});
-    notifyKaliteCatalog();
+    onCatalog?.();
+    globalThis.dispatchEvent?.(new Event('chido-kalite-catalog'));
     await cacheSnapshot(signedFamilies);
     return signedFamilies;
-  })().finally(()=>{pendingKalite=null;kaliteListeners.clear();});
-  return pendingKalite;
+  })();
+  return run;
 }
 
 export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,sets=[],includeMaterials=true}={}) {
@@ -531,7 +555,7 @@ export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,
   const products=membership?showroomProducts(p.data||[],{companyId:membership.company_id,companyCode:membership.company?.code,sets}):p.data||[];
   const [resolve,materials]=await Promise.all([
     signCatalogAssets(products.flatMap(row=>[row.live_glb_path||row.asset_path,row.live_thumb_path,row.thumbnail_path])),
-    includeMaterials?refreshCloudMaterialsV3().catch(error=>{console.warn('CHIDO material catalog unavailable',error);return null;}):Promise.resolve(null)
+    includeMaterials?refreshCloudMaterialsV3({membership}).catch(error=>{console.warn('CHIDO material catalog unavailable',error);return null;}):Promise.resolve(null)
   ]);
   const rows=products.map(row=>({
     ...row,asset_url:resolve(row.live_glb_path||String(row.asset_path||'')),

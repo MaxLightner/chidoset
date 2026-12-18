@@ -21,10 +21,11 @@ export async function fetchAsset(url,options={}){
   if(!identity||response&&![400,401,403].includes(response.status))return response;
   if(globalThis.navigator?.onLine===false)return response||new Response('Internet required',{status:503});
   const prefix='/storage/v1/object/sign/chido-assets/',path=decodeURIComponent(u.pathname.slice(prefix.length));
-  const {supabase}=await import('./chido-cloud.js');
-  const {data,error}=await supabase.storage.from('chido-assets').createSignedUrl(path,3600);
-  if(error||!data?.signedUrl)return response||new Response('Asset unavailable',{status:403});
-  const fresh=new URL(data.signedUrl);
+  const {supabase,signKaliteAsset}=await import('./chido-cloud.js');
+  let signedUrl;
+  if(path.startsWith('materials/'))signedUrl=await signKaliteAsset(path);
+  else{const {data,error}=await supabase.storage.from('chido-assets').createSignedUrl(path,3600);if(error||!data?.signedUrl)return response||new Response('Asset unavailable',{status:403});signedUrl=data.signedUrl;}
+  const fresh=new URL(signedUrl);
   if(fresh.origin!==u.origin||fresh.pathname!==u.pathname)return response||new Response('Asset unavailable',{status:403});
   if(u.searchParams.has('v'))fresh.searchParams.set('v',u.searchParams.get('v'));
   return fetch(fresh.href,{...options,cache:'no-store'});
@@ -35,10 +36,13 @@ export async function fetchAsset(url,options={}){
   throw error;
  }
  if(hit&&response.status>=500)return hit;
- if(cache&&key&&response.ok&&!/text\/html/i.test(response.headers.get('Content-Type')||'')){
+ if(identity&&globalThis.caches&&response.ok&&!/text\/html/i.test(response.headers.get('Content-Type')||'')){
   try{
    const current=await validRecord(undefined,getDevice());
-   if(current?.owner===record.owner&&current.cacheName===record.cacheName&&current.assetKeys?.includes(identity))await cache.put(key,response.clone());
+   if(current?.owner&&(!record||current.owner===record.owner&&current.cacheName===record.cacheName)&&current.assetKeys?.includes(identity)){
+    const destination=cache||await caches.open(current.cacheName);
+    await destination.put(key||privateCacheKey(identity,globalThis.location.origin),response.clone());
+   }
   }catch(error){console.warn('Private asset cache write failed',error);}
  }
  return response;

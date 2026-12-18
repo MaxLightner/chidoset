@@ -1803,5 +1803,8 @@ body .page-heading .back{display:inline-flex!important;align-items:center;justif
 @media(max-width:600px){
  #overlay .object-quick .quick-material-popover:has(.chido-kalite-preview){position:fixed!important;left:6px;right:6px;top:auto;bottom:60px;width:auto;max-width:calc(100vw - 12px);border-radius:9px;border-left:1px solid #d7cbbc}
  #overlay .quick-material-popover:has(.chido-kalite-preview) #arMaterialRailBody{width:100%}
- #overlay .quick-material-popover .chido-kalite-preview{width:100%}
+ #overlay .quick-material-popover .chido-kalite-preview{width:100%;max-width:100%}
 }
+
+/* Small label tabs are a deliberate exception to general 16px app typography. */
+#overlay .object-quick .quick-material-popover:has(.chido-kalite-preview){padding:3px 5px 4px!important}

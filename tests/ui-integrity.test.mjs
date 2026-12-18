@@ -154,7 +154,12 @@ test('saved layouts precede presets and typography is larger',()=>{
  assert.ok(css.includes('body small,body .step'));
  assert.match(css,/body small,body \.step[^{]*\{[^}]*font-size:16px!important/);
  for(const file of ['style.css','cloud.css','room-designer.css','material-panel.css','fabric-palette-preview.js']){
-  for(const [,px] of read(file).matchAll(/font-size:\s*(\d+(?:\.\d+)?)px\b/g)){
+  const source=read(file);
+  for(const match of source.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px\b/g)){
+   const px=match[1];
+   // Compact Kalite tab labels and its optional error note are user-requested exceptions.
+   const line=source.slice(source.lastIndexOf('\n',match.index)+1,match.index);
+   if(file==='fabric-palette-preview.js'&&Number(px)===13&&(/\.chido-kalite-tabs>\[role=tab\]/.test(line)||/\.chido-kalite-note\{/.test(line)))continue;
    assert.ok(Number(px)>=16,file+' contains undersized text at '+px+'px');
   }
  }
