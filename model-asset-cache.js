@@ -158,16 +158,19 @@ export async function loadTextureBlob(url,hash=''){
   const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
   if(hash)u.searchParams.set('v',hash);
   let cache=null,key='';
-  try{if(globalThis.caches&&u.origin===globalThis.location?.origin){cache=await caches.open(PUBLIC_CACHE);key=u.href;}}
+  // Texture identity is the storage object + immutable file hash, never the
+  // temporary signed URL. Cache API can store CORS-readable responses from
+  // Supabase even when the asset host differs from the app's origin.
+  try{if(globalThis.caches){cache=await caches.open(PUBLIC_CACHE);key=textureCacheKey(url,hash);}}
   catch(error){console.warn('CHIDO texture cache unavailable',error);}
-  if(cache){try{const hit=await publicCacheHit(cache,key,TEXTURE_CACHE_NAME,textureCacheKey(url,hash));if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
+  if(cache){try{const hit=await cache.match(key);if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
   const response=await fetchAsset(u.href,{mode:'cors',cache:'default'});
   if(!response.ok)throw Error(response.status===503||globalThis.navigator?.onLine===false?'این تکسچر هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.':'دریافت تکسچر ناموفق بود ('+response.status+')');
   const type=response.headers.get('content-type')||'';
   if(type&&!type.startsWith('image/')&&!type.startsWith('application/octet-stream'))
     throw Error('Invalid texture response');
   const clone=cache?response.clone():null,blob=await response.blob();
-  if(cache&&clone)try{await cache.put(key,clone);await pruneRevisions(cache,key,key);await pruneRevisions(await caches.open(TEXTURE_CACHE_NAME),key,'');}catch(error){console.warn('Texture cache write failed',error);}
+  if(cache&&clone)try{await cache.put(key,clone);await pruneRevisions(cache,key,key);}catch(error){console.warn('Texture cache write failed',error);}
   await finishPrivateRevision(u.href);
   return blob;
 }
