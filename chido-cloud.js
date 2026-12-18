@@ -26,11 +26,32 @@ const kaliteTransport=createKaliteTransport({
  baseUrl:SUPABASE_URL,apiKey:SUPABASE_PUBLISHABLE_KEY,storedSession:storedCloudSession,
  getSession:()=>supabase.auth.getSession(),refreshSession:session=>supabase.auth.refreshSession(session)
 });
-// Storage URL signing follows server authorization. No token or password is
-// exposed and no extra session validation is required for an already logged-in account.
+// The existing signed 30-day device grant is the app's offline sign-in.
+// Use it for the narrowly scoped Kalite endpoint, without requiring a second login.
+async function validKaliteLease(membership=null){
+ if(cloudStorageKey!=='chido-auth-v1')return null;
+ const {validRecord,getDevice,ownerKey}=await import('./offline-store.js?v=20261214sync28');
+ const record=await validRecord(undefined,getDevice());
+ if(!record||membership&&record.owner!==ownerKey(membership))return null;
+ const online=storedCloudSession()?.user?.id;
+ if(online&&online!==record.lease.membership.user.id)return null;
+ return record;
+}
+async function kaliteLeaseRequest(record,action,extra={}){
+ const response=await fetch(SUPABASE_URL+'/functions/v1/chido-kalite',{
+  method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
+  body:JSON.stringify({action,device:record.device,payload:record.grant.payload,signature:record.grant.signature,...extra}),
+  cache:'no-store',signal:typeof globalThis.AbortSignal?.timeout==='function'?AbortSignal.timeout(20000):undefined
+ });
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data)throw Error(data?.error||'سرویس دریافت کالیته HTTP '+response.status);
+ return data;
+}
+// Sign exactly the registered, account-authorized material asset.
 export async function signKaliteAsset(path){
  if(typeof path!=='string'||!path.startsWith('materials/')||path.includes('..'))throw Error('مسیر کالیته معتبر نیست.');
- const data=await kaliteTransport.json('/storage/v1/object/sign/chido-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:3600}});
+ const lease=await validKaliteLease();
+ const data=lease?await kaliteLeaseRequest(lease,'asset',{path}):await kaliteTransport.json('/storage/v1/object/sign/chido-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:3600}});
  const value=data.signedURL||data.signedUrl;if(!value)throw Error('لینک فایل کالیته دریافت نشد.');
  const url=new URL(value.startsWith('/object/')?'/storage/v1'+value:value.startsWith('object/')?'/storage/v1/'+value:value,SUPABASE_URL);
  if(url.origin!==new URL(SUPABASE_URL).origin||url.pathname!=='/storage/v1/object/sign/chido-assets/'+path.split('/').map(encodeURIComponent).join('/'))throw Error('لینک فایل کالیته معتبر نیست.');
@@ -479,7 +500,9 @@ export function refreshCloudMaterialsV3({membership:knownMembership=null,onCatal
     if(!membership?.user?.id||!membership.company_id)throw Error('حساب فعال در دسترس نیست.');
     const userId=membership.user.id;
     const query=(path,params)=>kaliteTransport.json('/rest/v1/'+path+'?'+new URLSearchParams(params),{userId});
-    const [familyRows,links]=await Promise.all([
+    const lease=await validKaliteLease(membership);
+    // No auth.getSession()/getUser() when the existing device lease is valid.
+    const [familyRows,links]=lease?await kaliteLeaseRequest(lease,'catalog').then(data=>[data.families,data.links]):await Promise.all([
       query('material_families',{select:familyFields,active:'eq.true'}),
       query('company_materials',{select:'family_id',company_id:'eq.'+membership.company_id})
     ]);
@@ -501,9 +524,13 @@ export function refreshCloudMaterialsV3({membership:knownMembership=null,onCatal
     }));
     const owner=membership.company_id+':'+membership.user.id;
     const current=()=>request===kaliteRequest;
-    const assertAccount=()=>{if(kaliteTransport.currentUser()!==userId)throw Error('نشست حساب فعال تغییر کرده است.');};
+    const assertAccount=async()=>{
+      if(lease){if((await validKaliteLease(membership))?.owner!==owner)throw Error('حساب فعال تغییر کرده است.');}
+      else if(kaliteTransport.currentUser()!==userId)throw Error('نشست حساب فعال تغییر کرده است.');
+    };
     if(!current())return null;
-    assertAccount();
+    await assertAccount();
+    if(!current())return null;
     // Database rows carry the same committed settings as the manifest. Publish the tabs immediately.
     const cacheSnapshot=async rows=>{try{
       const {cacheMaterialSnapshot,assetIdentity}=await import('./offline-store.js');
@@ -531,7 +558,8 @@ export function refreshCloudMaterialsV3({membership:knownMembership=null,onCatal
     }));
     const signedFamilies=signedRows(withJson);
     if(!current())return null;
-    assertAccount();
+    await assertAccount();
+    if(!current())return null;
     registerCloudMaterials(signedFamilies,{owner,preserveUnavailable:true});
     onCatalog?.();
     globalThis.dispatchEvent?.(new Event('chido-kalite-catalog'));

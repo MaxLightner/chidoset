@@ -17,3 +17,7 @@ verify_jwt = false
 
 [functions.chido-login]
 verify_jwt = false
+
+# Custom device-lease authentication is verified by the Kalite function itself.
+[functions.chido-kalite]
+verify_jwt = false
