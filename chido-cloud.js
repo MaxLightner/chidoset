@@ -47,6 +47,27 @@ async function kaliteLeaseRequest(record,action,extra={}){
  if(!response.ok||!data)throw Error(data?.error||'سرویس دریافت کالیته HTTP '+response.status);
  return data;
 }
+// Direct display is scoped to the already signed-in device, including offline
+// membership. The server validates the signed grant and current account access.
+export const storedLiveSession=storedCloudSession;
+export async function deviceLiveLeaseCommand(member,client,action,request,scene,camera){
+ if(!member?.user?.id)throw Object.assign(Error('حساب دستگاه در دسترس نیست.'),{authExpired:true});
+ const {readRecord,getDevice,ownerKey}=await import('./offline-store.js?v=20261214sync28');
+ const record=await readRecord();
+ // Do not evaluate a display request or the lease using the tablet clock.
+ // The signed grant is verified against the server clock by the Edge Function.
+ if(!record?.grant?.payload||!record?.grant?.signature||record.owner!==ownerKey(member)||record.device!==getDevice())throw Object.assign(Error('مجوز حساب دستگاه در دسترس نیست.'),{authExpired:true});
+ const online=storedCloudSession()?.user?.id;
+ if(online&&online!==member.user.id)throw Object.assign(Error('حساب فعال تغییر کرده است.'),{authExpired:true});
+ const response=await fetch(SUPABASE_URL+'/functions/v1/chido-live-device',{
+  method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
+  body:JSON.stringify({device:record.device,payload:record.grant.payload,signature:record.grant.signature,action,client,request,scene,camera}),
+  cache:'no-store',signal:typeof globalThis.AbortSignal?.timeout==='function'?AbortSignal.timeout(15000):undefined
+ });
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data)throw Object.assign(Error(data?.error||'ارتباط نمایش دستگاه HTTP '+response.status),{authExpired:response.status===401||response.status===403});
+ return data;
+}
 // Sign exactly the registered, account-authorized material asset.
 export async function signKaliteAsset(path){
  if(typeof path!=='string'||!path.startsWith('materials/')||path.includes('..'))throw Error('مسیر کالیته معتبر نیست.');

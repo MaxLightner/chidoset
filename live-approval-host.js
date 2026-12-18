@@ -1,10 +1,11 @@
-import {supabase,withLiveTimeout} from './chido-cloud.js';
-import {directAccountTopic} from './live-broadcast.js?v=20261219live5';
+import {supabase,withLiveTimeout,storedLiveSession,deviceLiveLeaseCommand} from './chido-cloud.js';
+import {directAccountTopic} from './live-broadcast.js?v=20261219live6';
 const isAuthError=(value,status=value?.status)=>status===401||value?.code==='42501'||value?.code==='PGRST301'||value?.code==='PGRST303';
 const expiredError=cause=>Object.assign(new Error(cause?.message||'Session expired'),{authExpired:true,cause});
 let authRefresh=null;
 const recoverAuth=()=>authRefresh??=(async()=>{
- const refreshed=await supabase.auth.refreshSession();
+ const saved=storedLiveSession();
+ const refreshed=await supabase.auth.refreshSession(saved?.refresh_token?{refresh_token:saved.refresh_token}:undefined);
  const token=refreshed?.data?.session?.access_token;
  if(!token||refreshed?.error){
   if(refreshed?.error&&(refreshed.error.status===0||refreshed.error.status>=500))throw refreshed.error;
@@ -23,7 +24,7 @@ const command=async(client,action,request=null,scene=null,camera=null,retried=fa
 
 export class DirectLiveHost{
  constructor({getStudio,getMember,onRequest=()=>{},onConnection=()=>{}}){
-  Object.assign(this,{getStudio,getMember,onRequest,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,deciding:false,registered:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,pending:null,active:false,stopId:null,authExpired:false,lastSendWarn:0,lastSceneKey:null,lastDbPublishAt:0,reconnectNeeded:false});
+  Object.assign(this,{getStudio,getMember,onRequest,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,deciding:false,registered:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,pending:null,active:false,stopId:null,authExpired:false,leaseMode:false,lastSendWarn:0,lastSceneKey:null,lastDbPublishAt:0,reconnectNeeded:false});
   this.card=document.querySelector('#liveApprovalCard');
   this.message=this.card?.querySelector('[role=status]');
   this.start=this.card?.querySelector('[data-approve]');
@@ -34,7 +35,7 @@ export class DirectLiveHost{
   this.placeCard=()=>{if(!this.card||!overlay)return;const parent=overlay.hidden?document.body:overlay;if(this.card.parentNode!==parent)parent.append(this.card);};
   this.placeCard();
   if(overlay)new MutationObserver(this.placeCard).observe(overlay,{attributes:true,attributeFilter:['hidden']});
-  supabase.auth?.onAuthStateChange?.((_,session)=>{if(session?.access_token){this.authExpired=false;this.nextPoll=0;void Promise.resolve(supabase.realtime?.setAuth?.(session.access_token)).catch(error=>console.warn('Realtime auth update unavailable',error));}});
+  supabase.auth?.onAuthStateChange?.((_,session)=>{if(session?.access_token){this.authExpired=false;if(this.leaseMode){this.leaseMode=false;this.reconnectNeeded=true;}this.nextPoll=0;void Promise.resolve(supabase.realtime?.setAuth?.(session.access_token)).catch(error=>console.warn('Realtime auth update unavailable',error));}});
   setInterval(()=>void this.poll(),1500);
   window.addEventListener('online',()=>{this.nextPoll=0;void this.poll();});
  }
@@ -56,6 +57,9 @@ export class DirectLiveHost{
  }
  connect(id){
   if(this.sessionId!==id){this.disconnect();this.sessionId=id;this.lastSnapshotAt=0;this.lastSceneKey=null;this.lastDbPublishAt=0;}
+  // A lease authorizes only display RPCs, never a general-purpose JWT.
+  // Snapshots continue even when the private Realtime channel needs an online token.
+  if(this.leaseMode){if(this.channel)this.retireChannel();return;}
   if(this.channel&&!this.reconnectNeeded)return;
   if(this.channel)this.retireChannel();
   if(this.retiringChannel)return;
@@ -98,12 +102,25 @@ export class DirectLiveHost{
   else{this.disconnect();this.onRequest(null);}
   this.render();
  }
+ async command(client,action,request=null,scene=null,camera=null){
+  const member=this.getMember();
+  if(!this.leaseMode&&storedLiveSession()?.access_token){
+   try{const row=await command(client,action,request,scene,camera);this.authExpired=false;return row;}
+   catch(error){if(!error?.authExpired&&!isAuthError(error))throw error;}
+  }
+  const row=await deviceLiveLeaseCommand(member,client,action,request,scene,camera);
+  if(this.owner===member?.user?.id&&this.clientId===client){
+   this.leaseMode=true;this.authExpired=false;
+   if(this.channel)this.retireChannel();
+  }
+  return row;
+ }
  async approve(){
   if(this.deciding||!this.pending||!this.registered||this.owner!==this.getMember()?.user?.id)return;
   const request=this.pending,client=this.clientId,epoch=this.epoch;
   this.deciding=true;this.render();
   try{
-   const result=await command(client,'approve',request);
+   const result=await this.command(client,'approve',request);
    if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id)this.apply(result);
   }catch(error){
    console.warn('Live approval failed',error);
@@ -118,12 +135,12 @@ export class DirectLiveHost{
   if(!owner){if(this.owner)this.reset();this.leavingOwner=null;return;}
   if(this.leavingOwner===owner)return;
   if(this.owner!==owner){this.reset();this.owner=owner;}
-  if(this.authExpired)return;
+  // A missing token must not permanently block a newly available device grant.
   this.nextPoll=performance.now()+1200;
   if(navigator.onLine===false){if(this.active)this.onConnection('reconnecting');return;}
   this.busy=true;const epoch=this.epoch,client=this.clientId;
   try{
-   const row=await command(client,this.registered?'status':'register');
+   const row=await this.command(client,this.registered?'status':'register');
    if(epoch!==this.epoch||this.getMember()?.user?.id!==owner)return;
    this.registered=true;this.apply(row);
    // Explicit stop retries independently; a failed stop cannot block reading a fresh request.
@@ -142,14 +159,14 @@ export class DirectLiveHost{
    const changed=sceneKey!==this.lastSceneKey;
    if(changed||backupDue)this.broadcastScene(scene);
    if(!this.connected||changed||backupDue){
-    const result=await command(client,'publish',id,scene,camera);
-    if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){this.lastSceneKey=sceneKey;this.lastDbPublishAt=now;this.apply(result);this.onConnection(this.connected?'connected':'reconnecting');}
+    const result=await this.command(client,'publish',id,scene,camera);
+    if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){this.lastSceneKey=sceneKey;this.lastDbPublishAt=now;this.apply(result);this.onConnection(this.connected||this.leaseMode?'connected':'reconnecting');}
    }else if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){
     this.onConnection('connected');
    }
   }catch(error){
    if(error?.authExpired||isAuthError(error)){
-    this.authExpired=true;
+    this.authExpired=true;this.nextPoll=performance.now()+10000;
     this.retireChannel();
     this.reconnectNeeded=true;
     this.onConnection('idle');
@@ -163,11 +180,11 @@ export class DirectLiveHost{
  }
  async flushStop(client,id){
   if(this.stopping)return;this.stopping=true;
-  try{await command(client,'stop',id);if(this.clientId===client&&this.stopId===id)this.stopId=null;}
+  try{await this.command(client,'stop',id);if(this.clientId===client&&this.stopId===id)this.stopId=null;}
   catch(error){console.warn('Display stop will retry',error);}
   finally{this.stopping=false;this.nextPoll=0;}
  }
  async end(){const id=this.pending||this.sessionId;if(!id)return;this.stopId=id;this.pending=null;this.active=false;this.disconnect();this.onRequest(null);this.render();if(navigator.onLine!==false)await this.flushStop(this.clientId,id);}
- reset(){++this.epoch;this.registered=false;this.owner=null;this.pending=null;this.active=false;this.superseded=false;this.stopId=null;this.authExpired=false;this.reconnectNeeded=false;this.lastSceneKey=null;this.lastDbPublishAt=0;this.clientId=crypto.randomUUID();this.disconnect();this.onRequest(null);this.render();this.nextPoll=0;}
- async leave(){const client=this.clientId,registered=this.registered;this.leavingOwner=this.owner;this.reset();if(registered&&navigator.onLine!==false)try{await command(client,'leave');}catch(error){console.warn('Display leave unavailable',error);}}
+ reset(){++this.epoch;this.registered=false;this.owner=null;this.pending=null;this.active=false;this.superseded=false;this.stopId=null;this.authExpired=false;this.leaseMode=false;this.reconnectNeeded=false;this.lastSceneKey=null;this.lastDbPublishAt=0;this.clientId=crypto.randomUUID();this.disconnect();this.onRequest(null);this.render();this.nextPoll=0;}
+ async leave(){const client=this.clientId,registered=this.registered;this.leavingOwner=this.owner;this.reset();if(registered&&navigator.onLine!==false)try{await this.command(client,'leave');}catch(error){console.warn('Display leave unavailable',error);}}
 }

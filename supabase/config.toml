@@ -21,3 +21,7 @@ verify_jwt = false
 # Custom device-lease authentication is verified by the Kalite function itself.
 [functions.chido-kalite]
 verify_jwt = false
+
+# The display device endpoint verifies the existing signed device grant itself.
+[functions.chido-live-device]
+verify_jwt = false
