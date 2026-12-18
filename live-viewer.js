@@ -1,5 +1,5 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261215pull37';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261215pull37';
+import {DirectLiveWatch} from './live-watch.js?v=20261218livefix1';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218livefix1';
 import {Studio} from './scene.js?v=20261213material22';
 import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 const $=selector=>document.querySelector(selector);
@@ -32,7 +32,7 @@ async function refresh(){
   if(!session){
    setStatus('در حال آماده‌سازی نشست جدید…');
    const initialCamera={...studio.cameraSnapshot(),timestamp:0,waiting:true};
-   session=await createLiveSession({sceneState:{...studio.exportLiveState(),items:[],cloudProducts:[],liveMaterials:[],architecture:{floor:[],walls:[],windows:[]}},cameraState:initialCamera,membership:member});
+   session=await createLiveSession({sceneState:{...studio.exportLiveState(),timestamp:0,waiting:true,items:[],cloudProducts:[],liveMaterials:[],architecture:{floor:[],walls:[],windows:[]}},cameraState:initialCamera,membership:member});
   }
   await connect(session);
 
@@ -71,6 +71,7 @@ try{
   watch=new DirectLiveWatch(studio,{onState:state=>{renderWatchState($('#waitingOverlay'),state);setStatus(state.label);},onCamera:state=>{lastCamera=state;}});
   $('#waitingOverlay [data-watch-retry]').onclick=async()=>{if(watch.wanted)await watch.retry();else{wantWatch=true;await refresh();}};
   $('#showHere').disabled=false;
+  if(managerEmbed)wantWatch=true;
   await refresh();setInterval(()=>void refresh(),3000);
  }
 }catch(error){$('#authStatus').textContent='اتصال به پنل نمایش زنده انجام نشد. صفحه را دوباره بارگذاری کن.';console.error(error);}
