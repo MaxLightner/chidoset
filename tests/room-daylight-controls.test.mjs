@@ -98,7 +98,7 @@ test('selected materials are a vertical left-side UI, not in bottom AR dock',()=
  assert.doesNotMatch(html,/id="arMaterialTool"/);
  for(const id of ['arMaterialRail','arRoomVisibility','arMoveCenterTool','roomCenterReticle','roomCenterConfirm'])
   assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(app,/renderMaterialSlotThumbnails\(body,studio,mesh,slot,\{notify:toast\}\)/);
+ assert.match(app,/renderMaterialSlotThumbnails\(body,studio,mesh,slot,\{notify:toast,membership:cloudMembership\}\)/);
  assert.match(css,/\.ar-material-rail\s*\{/);
  assert.match(css,/\.material-tabs\s*\{[\s\S]*?flex-direction:column/);
  assert.match(read('material-panel.js'),/materialSlotDescriptors/);
