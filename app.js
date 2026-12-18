@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {DirectLiveHost} from './live-approval-host.js?v=20261218approval2';
+import {DirectLiveHost} from './live-approval-host.js?v=20261218direct3';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261217pick3';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261217pick3';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261218approval2';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261218direct3';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -25,7 +25,7 @@ import {LiveMiniMap} from './minimap.js?v=20261217pick3';
 import {defaultRoomPlan} from './room-plan.js?v=20261211showroom2';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,productDisplayCategory,isSetMember,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,createLiveSession,findActiveLiveSession,getLiveShareLink,publishLiveScene,publishLiveCamera,stopLiveSession,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
 let catalogRefreshAt=0,refreshingCatalog=null,catalogLoadError='';
@@ -60,10 +60,8 @@ let themeIndex=0,styleChoice='مینیمال',previewEnabled=false,peopleCount=5
 let offlineAccess=false;
 let showroomIndexes=new Set(),catalogOwner='';
 let cloudMembership=null,cloudSets=[],demoLibrary=[],activeCloudSetId=null,activeCloudLayout=null,activeCloudColorway=null,activeLiveSession=null;
-let liveSceneTimer=null,lastLiveSceneSent=0,liveSceneBusy=false,liveSceneDirty=false,lastLiveCameraSent=0,lastLiveTransformsSent=0,lastLiveSceneKey=null,pendingLiveScene=null;
-let autoShareAttempted=false,liveShareStarting=false;
-let liveRetryAt=0,liveReconcileBusy=false,liveSharingPaused=false;
-const liveHost=new DirectLiveHost({getStudio:()=>studio,getMember:()=>cloudMembership,getSession:()=>activeLiveSession,ensureSession:ensureDirectLiveSession,onConnection:state=>{const el=document.querySelector('#liveConnectionStatus');if(el)el.hidden=state!=='reconnecting';}});
+let liveSceneTimer=null,lastLiveSceneSent=0,lastLiveCameraSent=0,lastLiveTransformsSent=0,lastLiveSceneKey=null;
+const liveHost=new DirectLiveHost({getStudio:()=>studio,getMember:()=>cloudMembership,onRequest:id=>{if(activeLiveSession?.id===id)return;activeLiveSession=id?{id}:null;lastLiveSceneKey=null;lastLiveCameraSent=0;lastLiveTransformsSent=0;},onConnection:state=>{const el=document.querySelector('#liveConnectionStatus');if(el)el.hidden=state!=='reconnecting';}});
 let appSessionLogged=false,lastHeartbeatAt=0;
 const catalogImages=[
  ['کاناپه','<rect x="14" y="24" width="74" height="46" rx="10"/><path d="M16 38h70M32 42v25m37-25v25"/>'],
@@ -128,7 +126,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261218approval2');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261218direct3');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -148,7 +146,7 @@ function loadSceneRecord(record){
  sceneMemory=record.scene;space=record.room||'پذیرایی';layout=record.layout||'empty';
  peopleCount=Number(record.capacity)||5;styleChoice=record.style||'مینیمال';themeIndex=record.theme||0;
 }
-window.addEventListener('pagehide',()=>{persistDraft();liveHost.end();});
+window.addEventListener('pagehide',()=>{persistDraft();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persistDraft();});
 function syncObjectLock(){
  const locked=!!studio?.lockedItem;
@@ -315,7 +313,7 @@ function updateAccountHeader(){
  $('#companyLink').hidden=member?.role!=='company_admin';
  document.body.dataset.signedIn=String(!!member);
 }
-$('#appSignOut').onclick=async()=>{if(studio?.session)return;await clearOffline();const {error}=await supabase.auth.signOut({scope:'local'});if(error&&navigator.onLine!==false){toast('خروج انجام نشد. دوباره تلاش کن.');return;}localStorage.removeItem('chido-auth-v1');sessionStorage.removeItem('chido-auth-v1');offlineAccess=false;catalogRefreshAt=0;clearRecovery(cloudMembership);if(studio){const departing=studio;studio=null;departing.destroy();}studioCache.drop();cloudMembership=null;cloudSets=[];demoLibrary=[];showroomIndexes.clear();catalogOwner='';registerCloudProducts([],{unified:true});registerCloudMaterials([]);membershipCheckedAt=0;appSessionLogged=false;sceneMemory=null;pendingGalleryScene=null;pendingGalleryView=null;clearDraft();location.hash='welcome';void render();};
+$('#appSignOut').onclick=async()=>{if(studio?.session)return;await liveHost.leave();await clearOffline();const {error}=await supabase.auth.signOut({scope:'local'});if(error&&navigator.onLine!==false){toast('خروج انجام نشد. دوباره تلاش کن.');return;}localStorage.removeItem('chido-auth-v1');sessionStorage.removeItem('chido-auth-v1');offlineAccess=false;catalogRefreshAt=0;clearRecovery(cloudMembership);if(studio){const departing=studio;studio=null;departing.destroy();}studioCache.drop();cloudMembership=null;cloudSets=[];demoLibrary=[];showroomIndexes.clear();catalogOwner='';registerCloudProducts([],{unified:true});registerCloudMaterials([]);membershipCheckedAt=0;appSessionLogged=false;sceneMemory=null;pendingGalleryScene=null;pendingGalleryView=null;clearDraft();location.hash='welcome';void render();};
 async function render({reuseCatalog=false}={}){const version=++routeVersion;let route=location.hash.slice(1)||'welcome';
  recordRuntime('route-start',studio?.renderer,['welcome','studio','spaces','layouts','entry','gallery','invoice'].includes(route)?route:'other');
  if(studio?.session){if(location.hash!=='#studio')history.replaceState(null,'',location.pathname+location.search+'#studio');return;}
@@ -545,7 +543,7 @@ function updateCloudControls(){
  if(save)save.hidden=!(manager&&hasSet);
  if(open){open.hidden=!hasSet;open.textContent='چیدمان‌های رسمی';}
  if(color)color.hidden=!hasSet;
- if(share)share.hidden=false;
+ if(share)share.hidden=true;
  const menuSave=$('#chidoMenuSave'),menuSaved=null;
  if(menuSave)menuSave.hidden=!(manager&&hasSet);
  if(menuSaved)menuSaved.hidden=!hasSet;
@@ -568,12 +566,6 @@ async function applyCloudColorway(record){
 }
 function currentMaterialMap(){return instanceMaterialMap(studio?.items||[]);}
 function liveSceneKey(state){return JSON.stringify({items:state.items.map(({position,rotation,hidden,...item})=>item),architecture:state.architecture,spatial:state.spatial,whiteFloor:state.whiteFloor,cloudProducts:state.cloudProducts,liveMaterials:state.liveMaterials});}
-async function persistPendingLiveScene(){
- if(liveSceneBusy||!pendingLiveScene||!liveHost.isAllowed(pendingLiveScene.sessionId))return;
- const {sessionId,payload}=pendingLiveScene;pendingLiveScene=null;liveSceneBusy=true;
- try{await publishLiveScene(sessionId,payload);}catch(error){console.warn('Live scene snapshot failed',error);if(!pendingLiveScene&&activeLiveSession?.id===sessionId)pendingLiveScene={sessionId,payload};}
- finally{liveSceneBusy=false;if(pendingLiveScene&&liveHost.isAllowed(pendingLiveScene.sessionId)&&activeLiveSession?.id===pendingLiveScene.sessionId)setTimeout(()=>void persistPendingLiveScene(),350);}
-}
 function scheduleLiveScenePublish(urgent=false){
  if(!activeLiveSession||!studio||!liveHost.isAllowed(activeLiveSession.id))return;
  if(liveSceneTimer)return;
@@ -585,7 +577,7 @@ function scheduleLiveScenePublish(urgent=false){
   if(key===lastLiveSceneKey)return;
   lastLiveSceneKey=key;lastLiveSceneSent=performance.now();
   liveHost.broadcastScene(payload);
-  pendingLiveScene={sessionId:activeLiveSession.id,payload};void persistPendingLiveScene();
+
  },wait);
 }
 function liveRuntimeFrame(time){void liveHost.poll();liveCameraFrame(time);}
@@ -598,56 +590,10 @@ function liveCameraFrame(time){
  if(dueBroadcast){lastLiveCameraSent=time-(time-lastLiveCameraSent)%cameraInterval;liveHost.broadcastPose(state);}
  if(dueTransforms){lastLiveTransformsSent=time-(time-lastLiveTransformsSent)%transformInterval;liveHost.broadcastTransforms(liveHost.packet({timestamp:state.timestamp,items:studio.items.map(mesh=>({id:mesh.userData.id,index:mesh.userData.index,position:mesh.position.toArray(),rotation:mesh.rotation.y,hidden:!!mesh.userData.hidden}))}));}
 }
-async function beginLiveShare({silent=false}={}){
- if(!studio?.interactive){if(!silent)toast('ابتدا وارد محیط چیدمان شو.');return;}
- if(navigator.onLine===false){if(!silent)toast('نمایش زنده به اینترنت نیاز دارد.');return;}
- if(liveShareStarting)return;liveShareStarting=true;
- try{
-  if(!activeLiveSession||Date.parse(activeLiveSession.expiresAt)<=Date.now()){
-   activeLiveSession=await ensureDirectLiveSession();if(!activeLiveSession)throw Error('نشست آنلاین در دسترس نیست.');
-  }
-  if(!silent)await openLiveShareDialog();
- }catch(error){recordRuntimeError('live-link-failed',error);if(!silent)toast('آماده‌سازی لینک نمایش انجام نشد.');}
- finally{liveShareStarting=false;}
-}
-async function ensureDirectLiveSession(){
- const sender=studio,member=cloudMembership;
- if(!sender?.interactive||!member||navigator.onLine===false)return null;
- let session=await findActiveLiveSession(member.user.id);
- if(!session)session=await createLiveSession({sceneState:{timestamp:0,waiting:true,items:[],cloudProducts:[],liveMaterials:[]},cameraState:{timestamp:0,waiting:true},membership:member});
- if(studio!==sender||!sender.interactive||cloudMembership?.user?.id!==member.user.id)return null;
- if(activeLiveSession?.id===session.id)return activeLiveSession;
- activeLiveSession=session;lastLiveCameraSent=0;lastLiveTransformsSent=0;lastLiveSceneKey=null;pendingLiveScene=null;liveSharingPaused=false;
- return session;
-}
 async function ensureLivePublisher(){await liveHost.poll();}
-async function openLiveShareDialog(){
- if(!activeLiveSession)return;
- const url=activeLiveSession.url||await getLiveShareLink(activeLiveSession.id);
- activeLiveSession.url=url;
- $('#liveShareUrl').textContent=url;
- $('#liveShareQr').innerHTML='<span>در حال ساخت QR…</span>';
- if(!$('#liveShareDialog').open)$('#liveShareDialog').showModal();
- try{const QRCode=await import('./vendor/qrcode-1.5.4.mjs');$('#liveShareQr').innerHTML=await QRCode.toString(url,{type:'svg',width:240,margin:1,errorCorrectionLevel:'M'});}
- catch(error){console.warn('QR module unavailable',error);$('#liveShareQr').innerHTML='<span>QR در دسترس نیست؛ لینک را کپی کن.</span>';}
-}
 async function endLiveShare(silent=false){
- const wasSending=liveHost.isAllowed(activeLiveSession?.id)||liveHost.approved.size>0;
- liveHost.end();
- if(!silent)liveSharingPaused=true;
- const current=activeLiveSession;if(!current)return;
- if(silent&&!wasSending){activeLiveSession=null;return;}
- try{await stopLiveSession(current.id);}catch(error){
-  console.warn('Live session revoke failed',error);
-  toast('پایان نمایش ثبت نشد؛ دوباره تلاش کن. لینک تا پایان زمان اعتبار فعال می‌ماند.');
-  return false;
- }
- activeLiveSession=null;clearTimeout(liveSceneTimer);liveSceneTimer=null;pendingLiveScene=null;lastLiveSceneKey=null;
- autoShareAttempted=false;
- if(studio)studio.onFrame=studio.interactive?liveRuntimeFrame:null;
- const dialog=$('#liveShareDialog');if(dialog?.open)dialog.close();
- if(!silent)toast('نمایش زنده پایان یافت.');
- return true;
+ // Leaving AR/virtual mode pauses scene delivery; consent survives until explicit stop.
+ if(!silent){await liveHost.end();toast('نمایش زنده پایان یافت.');}
 }
 async function refreshCloudSets({force=false}={}){
  if(!cloudMembership)return;
@@ -1314,10 +1260,6 @@ $('#arAccessoryTool').onclick=()=>showArSheet('accessories');
 $('#arBottomSave').onclick=()=>{if(studio?.setControllers?.size)return showSetSave();if(cloudMembership?.role!=='company_admin'||!activeCloudSetId){toast('ذخیره رسمی فقط برای مدیر شرکت و داخل یک ست فعال است.');return;}showArSheet('save');};
 $('#arBottomOpen').onclick=()=>showArSheet(studio?.setControllers?.size?'set-layouts':activeCloudSetId?'cloud-layouts':'saved');
 $('#arColorwayTool').onclick=()=>showArSheet(studio?.setControllers?.size?'set-colors':'colorways');
-$('#arShareSession').onclick=beginLiveShare;
-$('#liveShareClose').onclick=()=>$('#liveShareDialog').close();
-$('#liveShareCopy').onclick=async()=>{try{await navigator.clipboard.writeText(activeLiveSession?.url||$('#liveShareUrl').textContent);toast('لینک نمایش کپی شد.');}catch{toast('کپی خودکار ممکن نیست؛ لینک را دستی انتخاب کن.');}};
-$('#liveShareStop').onclick=()=>endLiveShare(false);
 $('#arSettingsTool').onclick=()=>showArSheet('settings');
 $('#arPhotoTool').onclick=()=>{
  if(studio?.interactive&&studio.placed)setPhotoMode(true);
@@ -1413,7 +1355,7 @@ function handleARReport(report){
  if(!report.placed){closeArSheet();$('#measureHint').hidden=true;}
  updateMeasurements();
 }
-async function startAR(basic=false,incomingSession=null){if(!studio||studio.session||arStarting)return;returnToVirtual=!!studio.virtualMode;closeRoomPlanner();studio.leaveVirtual();unmountVirtualViewport();$('#switchToVirtual').hidden=false;$('#menuVirtual').hidden=false;$('#resetAR').textContent='اسکن مجدد ↻';$('#chidoMenuContinue').textContent='ادامه چیدمان در AR';$('#chidoMenuHome').textContent='خروج از AR و صفحه اصلی';$('#overlay').classList.remove('room-design-offline','floor-ready');arStarting=true;liveSharingPaused=false;liveRetryAt=0;calibrationPrompted=false;const launchingStudio=studio;const button=$('#startAR');button.disabled=true;$('#arError').close();try{$('#overlay').hidden=false;$('#roomPlaceActions').hidden=true;$('#confirmFloor').hidden=false;$('#confirmFloor').disabled=true;$('#arEditControls').hidden=true;$('#arDock').hidden=true;$('#objectQuick').hidden=true;$('#scanReadiness').hidden=false;$('#scanProgress').value=12;$('#scanStage').textContent='راه‌اندازی AR…';$('#scanPercent').textContent='۱۲٪';closeArSheet();$('#arSettings').hidden=true;$('#arStatus').textContent='در حال شناسایی کف…';resetWideViewControls();const result=await launchingStudio.startAR(message=>$('#arStatus').textContent=message,handleARReport,basic,{},incomingSession);if(studio!==launchingStudio||!launchingStudio.session)return;if(virtualRequested){await endXRSession(launchingStudio.session);return;}if(!result.hasOverlay){await endXRSession(launchingStudio.session);throw Object.assign(new Error('دستگاه DOM Overlay را فعال نکرده است؛ کنترل اسکن و تثبیت کف بدون آن قابل نمایش نیست.'),{name:'NotSupportedError',xrStage:'overlay'});}$('#overlay').hidden=false;$('#launchProgress').value=3;$('#launchStage').textContent='نشست AR آماده شد؛ کف را اسکن کن.';studio.setDebugVisible(debugEnabled);updateObjects();}catch(error){if(studio!==launchingStudio)return;$('#overlay').hidden=true;$('#arDock').hidden=true;button.hidden=false;$('#launchStage').textContent='ورود به AR ناموفق بود؛ جزئیات را بررسی کن.';const failure=explainXR(error);lastXRErrorReport=JSON.stringify({version:'0.4.1',mode:basic?'basic':'full',stage:failure.stage,name:failure.name,message:failure.detail,secureContext:isSecureContext,webXR:!!navigator.xr,supportCheck:supported,userAgent:navigator.userAgent},null,2);$('#arErrorMessage').textContent=failure.message;$('#arErrorDetails').textContent=lastXRErrorReport;if(virtualRequested||returnToVirtual||!supported||error?.name==='NotSupportedError'||error?.xrStage==='availability'){virtualRequested=true;if(!studio.session)enterVirtualMode();else if(!studio.renderer.xr.isPresenting)studio.endSession();toast('واقعیت افزوده در دسترس نیست؛ چیدمان در نمایش سه‌بعدی ادامه دارد.');}else $('#arError').showModal();console.error(error);}finally{arStarting=false;button.disabled=false;if(virtualRequested&&!studio?.session&&studio===launchingStudio)enterVirtualMode();}}
+async function startAR(basic=false,incomingSession=null){if(!studio||studio.session||arStarting)return;returnToVirtual=!!studio.virtualMode;closeRoomPlanner();studio.leaveVirtual();unmountVirtualViewport();$('#switchToVirtual').hidden=false;$('#menuVirtual').hidden=false;$('#resetAR').textContent='اسکن مجدد ↻';$('#chidoMenuContinue').textContent='ادامه چیدمان در AR';$('#chidoMenuHome').textContent='خروج از AR و صفحه اصلی';$('#overlay').classList.remove('room-design-offline','floor-ready');arStarting=true;calibrationPrompted=false;const launchingStudio=studio;const button=$('#startAR');button.disabled=true;$('#arError').close();try{$('#overlay').hidden=false;$('#roomPlaceActions').hidden=true;$('#confirmFloor').hidden=false;$('#confirmFloor').disabled=true;$('#arEditControls').hidden=true;$('#arDock').hidden=true;$('#objectQuick').hidden=true;$('#scanReadiness').hidden=false;$('#scanProgress').value=12;$('#scanStage').textContent='راه‌اندازی AR…';$('#scanPercent').textContent='۱۲٪';closeArSheet();$('#arSettings').hidden=true;$('#arStatus').textContent='در حال شناسایی کف…';resetWideViewControls();const result=await launchingStudio.startAR(message=>$('#arStatus').textContent=message,handleARReport,basic,{},incomingSession);if(studio!==launchingStudio||!launchingStudio.session)return;if(virtualRequested){await endXRSession(launchingStudio.session);return;}if(!result.hasOverlay){await endXRSession(launchingStudio.session);throw Object.assign(new Error('دستگاه DOM Overlay را فعال نکرده است؛ کنترل اسکن و تثبیت کف بدون آن قابل نمایش نیست.'),{name:'NotSupportedError',xrStage:'overlay'});}$('#overlay').hidden=false;$('#launchProgress').value=3;$('#launchStage').textContent='نشست AR آماده شد؛ کف را اسکن کن.';studio.setDebugVisible(debugEnabled);updateObjects();}catch(error){if(studio!==launchingStudio)return;$('#overlay').hidden=true;$('#arDock').hidden=true;button.hidden=false;$('#launchStage').textContent='ورود به AR ناموفق بود؛ جزئیات را بررسی کن.';const failure=explainXR(error);lastXRErrorReport=JSON.stringify({version:'0.4.1',mode:basic?'basic':'full',stage:failure.stage,name:failure.name,message:failure.detail,secureContext:isSecureContext,webXR:!!navigator.xr,supportCheck:supported,userAgent:navigator.userAgent},null,2);$('#arErrorMessage').textContent=failure.message;$('#arErrorDetails').textContent=lastXRErrorReport;if(virtualRequested||returnToVirtual||!supported||error?.name==='NotSupportedError'||error?.xrStage==='availability'){virtualRequested=true;if(!studio.session)enterVirtualMode();else if(!studio.renderer.xr.isPresenting)studio.endSession();toast('واقعیت افزوده در دسترس نیست؛ چیدمان در نمایش سه‌بعدی ادامه دارد.');}else $('#arError').showModal();console.error(error);}finally{arStarting=false;button.disabled=false;if(virtualRequested&&!studio?.session&&studio===launchingStudio)enterVirtualMode();}}
 function openRoomPlanner(){
  try{
  if(!studio)return;

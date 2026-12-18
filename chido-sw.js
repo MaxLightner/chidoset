@@ -1,10 +1,10 @@
-import {STATIC_VERSION,STATIC_FILES,STATIC_HASHES} from './offline-files.js?v=20261218approval2';
+import {STATIC_VERSION,STATIC_FILES,STATIC_HASHES} from './offline-files.js?v=20261218direct3';
 import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js?v=20261217pick2';
 // Include the release in the worker entry so installed clients also detect CSS-only changes.
-// 20261218-approval2
+// 20261218-direct3
 const CACHE='chido-app-'+STATIC_VERSION,root=new URL('./',self.location.href),files=new Set(STATIC_FILES.map(p=>new URL(p,root).pathname));
 const canonical=u=>new URL(u.pathname,u.origin).href;
-const EXPECTED_VERSION='20261218-approval2';
+const EXPECTED_VERSION='20261218-direct3';
 if(STATIC_VERSION!==EXPECTED_VERSION)throw Error('Inconsistent release manifest');
 function timeoutFetch(input,options,ms){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);

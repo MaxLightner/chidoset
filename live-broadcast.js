@@ -7,3 +7,5 @@ export function approvedLiveTopic(requestId,hostClientId){
 }
 
 export function directLiveTopic(sessionId){if(!/^[0-9a-f-]{36}$/i.test(sessionId||''))throw Error('Invalid live session');return 'chido-live:'+sessionId;}
+
+export function directAccountTopic(requestId){if(!/^[0-9a-f-]{36}$/i.test(requestId||''))throw Error('Invalid display request');return 'chido-direct:'+requestId;}

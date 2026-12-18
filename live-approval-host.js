@@ -1,105 +1,98 @@
-import {supabase,publishLiveScene,publishLiveCamera,withLiveTimeout} from './chido-cloud.js';
-import {directLiveTopic} from './live-broadcast.js?v=20261218approval2';
-// The tablet cannot publish until it atomically claims a persisted viewer request.
+import {supabase,withLiveTimeout} from './chido-cloud.js';
+import {directAccountTopic} from './live-broadcast.js?v=20261218direct3';
+const command=(client,action,request=null,scene=null,camera=null)=>withLiveTimeout(supabase.rpc('chido_direct_live',{p_role:'device',p_client:client,p_action:action,p_request:request,p_scene:scene,p_camera:camera})).then(({data,error})=>{if(error)throw error;return data;});
+
 export class DirectLiveHost{
- constructor({getStudio,getMember,getSession,ensureSession,onConnection=()=>{}}){
-  Object.assign(this,{getStudio,getMember,getSession,ensureSession,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,deciding:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,approved:new Set(),pending:null,ending:new Set()});
+ constructor({getStudio,getMember,onRequest=()=>{},onConnection=()=>{}}){
+  Object.assign(this,{getStudio,getMember,onRequest,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,deciding:false,registered:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,pending:null,active:false,stopId:null});
   this.card=document.querySelector('#liveApprovalCard');
   this.message=this.card?.querySelector('[role=status]');
   this.start=this.card?.querySelector('[data-approve]');
   this.stop=this.card?.querySelector('[data-stop]');
   if(this.start)this.start.onclick=()=>void this.approve();
-  if(this.stop)this.stop.onclick=()=>this.end();
+  if(this.stop)this.stop.onclick=()=>void this.end();
+  const overlay=document.querySelector('#overlay');
+  this.placeCard=()=>{if(!this.card||!overlay)return;const parent=overlay.hidden?document.body:overlay;if(this.card.parentNode!==parent)parent.append(this.card);};
+  this.placeCard();
+  if(overlay)new MutationObserver(this.placeCard).observe(overlay,{attributes:true,attributeFilter:['hidden']});
   setInterval(()=>void this.poll(),1500);
-  window.addEventListener('online',()=>{this.nextPoll=0;if(this.owner===this.getMember()?.user?.id)void this.flushEnded().catch(()=>{});void this.poll();});
+  window.addEventListener('online',()=>{this.nextPoll=0;void this.poll();});
  }
- packet(state){return {...state,publisherClientId:this.clientId};}
- isAllowed(id){return !!id&&this.sessionId===id&&!!this.getStudio()?.interactive&&navigator.onLine!==false&&this.approved.size>0&&this.owner===this.getMember()?.user?.id;}
+ packet(state){return {...state,timestamp:performance.timeOrigin+performance.now(),publisherClientId:this.clientId,liveRequestId:this.sessionId};}
+ isAllowed(id){return !!id&&this.active&&this.sessionId===id&&id!==this.stopId&&!!this.getStudio()?.interactive&&navigator.onLine!==false&&this.owner===this.getMember()?.user?.id;}
  render(){
-  if(!this.card)return;
-  const active=this.approved.size>0;
-  this.card.hidden=!this.pending&&!active;
+  if(!this.card)return;this.placeCard();
+  this.card.hidden=!this.pending&&!this.active&&!this.superseded;
   this.start.hidden=!this.pending;this.start.disabled=this.deciding;
-  this.stop.hidden=!active;
-  this.message.textContent=this.pending?(this.pending.requester_id===this.owner?'درخواست نمایش از داشبورد همین حساب دریافت شد.':'درخواست نمایش از لینک مهمان دریافت شد.'):(active?'نمایش زنده فعال است':'');
+  this.stop.hidden=!this.active;
+  this.message.textContent=this.superseded?'نمایش زنده این دستگاه غیرفعال شد؛ دستگاه جدیدتری با همین حساب وارد شده است.':this.pending?'درخواست نمایش از داشبورد همین حساب دریافت شد.':this.active?(this.getStudio()?.interactive?'نمایش زنده فعال است':'نمایش تأیید شد؛ برای ارسال صحنه وارد محیط چیدمان شو.'):'';
  }
  connect(id){
   if(this.sessionId===id&&this.channel)return;
   this.disconnect();this.sessionId=id;this.lastSnapshotAt=0;
-  const channel=supabase.channel(directLiveTopic(id),{config:{private:true}});
-  this.channel=channel;channel.subscribe(status=>{if(this.channel===channel){this.connected=status==='SUBSCRIBED';if(this.connected){this.nextPoll=0;void this.poll();}}});
+  const channel=supabase.channel(directAccountTopic(id),{config:{private:true}});
+  this.channel=channel;channel.subscribe(status=>{if(this.channel===channel)this.connected=status==='SUBSCRIBED';});
  }
- disconnect(){const old=this.channel;this.channel=null;this.sessionId=null;this.connected=false;this.approved.clear();this.pending=null;this.render();if(old)void supabase.removeChannel(old);}
+ disconnect(){const old=this.channel;this.channel=null;this.sessionId=null;this.connected=false;if(old)void supabase.removeChannel(old);}
  send(event,payload){if(this.connected&&this.channel&&this.isAllowed(this.sessionId))void this.channel.send({type:'broadcast',event,payload}).catch(()=>{});}
  broadcastPose(state){this.send('pose',state);}
  broadcastTransforms(state){this.send('transforms',state);}
  broadcastScene(state){if(JSON.stringify(state).length<180000)this.send('scene',state);}
- async readRequests(id){
-  const {data,error}=await withLiveTimeout(supabase.from('live_view_requests').select('id,requester_id,status,host_client_id,created_at').eq('session_id',id).in('status',['requested','approved']).order('created_at',{ascending:true}).order('id',{ascending:true}));
-  if(error)throw error;
-  return data||[];
+ apply(row){
+  this.superseded=!row.active;
+  this.pending=row.active&&row.status==='requested'&&row.request_id!==this.stopId?row.request_id:null;
+  this.active=!!(row.active&&row.status==='approved'&&row.request_id&&row.request_id!==this.stopId);
+  if(this.active){this.connect(row.request_id);this.onRequest(row.request_id);}
+  else{this.disconnect();this.onRequest(null);}
+  this.render();
  }
  async approve(){
-  if(this.deciding||!this.pending||!this.sessionId||!this.getStudio()?.interactive||this.owner!==this.getMember()?.user?.id)return;
-  const request=this.pending,id=this.sessionId,epoch=this.epoch;this.deciding=true;this.render();
+  if(this.deciding||!this.pending||!this.registered||this.owner!==this.getMember()?.user?.id)return;
+  const request=this.pending,client=this.clientId,epoch=this.epoch;
+  this.deciding=true;this.render();
   try{
-   const {data,error}=await withLiveTimeout(supabase.from('live_view_requests').update({status:'approved',host_client_id:this.clientId}).eq('id',request.id).eq('session_id',id).eq('status','requested').is('host_client_id',null).select('id').maybeSingle());
-   if(error)throw error;
-   if(epoch!==this.epoch||this.sessionId!==id||!this.getStudio()?.interactive){if(data)this.ending.add(data.id);return;}
-   if(data){this.approved.add(data.id);this.lastSnapshotAt=0;}
-   this.pending=null;this.nextPoll=0;
+   const result=await command(client,'approve',request);
+   if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id)this.apply(result);
   }catch(error){console.warn('Live approval failed',error);if(this.message)this.message.textContent='تأیید ثبت نشد؛ دوباره شروع نمایش را بزن.';}
-  finally{this.deciding=false;if(this.start)this.start.disabled=false;void this.poll();}
- }
- async flushEnded(){
-  if(!this.ending.size)return;
-  const ids=[...this.ending];
-  const {error}=await withLiveTimeout(supabase.from('live_view_requests').update({status:'ended'}).in('id',ids).eq('host_client_id',this.clientId).eq('status','approved'));
-  if(error)throw error;
-  for(const id of ids)this.ending.delete(id);
+  finally{this.deciding=false;this.nextPoll=0;void this.poll();}
  }
  async poll(){
-  if(this.busy||this.deciding||Date.now()<this.nextPoll)return;
-  const studio=this.getStudio(),member=this.getMember(),owner=member?.user?.id;
-  if(!studio?.interactive||!owner){if(this.sessionId)this.end();return;}
-  if(this.owner&&this.owner!==owner){this.end();this.ending.clear();}
-  this.owner=owner;this.nextPoll=Date.now()+1200;
-  if(navigator.onLine===false){if(this.approved.size)this.onConnection('reconnecting');return;}
-  this.busy=true;const epoch=this.epoch;
+  if(this.busy||this.deciding||performance.now()<this.nextPoll)return;
+  const owner=this.getMember()?.user?.id;
+  if(!owner){if(this.owner)this.reset();this.leavingOwner=null;return;}
+  if(this.leavingOwner===owner)return;
+  if(this.owner!==owner){this.reset();this.owner=owner;}
+  this.nextPoll=performance.now()+1200;
+  if(navigator.onLine===false){if(this.active)this.onConnection('reconnecting');return;}
+  this.busy=true;const epoch=this.epoch,client=this.clientId;
   try{
-   await this.flushEnded();
-   const session=await this.ensureSession();
-   if(epoch!==this.epoch||this.getStudio()!==studio||!studio.interactive||this.getMember()?.user?.id!==owner)return;
-   if(!session)return;
-   this.connect(session.id);
-   const rows=await this.readRequests(session.id);
-   if(epoch!==this.epoch||this.sessionId!==session.id||this.getMember()?.user?.id!==owner)return;
-   // Server order decides the newest approval, never the tablet's wall clock.
-   const approvals=rows.filter(r=>r.status==='approved'&&r.host_client_id);
-   const latest=approvals.at(-1);
-   this.approved=new Set(latest?.host_client_id===this.clientId?approvals.filter(r=>r.host_client_id===this.clientId&&!this.ending.has(r.id)).map(r=>r.id):[]);
-   // A request is independent of previous tablet IDs. Always show the newest pending request.
-   this.pending=rows.filter(r=>r.status==='requested'&&!r.host_client_id).at(-1)||null;
-   this.render();
-   if(this.approved.size){
-    // Close only the older approvals observed in this read; never close a concurrently created approval.
-    const superseded=approvals.filter(r=>r.host_client_id!==this.clientId).map(r=>r.id);
-    if(superseded.length){
-     try{
-      const {error}=await withLiveTimeout(supabase.from('live_view_requests').update({status:'ended'}).eq('session_id',session.id).in('id',superseded).eq('status','approved'));
-      if(error)throw error;
-     }catch(error){console.warn('Superseded live approval cleanup will retry',error);}
-    }
+   const row=await command(client,this.registered?'status':'register');
+   if(epoch!==this.epoch||this.getMember()?.user?.id!==owner)return;
+   this.registered=true;this.apply(row);
+   // Explicit stop retries independently; a failed stop cannot block reading a fresh request.
+   if(this.stopId){
+    if(row.request_id!==this.stopId||row.status==='ended'||!row.active)this.stopId=null;
+    else void this.flushStop(client,this.stopId);
    }
-   if(epoch!==this.epoch||this.sessionId!==session.id||this.getMember()?.user?.id!==owner)return;
-   if(!this.isAllowed(session.id)){this.onConnection('idle');return;}
-   const now=Date.now();if(now-this.lastSnapshotAt<1200)return;this.lastSnapshotAt=now;
-   const scene=this.packet({...studio.exportLiveState(),timestamp:now}),camera=this.packet(studio.cameraSnapshot());
+   const studio=this.getStudio();
+   if(!this.isAllowed(this.sessionId)){this.onConnection('idle');return;}
+   const id=this.sessionId,now=performance.now();
+   if(now-this.lastSnapshotAt<1200&&this.lastSnapshotAt)return;
+   this.lastSnapshotAt=now;
+   const scene=this.packet(studio.exportLiveState()),camera=this.packet(studio.cameraSnapshot());
    this.broadcastScene(scene);this.broadcastPose(camera);
-   await Promise.all([publishLiveScene(session.id,scene),publishLiveCamera(session.id,camera)]);
-   this.onConnection('connected');
-  }catch(error){console.warn('Live approval/snapshot unavailable',error);if(this.approved.size)this.onConnection('reconnecting');this.nextPoll=Date.now()+3000;}
+   const result=await command(client,'publish',id,scene,camera);
+   if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){this.apply(result);this.onConnection('connected');}
+  }catch(error){console.warn('Direct display unavailable',error);if(this.active)this.onConnection('reconnecting');}
   finally{this.busy=false;}
  }
- end(){++this.epoch;for(const id of this.approved)this.ending.add(id);this.disconnect();this.onConnection('idle');this.nextPoll=0;if(navigator.onLine!==false)void this.flushEnded().catch(()=>{});}
+ async flushStop(client,id){
+  if(this.stopping)return;this.stopping=true;
+  try{await command(client,'stop',id);if(this.clientId===client&&this.stopId===id)this.stopId=null;}
+  catch(error){console.warn('Display stop will retry',error);}
+  finally{this.stopping=false;this.nextPoll=0;}
+ }
+ async end(){const id=this.pending||this.sessionId;if(!id)return;this.stopId=id;this.pending=null;this.active=false;this.disconnect();this.onRequest(null);this.render();if(navigator.onLine!==false)await this.flushStop(this.clientId,id);}
+ reset(){++this.epoch;this.registered=false;this.owner=null;this.pending=null;this.active=false;this.superseded=false;this.stopId=null;this.clientId=crypto.randomUUID();this.disconnect();this.onRequest(null);this.render();this.nextPoll=0;}
+ async leave(){const client=this.clientId,registered=this.registered;this.leavingOwner=this.owner;this.reset();if(registered&&navigator.onLine!==false)try{await command(client,'leave');}catch(error){console.warn('Display leave unavailable',error);}}
 }
