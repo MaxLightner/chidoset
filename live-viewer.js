@@ -22,7 +22,7 @@ async function connect(session){
   active=session;link='';lastCamera=null;
   void (async()=>{const url=session.url||await getLiveShareLink(session.id);if(active?.id===session.id)await showQr(url);})().catch(error=>{$('#shareStatus').textContent=error.message||'دریافت QR انجام نشد.';});
  }
- if(wantWatch&&!watch.wanted)await watch.start(session.id,member.user.id);
+ if(wantWatch&&(watch.sessionId!==session.id||!watch.wanted))await watch.start(session.id,member.user.id);
 }
 async function refresh(){
  if(checking||stopping||!studio)return;
