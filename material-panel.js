@@ -1,4 +1,4 @@
-import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=20261219kalite3';
+import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=20261219kalite4';
 import {refreshCloudMaterialsV3} from './chido-cloud.js';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=20261217pick3';
@@ -41,9 +41,9 @@ export function renderMaterialSlotThumbnails(host,studio,mesh,slotIndex,{notify=
   const update=()=>{if(current())view.update(palettes());else panel.dispose?.();};
   globalThis.addEventListener?.('chido-kalite-catalog',update);panel.dispose=()=>globalThis.removeEventListener?.('chido-kalite-catalog',update);
   // Always request the current catalogue on open, regardless of focus, selection or model sync.
-  if(navigator.onLine!==false)void refreshCloudMaterialsV3({membership,onCatalog:update})
+  void refreshCloudMaterialsV3({membership,onCatalog:update})
    .then(()=>{if(current())view.update(palettes());})
-   .catch(error=>{if(current())view.status(error?.message||'دریافت کالیته‌ها ناموفق بود');console.warn('Kalite refresh unavailable',error);});
+   .catch(error=>{if(current()&&navigator.onLine!==false)view.status(error?.message||'دریافت کالیته‌ها ناموفق بود');console.warn('Kalite refresh unavailable',error);});
   return;
  }
  const escape=text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
