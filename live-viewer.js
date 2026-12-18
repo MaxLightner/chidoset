@@ -1,5 +1,5 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261218livefix1';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218livefix1';
+import {DirectLiveWatch} from './live-watch.js?v=20261218approval1';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261218approval1';
 import {Studio} from './scene.js?v=20261213material22';
 import {supabase,getMembership,findActiveLiveSession,createLiveSession,getLiveShareLink,withLiveTimeout} from './chido-cloud.js?v=20261215session34';
 const $=selector=>document.querySelector(selector);
@@ -22,7 +22,7 @@ async function connect(session){
   active=session;link='';lastCamera=null;
   void (async()=>{const url=session.url||await getLiveShareLink(session.id);if(active?.id===session.id)await showQr(url);})().catch(error=>{$('#shareStatus').textContent=error.message||'دریافت QR انجام نشد.';});
  }
- if(wantWatch&&(watch.sessionId!==session.id||!watch.wanted))await watch.start(session.id,member.user.id);
+ if(wantWatch&&!watch.wanted)await watch.start(session.id,member.user.id);
 }
 async function refresh(){
  if(checking||stopping||!studio)return;
@@ -64,14 +64,13 @@ try{
   const isManager=member.role==='company_admin',roleName=isManager?'مدیر مجموعه':'عامل فروش';
   $('#operatorName').textContent=(member.display_name||roleName)+' · '+(member.company?.name||'مجموعه');
   $('#viewerRoleLabel').textContent='پنل '+roleName;
-  if(isManager){$('#watchRoleLabel').lastChild.textContent=' مانیتور مدیر مجموعه';$('.share-card p').textContent='این کد برای مشتری و بیننده است؛ حساب مدیر مجموعه خودش مستقیم به صحنه وصل می‌شود.';}
+  if(isManager){$('#watchRoleLabel').lastChild.textContent=' مانیتور مدیر مجموعه';$('.share-card p').textContent='این کد برای مشتری و بیننده است؛ برای نمایش در داشبورد، تأیید دستگاه فرستنده لازم است.';}
   $('#viewerShell').hidden=false;$('#authStatus').textContent='';
   studio=new Studio($('#viewport'),()=>{});studio.events?.abort();studio.setPhotoMode(true);
   $('#waitingOverlay').innerHTML=watchMarkup;
   watch=new DirectLiveWatch(studio,{onState:state=>{renderWatchState($('#waitingOverlay'),state);setStatus(state.label);},onCamera:state=>{lastCamera=state;}});
   $('#waitingOverlay [data-watch-retry]').onclick=async()=>{if(watch.wanted)await watch.retry();else{wantWatch=true;await refresh();}};
   $('#showHere').disabled=false;
-  if(managerEmbed)wantWatch=true;
   await refresh();setInterval(()=>void refresh(),3000);
  }
 }catch(error){$('#authStatus').textContent='اتصال به پنل نمایش زنده انجام نشد. صفحه را دوباره بارگذاری کن.';console.error(error);}

@@ -1,58 +1,91 @@
 import {supabase,publishLiveScene,publishLiveCamera,withLiveTimeout} from './chido-cloud.js';
-import {directLiveTopic} from './live-broadcast.js?v=20261218livefix1';
-// Publish the virtual scene only, to the account-owned private session.
-// No viewer requests, approval records, or password prompts.
+import {directLiveTopic} from './live-broadcast.js?v=20261218approval1';
+// The tablet cannot publish until it atomically claims a persisted viewer request.
 export class DirectLiveHost{
  constructor({getStudio,getMember,getSession,ensureSession,onConnection=()=>{}}){
-  Object.assign(this,{getStudio,getMember,getSession,ensureSession,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,viewers:new Map(),persistedDemandUntil:0,nextDemandCheck:0});
+  Object.assign(this,{getStudio,getMember,getSession,ensureSession,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,deciding:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,approved:new Set(),pending:null,ending:new Set()});
+  this.card=document.querySelector('#liveApprovalCard');
+  this.message=this.card?.querySelector('[role=status]');
+  this.start=this.card?.querySelector('[data-approve]');
+  this.stop=this.card?.querySelector('[data-stop]');
+  if(this.start)this.start.onclick=()=>void this.approve();
+  if(this.stop)this.stop.onclick=()=>this.end();
   setInterval(()=>void this.poll(),1500);
-  window.addEventListener('online',()=>{this.nextPoll=0;void this.poll();});
+  window.addEventListener('online',()=>{this.nextPoll=0;if(this.owner===this.getMember()?.user?.id)void this.flushEnded().catch(()=>{});void this.poll();});
  }
  packet(state){return {...state,publisherClientId:this.clientId};}
- isAllowed(id){return !!id&&this.sessionId===id&&!!this.getStudio()?.interactive&&navigator.onLine!==false&&this.hasDemand();}
- hasDemand(){const now=Date.now();for(const [id,until] of this.viewers)if(until<=now)this.viewers.delete(id);return this.viewers.size>0||this.persistedDemandUntil>now;}
- demand(p){if(!p||typeof p.viewerId!=='string'||p.viewerId.length>64)return;const active=this.hasDemand();this.viewers.set(p.viewerId,Date.now()+12000);if(!active||p.full){this.nextPoll=0;void this.poll();}}
+ isAllowed(id){return !!id&&this.sessionId===id&&!!this.getStudio()?.interactive&&navigator.onLine!==false&&this.approved.size>0&&this.owner===this.getMember()?.user?.id;}
+ render(){
+  if(!this.card)return;
+  const active=this.approved.size>0;
+  this.card.hidden=!this.pending&&!active;
+  this.start.hidden=!this.pending;this.start.disabled=this.deciding;
+  this.stop.hidden=!active;
+  this.message.textContent=this.pending?(this.pending.requester_id===this.owner?'درخواست نمایش از داشبورد همین حساب دریافت شد.':'درخواست نمایش از لینک مهمان دریافت شد.'):(active?'نمایش زنده فعال است':'');
+ }
  connect(id){
   if(this.sessionId===id&&this.channel)return;
-  this.disconnect();this.sessionId=id;this.lastSnapshotAt=0;this.nextDemandCheck=0;
-  const channel=supabase.channel(directLiveTopic(id),{config:{private:true}}).on('broadcast',{event:'watch'},m=>{if(this.channel===channel)this.demand(m.payload);}).on('broadcast',{event:'unwatch'},m=>{if(this.channel===channel)this.viewers.delete(m.payload?.viewerId);});
-  this.channel=channel;
-  channel.subscribe(status=>{if(this.channel===channel){this.connected=status==='SUBSCRIBED';if(this.connected){this.nextPoll=0;void this.poll();}}});
+  this.disconnect();this.sessionId=id;this.lastSnapshotAt=0;
+  const channel=supabase.channel(directLiveTopic(id),{config:{private:true}});
+  this.channel=channel;channel.subscribe(status=>{if(this.channel===channel){this.connected=status==='SUBSCRIBED';if(this.connected){this.nextPoll=0;void this.poll();}}});
  }
- disconnect(){const old=this.channel;this.channel=null;this.sessionId=null;this.connected=false;this.viewers.clear();this.persistedDemandUntil=0;this.nextDemandCheck=0;if(old)void supabase.removeChannel(old);}
- send(event,payload){if(this.connected&&this.channel&&this.hasDemand())void this.channel.send({type:'broadcast',event,payload}).catch(()=>{});}
+ disconnect(){const old=this.channel;this.channel=null;this.sessionId=null;this.connected=false;this.approved.clear();this.pending=null;this.render();if(old)void supabase.removeChannel(old);}
+ send(event,payload){if(this.connected&&this.channel&&this.isAllowed(this.sessionId))void this.channel.send({type:'broadcast',event,payload}).catch(()=>{});}
  broadcastPose(state){this.send('pose',state);}
  broadcastTransforms(state){this.send('transforms',state);}
  broadcastScene(state){if(JSON.stringify(state).length<180000)this.send('scene',state);}
- async readDemand(sessionId){
-  const now=Date.now();if(now<this.nextDemandCheck)return;
-  this.nextDemandCheck=now+2500;
+ async readRequests(id){
+  const {data,error}=await withLiveTimeout(supabase.from('live_view_requests').select('id,requester_id,status,host_client_id,created_at').eq('session_id',id).in('status',['requested','approved']).order('created_at',{ascending:true}));
+  if(error)throw error;
+  return data||[];
+ }
+ async approve(){
+  if(this.deciding||!this.pending||!this.sessionId||!this.getStudio()?.interactive||this.owner!==this.getMember()?.user?.id)return;
+  const request=this.pending,id=this.sessionId,epoch=this.epoch;this.deciding=true;this.render();
   try{
-   const {data,error}=await withLiveTimeout(supabase.from('live_view_demands').select('requested_at').eq('session_id',sessionId).gte('requested_at',new Date(now-12000).toISOString()).order('requested_at',{ascending:false}).limit(1));
+   const {data,error}=await withLiveTimeout(supabase.from('live_view_requests').update({status:'approved',host_client_id:this.clientId}).eq('id',request.id).eq('session_id',id).eq('status','requested').is('host_client_id',null).select('id').maybeSingle());
    if(error)throw error;
-   if(this.sessionId===sessionId)this.persistedDemandUntil=data?.length?Date.parse(data[0].requested_at)+12000:0;
-  }catch(error){console.warn('Live dashboard demand read unavailable',error);}
+   if(epoch!==this.epoch||this.sessionId!==id||!this.getStudio()?.interactive){if(data)this.ending.add(data.id);return;}
+   if(data){this.approved.add(data.id);this.lastSnapshotAt=0;}
+   this.pending=null;this.nextPoll=0;
+  }catch(error){console.warn('Live approval failed',error);if(this.message)this.message.textContent='تأیید ثبت نشد؛ دوباره شروع نمایش را بزن.';}
+  finally{this.deciding=false;if(this.start)this.start.disabled=false;void this.poll();}
+ }
+ async flushEnded(){
+  if(!this.ending.size)return;
+  const ids=[...this.ending];
+  const {error}=await withLiveTimeout(supabase.from('live_view_requests').update({status:'ended'}).in('id',ids).eq('host_client_id',this.clientId).eq('status','approved'));
+  if(error)throw error;
+  for(const id of ids)this.ending.delete(id);
  }
  async poll(){
-  const studio=this.getStudio();if(!studio?.interactive){if(this.sessionId)this.end();return;}
-  if(this.busy||Date.now()<this.nextPoll)return;
-  this.nextPoll=Date.now()+1200;
-  if(navigator.onLine===false){this.onConnection('reconnecting');return;}
+  if(this.busy||this.deciding||Date.now()<this.nextPoll)return;
+  const studio=this.getStudio(),member=this.getMember(),owner=member?.user?.id;
+  if(!studio?.interactive||!owner){if(this.sessionId)this.end();return;}
+  if(this.owner&&this.owner!==owner){this.end();this.ending.clear();}
+  this.owner=owner;this.nextPoll=Date.now()+1200;
+  if(navigator.onLine===false){if(this.approved.size)this.onConnection('reconnecting');return;}
   this.busy=true;const epoch=this.epoch;
   try{
-   const member=this.getMember();if(!member?.user?.id)return;
+   await this.flushEnded();
    const session=await this.ensureSession();
-   if(epoch!==this.epoch||this.getStudio()!==studio||!studio.interactive)return;
-   if(!session){this.onConnection('reconnecting');return;}
+   if(epoch!==this.epoch||this.getStudio()!==studio||!studio.interactive||this.getMember()?.user?.id!==owner)return;
+   if(!session)return;
    this.connect(session.id);
-   await this.readDemand(session.id);
-   if(epoch!==this.epoch||this.sessionId!==session.id||!this.hasDemand())return;
-   // Snapshot delivery is driven by the website.
-   const now=Date.now();if(now-this.lastSnapshotAt<1200)return;this.lastSnapshotAt=now;const scene=this.packet({...studio.exportLiveState(),timestamp:now}),camera=this.packet(studio.cameraSnapshot());
-   this.broadcastScene(scene);this.broadcastPose(camera);this.onConnection('connected');
+   const rows=await this.readRequests(session.id);
+   if(epoch!==this.epoch||this.sessionId!==session.id||this.getMember()?.user?.id!==owner)return;
+   this.approved=new Set(rows.filter(r=>r.status==='approved'&&r.host_client_id===this.clientId&&!this.ending.has(r.id)).map(r=>r.id));
+   const other=rows.some(r=>r.status==='approved'&&r.host_client_id!==this.clientId);
+   this.pending=other?null:rows.find(r=>r.status==='requested'&&!r.host_client_id&&Date.now()-Date.parse(r.created_at)<300000)||null;
+   this.render();
+   if(!this.isAllowed(session.id)){this.onConnection('idle');return;}
+   const now=Date.now();if(now-this.lastSnapshotAt<1200)return;this.lastSnapshotAt=now;
+   const scene=this.packet({...studio.exportLiveState(),timestamp:now}),camera=this.packet(studio.cameraSnapshot());
+   this.broadcastScene(scene);this.broadcastPose(camera);
    await Promise.all([publishLiveScene(session.id,scene),publishLiveCamera(session.id,camera)]);
-  }catch(error){console.warn('Direct live snapshot unavailable',error);this.onConnection('reconnecting');this.nextPoll=Date.now()+5000;}
+   this.onConnection('connected');
+  }catch(error){console.warn('Live approval/snapshot unavailable',error);if(this.approved.size)this.onConnection('reconnecting');this.nextPoll=Date.now()+3000;}
   finally{this.busy=false;}
  }
- end(){++this.epoch;this.disconnect();this.onConnection('idle');this.nextPoll=0;}
+ end(){++this.epoch;for(const id of this.approved)this.ending.add(id);this.disconnect();this.onConnection('idle');this.nextPoll=0;if(navigator.onLine!==false)void this.flushEnded().catch(()=>{});}
 }

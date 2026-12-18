@@ -1,7 +1,7 @@
 import {accountLogin} from './account-login.js';
 import {companyAuth,companyRequest,companyWrite,activateCompanyAdmin,requestCompanyAccess,uploadCompanyPhotos} from './company-service.js?v=20261215session34';
 import {esc,fa,date,labels,status,table,empty,field,select,action,conversation} from './workspace-ui.js?v=0.16.18';
-import {dashboardHtml,modelRequestPhotos,requestProgress} from './company-dashboard.js?v=20261218livefix1';
+import {dashboardHtml,modelRequestPhotos,requestProgress} from './company-dashboard.js?v=20261218approval1';
 import {PLANS} from './subscription-plans.mjs?v=20261209c';
 import {estimate,PRODUCT_RATES,normalizeCount} from './website/estimate-domain.mjs?v=20261209c';
 const $=s=>document.querySelector(s);

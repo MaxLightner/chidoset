@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
-import {DirectLiveHost} from './live-approval-host.js?v=20261218livefix1';
+import {DirectLiveHost} from './live-approval-host.js?v=20261218approval1';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
 import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261217pick3';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261217pick3';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261218livefix1';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261218approval1';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -128,7 +128,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261218livefix1');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261218approval1');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -148,7 +148,7 @@ function loadSceneRecord(record){
  sceneMemory=record.scene;space=record.room||'پذیرایی';layout=record.layout||'empty';
  peopleCount=Number(record.capacity)||5;styleChoice=record.style||'مینیمال';themeIndex=record.theme||0;
 }
-window.addEventListener('pagehide',()=>{persistDraft();if(activeLiveSession)void stopLiveSession(activeLiveSession.id);});
+window.addEventListener('pagehide',()=>{persistDraft();liveHost.end();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persistDraft();});
 function syncObjectLock(){
  const locked=!!studio?.lockedItem;
@@ -613,10 +613,10 @@ async function beginLiveShare({silent=false}={}){
 async function ensureDirectLiveSession(){
  const sender=studio,member=cloudMembership;
  if(!sender?.interactive||!member||navigator.onLine===false)return null;
- if(activeLiveSession&&Date.parse(activeLiveSession.expiresAt)>Date.now()+3000)return activeLiveSession;
  let session=await findActiveLiveSession(member.user.id);
- if(!session)session=await createLiveSession({sceneState:liveHost.packet({...sender.exportLiveState(),timestamp:Date.now()}),cameraState:liveHost.packet(sender.cameraSnapshot()),membership:member});
+ if(!session)session=await createLiveSession({sceneState:{timestamp:0,waiting:true,items:[],cloudProducts:[],liveMaterials:[]},cameraState:{timestamp:0,waiting:true},membership:member});
  if(studio!==sender||!sender.interactive||cloudMembership?.user?.id!==member.user.id)return null;
+ if(activeLiveSession?.id===session.id)return activeLiveSession;
  activeLiveSession=session;lastLiveCameraSent=0;lastLiveTransformsSent=0;lastLiveSceneKey=null;pendingLiveScene=null;liveSharingPaused=false;
  return session;
 }
@@ -632,9 +632,11 @@ async function openLiveShareDialog(){
  catch(error){console.warn('QR module unavailable',error);$('#liveShareQr').innerHTML='<span>QR در دسترس نیست؛ لینک را کپی کن.</span>';}
 }
 async function endLiveShare(silent=false){
+ const wasSending=liveHost.isAllowed(activeLiveSession?.id)||liveHost.approved.size>0;
  liveHost.end();
  if(!silent)liveSharingPaused=true;
  const current=activeLiveSession;if(!current)return;
+ if(silent&&!wasSending){activeLiveSession=null;return;}
  try{await stopLiveSession(current.id);}catch(error){
   console.warn('Live session revoke failed',error);
   toast('پایان نمایش ثبت نشد؛ دوباره تلاش کن. لینک تا پایان زمان اعتبار فعال می‌ماند.');
