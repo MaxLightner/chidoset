@@ -580,7 +580,7 @@ function scheduleLiveScenePublish(urgent=false){
 
  },wait);
 }
-function liveRuntimeFrame(time){void liveHost.poll();liveCameraFrame(time);}
+function liveRuntimeFrame(time){liveCameraFrame(time);}
 function liveCameraFrame(time){
  if(!activeLiveSession||!studio?.interactive||!liveHost.isAllowed(activeLiveSession.id))return;
  const cameraInterval=1000/25,transformInterval=1000/15;
