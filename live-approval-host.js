@@ -1,3 +1,4 @@
+import {DeviceLiveStream} from './device-live-stream.js?v=20261219live8';
 import {supabase,withLiveTimeout,storedLiveSession,deviceLiveLeaseCommand} from './chido-cloud.js';
 import {directAccountTopic} from './live-broadcast.js?v=20261219live6';
 const isAuthError=(value,status=value?.status)=>status===401||value?.code==='42501'||value?.code==='PGRST301'||value?.code==='PGRST303';
@@ -25,6 +26,7 @@ const command=async(client,action,request=null,scene=null,camera=null,retried=fa
 export class DirectLiveHost{
  constructor({getStudio,getMember,onRequest=()=>{},onConnection=()=>{}}){
   Object.assign(this,{getStudio,getMember,onRequest,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,deciding:false,registered:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,pending:null,active:false,stopId:null,authExpired:false,leaseMode:false,lastSendWarn:0,lastSceneKey:null,lastDbPublishAt:0,reconnectNeeded:false});
+  this.stream=new DeviceLiveStream(getMember);
   this.card=document.querySelector('#liveApprovalCard');
   this.message=this.card?.querySelector('[role=status]');
   this.start=this.card?.querySelector('[data-approve]');
@@ -59,7 +61,7 @@ export class DirectLiveHost{
   if(this.sessionId!==id){this.disconnect();this.sessionId=id;this.lastSnapshotAt=0;this.lastSceneKey=null;this.lastDbPublishAt=0;}
   // A lease authorizes only display RPCs, never a general-purpose JWT.
   // Snapshots continue even when the private Realtime channel needs an online token.
-  if(this.leaseMode){if(this.channel)this.retireChannel();return;}
+  if(this.leaseMode){if(this.channel)this.retireChannel();void this.stream.connect(this.clientId,id);return;}
   if(this.channel&&!this.reconnectNeeded)return;
   if(this.channel)this.retireChannel();
   if(this.retiringChannel)return;
@@ -79,9 +81,11 @@ export class DirectLiveHost{
  retireChannel(){const old=this.channel;this.channel=null;this.connected=false;
   if(old){this.retiringChannel=Promise.resolve(supabase.removeChannel(old)).catch(error=>console.warn('Display channel cleanup',error)).finally(()=>{this.retiringChannel=null;});}
  }
- disconnect(){this.retireChannel();this.sessionId=null;this.reconnectNeeded=false;}
+ disconnect(){this.stream.disconnect();this.retireChannel();this.sessionId=null;this.reconnectNeeded=false;}
  send(event,payload){
-  if(!this.connected||!this.channel||!this.isAllowed(this.sessionId))return;
+  if(!this.isAllowed(this.sessionId))return;
+  if(this.stream.send(event,payload))return;
+  if(!this.connected||!this.channel)return;
   const channel=this.channel;
   void channel.send({type:'broadcast',event,payload}).then(result=>{if(result!=='ok'&&result!==undefined)throw Error('Broadcast '+result);}).catch(error=>{
    if(this.channel!==channel)return;
@@ -158,9 +162,9 @@ export class DirectLiveHost{
    const backupDue=!this.lastDbPublishAt||now-this.lastDbPublishAt>=9000;
    const changed=sceneKey!==this.lastSceneKey;
    if(changed||backupDue)this.broadcastScene(scene);
-   if(!this.connected||changed||backupDue){
+   if((!this.connected&&!this.stream.ready)||changed||backupDue){
     const result=await this.command(client,'publish',id,scene,camera);
-    if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){this.lastSceneKey=sceneKey;this.lastDbPublishAt=now;this.apply(result);this.onConnection(this.connected||this.leaseMode?'connected':'reconnecting');}
+    if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){this.lastSceneKey=sceneKey;this.lastDbPublishAt=now;this.apply(result);this.onConnection(this.connected||this.stream.ready?'connected':'reconnecting');}
    }else if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){
     this.onConnection('connected');
    }

@@ -8,7 +8,11 @@ export class DirectLiveWatch{
  constructor(studio,{onState=()=>{},onCamera=()=>{}}={}){
   Object.assign(this,{studio,onState,onCamera,clientId:crypto.randomUUID(),userId:null,registered:false,sessionId:null,fastChannel:null,busy:false,epoch:0,lastKey:null,camera:null,wanted:false,desiredRequest:null,stopId:null,snapshotSeq:-1});
   studio.scene.background?.set('#ffffff');studio.renderer.setClearColor('#ffffff',1);studio.setPhotoMode(true);
+  this.motion=new Map();
   this.viewerCamera=new LiveViewCamera(studio);
+  this.cameraFrame=studio.onBeforeRender;
+  this.motionFrame=(time,frame)=>{this.smoothTransforms(time);this.cameraFrame?.(time,frame);};
+  studio.onBeforeRender=this.motionFrame;
   this.grid=new THREE.GridHelper(10,20,0xdce4df,0xeaf0ec);studio.scene.add(this.grid);
   this.timer=setInterval(()=>{this.progress();void this.refresh();},1500);
   this.onlineHandler=()=>void this.refresh();window.addEventListener('online',this.onlineHandler);
@@ -31,7 +35,7 @@ export class DirectLiveWatch{
  disconnect(){this.retireChannel();this.approvedHost=null;}
  connectApproved(host,request){
   if(this.approvedHost!==host||this.sessionId!==request){
-   this.disconnect();this.viewerCamera.reset();this.sessionId=request;this.approvedHost=host;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.camera=null;this.lastTransforms=null;this.snapshotSeq=-1;
+   this.disconnect();this.motion.clear();this.viewerCamera.reset();this.sessionId=request;this.approvedHost=host;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.camera=null;this.lastTransforms=null;this.snapshotSeq=-1;
   }
   if(this.fastChannel||this.retiringChannel)return;
   const epoch=this.epoch;
@@ -81,8 +85,9 @@ export class DirectLiveWatch{
   if(!this.acceptPublisher(state))return;
   if(Number(state.timestamp||0)<this.lastSceneTimestamp)return;
   // Floor tracking can move continuously; it must not destroy/reload the same models.
-  const key=JSON.stringify({items:state.items,cloudProducts:state.cloudProducts,liveMaterials:state.liveMaterials,architecture:state.architecture,whiteFloor:state.whiteFloor});
+  const key=JSON.stringify({items:state.items?.map(({position,rotation,hidden,...item})=>item),cloudProducts:state.cloudProducts,liveMaterials:state.liveMaterials,architecture:state.architecture,whiteFloor:state.whiteFloor});
   if(key===this.lastKey){
+   this.applyTransforms(state);
    this.lastSceneTimestamp=Math.max(this.lastSceneTimestamp||0,Number(state.timestamp||0));
    if(state.spatial){this.studio.model.restore(state.spatial);this.studio.syncSpatial();}
    if(Number(state.timestamp||0)>=Number(this.camera?.timestamp||0)&&Array.isArray(state.floorPose)&&state.floorPose.length===16&&state.floorPose.every(Number.isFinite)){const frame=this.studio.floorFrame;frame.matrix.fromArray(state.floorPose).decompose(frame.position,frame.quaternion,frame.scale);frame.updateMatrixWorld(true);}
@@ -110,9 +115,21 @@ export class DirectLiveWatch{
   for(const item of state.items){
    const mesh=byId.get(item.id);
    if(!mesh||mesh.userData.index!==item.index||!Array.isArray(item.position)||item.position.length!==3||!item.position.every(Number.isFinite))continue;
-   mesh.position.fromArray(item.position);
-   if(Number.isFinite(item.rotation))mesh.rotation.y=item.rotation;
+   const target=new THREE.Vector3().fromArray(item.position);
+   if(replay){mesh.position.copy(target);if(Number.isFinite(item.rotation))mesh.rotation.y=item.rotation;this.motion.delete(item.id);}
+   else this.motion.set(item.id,{mesh,position:target,rotation:Number.isFinite(item.rotation)?item.rotation:mesh.rotation.y});
    if(typeof item.hidden==='boolean'){mesh.userData.hidden=item.hidden;mesh.visible=!item.hidden;}
+  }
+ }
+ smoothTransforms(time=performance.now()){
+  const dt=this.motionTime?Math.min(60,Math.max(0,time-this.motionTime)):16;this.motionTime=time;
+  const alpha=1-Math.exp(-dt/35);
+  for(const [id,target] of this.motion){
+   const mesh=target.mesh;if(!mesh.parent){this.motion.delete(id);continue;}
+   mesh.position.lerp(target.position,alpha);
+   const turn=Math.atan2(Math.sin(target.rotation-mesh.rotation.y),Math.cos(target.rotation-mesh.rotation.y));
+   mesh.rotation.y+=turn*alpha;
+   if(mesh.position.distanceToSquared(target.position)<1e-8&&Math.abs(turn)<1e-4){mesh.position.copy(target.position);mesh.rotation.y=target.rotation;this.motion.delete(id);}
   }
  }
  progress(){
@@ -128,10 +145,10 @@ export class DirectLiveWatch{
  async retry(){if(this.ended&&this.registered){this.ended=false;return this.start(this.userId);}await this.refresh();}
  stop(keep=false){
   const id=this.desiredRequest||this.sessionId;if(id)this.stopId=id;
-  this.desiredRequest=null;this.wanted=false;this.ended=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;this.sessionId=null;this.disconnect();this.lastTransforms=null;
+  this.desiredRequest=null;this.wanted=false;this.ended=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;this.sessionId=null;this.disconnect();this.lastTransforms=null;this.motion.clear();
   if(!keep){this.lastKey=null;this.camera=null;this.studio.clear();this.standby();this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، «نمایش همین‌جا» را بزن.');}
   return this.refresh();
  }
  async leave(){if(this.registered)try{await command(this.clientId,'leave');}catch(error){console.warn('Display leave unavailable',error);}}
- destroy(){this.destroyed=true;++this.epoch;this.disconnect();clearInterval(this.timer);window.removeEventListener('online',this.onlineHandler);this.viewerCamera.dispose();this.grid.removeFromParent();this.grid.geometry.dispose();this.grid.material.dispose();}
+ destroy(){this.destroyed=true;++this.epoch;this.disconnect();clearInterval(this.timer);window.removeEventListener('online',this.onlineHandler);this.studio.onBeforeRender=this.cameraFrame;this.motion.clear();this.viewerCamera.dispose();this.grid.removeFromParent();this.grid.geometry.dispose();this.grid.material.dispose();}
 }

@@ -25,3 +25,6 @@ verify_jwt = false
 # The display device endpoint verifies the existing signed device grant itself.
 [functions.chido-live-device]
 verify_jwt = false
+
+[functions.chido-live-stream]
+verify_jwt = false

@@ -68,7 +68,7 @@ export function outlineFor(item){
 }
 
 // Virtual 3D has constant sensitivity; AR uses a gentle, bounded falloff.
-const gains=[1,1,.93,.85,.78,.71,.65];
+const gains=[1,1,.97,.93,.88,.83,.78];
 export function dragGain(distance,virtualMode=false){
  if(virtualMode)return 1;
  const d=Math.min(6,Math.max(1,distance)),i=Math.floor(d);
