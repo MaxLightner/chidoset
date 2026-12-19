@@ -1,4 +1,4 @@
-import {DeviceLiveStream} from './device-live-stream.js?v=20261219live8';
+import {DeviceLiveStream} from './device-live-stream.js?v=20261219live9';
 import {supabase,withLiveTimeout,storedLiveSession,deviceLiveLeaseCommand} from './chido-cloud.js';
 import {directAccountTopic} from './live-broadcast.js?v=20261219live6';
 const isAuthError=(value,status=value?.status)=>status===401||value?.code==='42501'||value?.code==='PGRST301'||value?.code==='PGRST303';

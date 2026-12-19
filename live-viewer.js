@@ -1,6 +1,6 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261219live8';
+import {DirectLiveWatch} from './live-watch.js?v=20261219live9';
 import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261219live5';
-import {Studio} from './scene.js?v=20261219live8';
+import {Studio} from './scene.js?v=20261219live9';
 import {supabase,getMembership} from './chido-cloud.js';
 const $=selector=>document.querySelector(selector);
 const managerEmbed=new URLSearchParams(location.search).get('embed')==='company'&&window.parent!==window;
