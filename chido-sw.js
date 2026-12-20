@@ -4,7 +4,7 @@ import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js?v=20
 // 20261220-live10
 const CACHE='chido-app-'+STATIC_VERSION,root=new URL('./',self.location.href),files=new Set(STATIC_FILES.map(p=>new URL(p,root).pathname));
 const canonical=u=>new URL(u.pathname,u.origin).href;
-const EXPECTED_VERSION='20261220-cad6';
+const EXPECTED_VERSION='20261220-live10';
 if(STATIC_VERSION!==EXPECTED_VERSION)throw Error('Inconsistent release manifest');
 function timeoutFetch(input,options,ms){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);

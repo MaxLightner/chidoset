@@ -56,7 +56,7 @@ test('tablet pose broadcasts frequently without reinitializing the viewer frameb
  const guest=readFileSync(new URL('../guest.js',import.meta.url),'utf8'),seller=readFileSync(new URL('../live-viewer.js',import.meta.url),'utf8');
  assert.match(app,/liveHost\.broadcastPose\(state\)/);
  assert.match(app,/liveHost\.broadcastTransforms/);
- assert.match(app,/cameraInterval=1000\/25,transformInterval=1000\/15/);
+ assert.match(app,/cameraInterval=1000\/20,transformInterval=1000\/15/);
  assert.doesNotMatch(app,/lastLiveCameraPersist/);
  assert.match(watch,/row\.status!=='approved'/);
  assert.match(watch,/\.on\('broadcast',\{event:'pose'\}/);

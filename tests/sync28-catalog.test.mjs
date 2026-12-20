@@ -33,7 +33,7 @@ test('sync28 cached private model is read without a network request; token rotat
  let requests=0;
  const url='https://zeeztpblibcqtxompvxa.supabase.co/storage/v1/object/sign/chido-assets/models/DEC/DEC-0001.v2.abc.glb?v=abc',cached=new Response('bytes'),identity=assetIdentity(url);
  const caches={open:async()=>({match:async()=>cached})};
- const fetchAsset=new Function('assetIdentity','privateCacheKey','validRecord','getDevice','globalThis','caches','fetch',src+'return fetchAsset')(assetIdentity,()=>'key',async()=>({owner:'DEC:u',cacheName:'cache',assetKeys:[identity]}),()=>'device',{location:{href:'https://chidoset.ir/',origin:'https://chidoset.ir'},localStorage:{},navigator:{onLine:false},caches},caches,async()=>{requests++;throw Error('network');});
+ const fetchAsset=new Function('assetIdentity','privateCacheKey','validRecord','getDevice','globalThis','caches','fetch','viewerOwner',src+'return fetchAsset')(assetIdentity,()=>'key',async()=>({owner:'DEC:u',cacheName:'cache',assetKeys:[identity]}),()=>'device',{location:{href:'https://chidoset.ir/',origin:'https://chidoset.ir'},localStorage:{},navigator:{onLine:false},caches},caches,async()=>{requests++;throw Error('network');},'');
  assert.equal(await fetchAsset(url),cached);assert.equal(requests,0);
  assert.equal(modelCacheKey(url+'&token=old'),modelCacheKey(url+'&token=new'));
  assert.notEqual(modelCacheKey(url),modelCacheKey(url.replace('v=abc','v=def')));

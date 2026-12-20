@@ -17,8 +17,9 @@ test('same-account dashboard follows the host tracked pose; guest QR is disabled
  assert.match(watch,/this\.viewerCamera\.setPose\(state\)/);
  assert.match(read('live-view-camera.js'),/setFov\(degrees\)/);
  assert.doesNotMatch(read('live-view-camera.js'),/sceneOverviewBounds|viewer-tablet-position/);
- assert.match(watch,/row\.scene_state/);
- assert.match(watch,/row\.camera_state/);
+ assert.doesNotMatch(watch,/row\.(scene_state|camera_state)/);
+ assert.match(watch,/event:'sync'/);
+ assert.match(watch,/mergeScenePacket/);
  assert.match(js,/studio\.events\?\.abort\(\)/);
  assert.match(read('guest.html'),/نمایش مهمان غیرفعال است/);
 });
@@ -28,7 +29,8 @@ test('the host shares scene and camera state, not a screen or camera stream',()=
  assert.doesNotMatch(app,/createLiveSession\(/);
  assert.match(app,/studio\.cameraSnapshot\(\)/);
  assert.match(host,/studio\.exportLiveState\(\)/);
- assert.match(host,/command\(client,'publish',id,scene,camera\)/);
+ assert.doesNotMatch(host,/command\(client,'publish'/);
+ assert.match(host,/this\.send\('scene',payload\)/);
  assert.match(studio,/cameraSnapshot\(\)/);
  assert.match(studio,/applyExternalCameraState\(state\)/);
  assert.match(studio,/this\.onFrame\?\.\(time,frame\)/);

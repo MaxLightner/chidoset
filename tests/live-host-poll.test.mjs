@@ -4,7 +4,7 @@ test('direct host registers regardless of placement and sends only after consent
  const app=read('app.js'),host=read('live-approval-host.js'),html=read('index.html');
  assert.match(app,/new DirectLiveHost/);assert.doesNotMatch(host,/findActiveLiveSession|flushEnded|Date\.now\(\)|expires_at/);
  assert.match(host,/p_role:'device'/);assert.match(host,/this\.active&&this\.sessionId===id/);assert.match(host,/config:\{private:true\}/);
- assert.match(host,/command\(client,'publish',id,scene,camera\)/);
+ assert.doesNotMatch(host,/command\(client,'publish'/);assert.match(host,/publishCurrentScene\(\)/);
  assert.ok(html.indexOf('id="liveApprovalCard"')<html.indexOf('id="overlay"'));
  assert.match(host,/overlay.hidden\?document.body:overlay/);assert.match(html,/data-approve>شروع نمایش/);
 });
