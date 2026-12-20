@@ -53,14 +53,16 @@ test('apply dimensions updates the authoritative plan, refits the canvas and inf
 
 test('offline plan drags use the room-local furniture transform without floor lock',()=>{
  const studio=fakeStudio();studio.items=[{userData:{id:9,product:{size:[1.8,.8,.9]}}}];
- let moved;
+ let moved,committed=0;studio.changed=()=>committed++;
  studio.moveRoomFurniture=(...args)=>{moved=args;return true;};
  const editor=Object.create(LiveMiniMap.prototype);
  editor.expanded=true;editor.pointers=new Map([[1,{x:0,y:0}]]);
  editor.gesture={type:'furniture',id:9,dx:0,dz:0};
  editor.getStudio=()=>studio;editor.point=()=>({x:1.1,z:.7});editor.render=()=>{};
  editor.move(pointer(1,12,14));
- assert.deepEqual(moved,[9,1.1,.7]);
+ assert.deepEqual(moved,[9,1.1,.7,{moving:true}]);assert.equal(committed,0);
+ editor.end({...pointer(1,12,14),type:'pointerup'});
+ assert.equal(committed,1,'register final change only when releasing the pointer');
 });
 
 test('XR scanner controls remain distinct from explicit room placement',()=>{

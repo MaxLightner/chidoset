@@ -3,7 +3,7 @@ import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneController
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261220live10';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220motion1';
+import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220motion2';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad6';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
@@ -16,7 +16,7 @@ import {MeasureTool} from './measure-tool.js?v=0.18.20';
 import {bindXRExit} from './xr-lifecycle.js?v=0.14.0';
 import {endXRSession} from './xr-end.js';
 import {requestARSession,xrError} from './xr.js?v=0.18.12';
-import {WideViewRenderer,WIDE_VIEW_FOV} from './wide-view.js?v=20261220motion1';
+import {WideViewRenderer,WIDE_VIEW_FOV} from './wide-view.js?v=20261220motion2';
 import {SpatialState,CATALOG,pairAngle,wrappedAngle} from './spatial.js?v=0.16.16';
 import {FloorScanner,floorCandidates} from './surfaces.js?v=0.19.5';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.15.0';
@@ -1267,7 +1267,7 @@ safeObjectMotion(mesh,desired){
    for(const eye of xrCamera?.cameras||[])eye.layers.enable(3);
   }
   this.onBeforeRender?.(time,frame);
-  if(this.placed&&(this.virtualMode||this.session&&this.tracking))this.updateRoomCutaway(false,this.activeCamera());
+  if(this.architecture?.data?.walls?.length&&this.placed&&(this.virtualMode||this.session&&this.tracking))this.updateRoomCutaway(false,this.activeCamera());
   this.effects.updateCameraLight?.(this.activeCamera(),this.root);this.renderer.render(this.scene,this.camera);
   try{this.onFrame?.(time,frame);}catch(error){console.warn('Chido live frame callback failed',error);}
   if(this.wideView?.active&&this.tracking){

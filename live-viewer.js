@@ -1,6 +1,6 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261220motion1';
+import {DirectLiveWatch} from './live-watch.js?v=20261220motion2';
 import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261220live10';
-import {Studio} from './scene.js?v=20261220motion1';
+import {Studio} from './scene.js?v=20261220motion2';
 import {supabase,getMembership} from './chido-cloud.js';
 import {setViewerCacheOwner} from './model-asset-cache.js?v=20261220live10';
 const $=selector=>document.querySelector(selector);
