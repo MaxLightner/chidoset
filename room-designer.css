@@ -1152,3 +1152,32 @@ body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 
 }
 
 #overlay.cad-active #arMiniMap.expanded .room-design-row-architecture[hidden],#overlay.cad-active #arMiniMap.expanded [data-scan-height-field][hidden]{display:none!important}
+
+/* CAD3: one compact architectural strip shared by manual and scanned rooms. */
+#overlay.cad-active #arMiniMap.expanded{--cad-arch-width:116px}
+#overlay.cad-active #arMiniMap.expanded.scanned-plan .room-design-row-architecture{display:flex!important}
+#overlay.cad-active #arMiniMap.expanded.scanned-plan #arMiniSvg{width:calc(100% - var(--cad-arch-width) - 7px)!important;margin-right:calc(var(--cad-arch-width) + 7px)!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-mode button[hidden]{display:none!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-mode:not(:has([data-plan-finish-drawing]:not([hidden]))){display:none!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button,
+#overlay.cad-active.floor-ready #arMiniMap.expanded .room-design-row-architecture button{
+ flex:0 0 51px!important;height:51px!important;min-height:51px!important;max-height:51px!important;
+ font-size:14px!important;gap:1px!important;padding:2px!important;white-space:nowrap!important;
+}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture .plan-tool-thumb{height:24px!important;width:42px!important;flex:0 0 24px!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button span{font-size:14px!important;white-space:nowrap!important;overflow:visible!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button:disabled{background:#ddd!important;color:#777!important;opacity:.65!important;cursor:not-allowed}
+#overlay.cad-active #arMiniMap #planElementSettings:not([hidden]){
+ position:absolute;left:calc(env(safe-area-inset-left,0px) + 7px);right:auto;top:50%;transform:translateY(-50%);
+ z-index:15;display:flex;flex-direction:column;gap:7px;width:min(160px,40vw);max-height:calc(100% - 170px);overflow:auto;
+ padding:9px;background:#f8f7f3f5;border:1px solid #c9d2c9;border-radius:11px;box-sizing:border-box;
+ pointer-events:auto;color:#325043;font-size:14px;
+}
+#overlay.cad-active #arMiniMap #planElementSettings label{display:grid;gap:4px;font-size:14px}
+#overlay.cad-active #arMiniMap #planElementSettings input,#overlay.cad-active #arMiniMap #planElementSettings select{width:100%;min-width:0;min-height:36px;box-sizing:border-box;font-size:14px}
+#overlay.cad-active #arMiniMap #planElementSettings button{min-height:36px;font-size:14px}
+#overlay.cad-active #arMiniMap #planElementSettings [hidden],#overlay.cad-active #arMiniMap #planElementSettings[hidden]{display:none!important}
+@media(min-width:601px){
+ #overlay #arMaterialRail.quick-material-popover:has(.chido-kalite-preview):not([hidden]){max-width:50vw!important}
+ #overlay[data-ui-orientation="landscape"] .quick-material-popover .chido-kalite-preview{width:min(calc(50vw - 14px),var(--kalite-width,650px))!important;max-width:100%!important}
+}

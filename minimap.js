@@ -1,7 +1,7 @@
 // Full-screen room editor built on Chido's existing Studio and live furniture scene.
 // The 2D canvas only edits spatial/architecture data. No second 3D engine.
 import * as THREE from './vendor/three.module.js';
-import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor} from './room-plan.js?v=20261211showroom2';
+import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor,roomWalls,roomOutline,elementSpec,projectRoomWall,nearestRoomWall,replaceRoomWall} from './room-plan.js?v=20261220cad3';
 import {planKind,planShape,planHit,symbolFor,planFootprint} from './plan-symbol.js?v=20261217pick3';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toFixed(2);
@@ -14,7 +14,7 @@ export class LiveMiniMap{
   this.zoom=1;this.panX=0;this.panZ=0;this.viewport=null;this.viewportLock=null;
   this.pointers=new Map();this.gesture=null;this.undoStack=[];this.redoStack=[];this.historyOwner=null;
   this.angleInput=panel.querySelector('[data-map-angle]');
-  this.drawingPoints=[];
+  this.drawingPoints=[];this.boundaryWall=null;this.drawingPreview=null;
   panel.querySelector('[data-plan-finish-drawing]').onclick=()=>this.finishDrawing();
   // The compact map is the launch action, not a second independently managed view.
   // Route ALL openings through the same safe room editor entrypoint as the AR menu.
@@ -72,9 +72,10 @@ export class LiveMiniMap{
   const toolSelect=panel.querySelector('[data-plan-tool-select]');
   if(toolSelect)toolSelect.onchange=()=>{this.tool=toolSelect.value;this.selectedArch=null;this.selectedWall=null;this.updateTools();};
   panel.querySelectorAll('[data-plan-tool]').forEach(btn=>btn.onclick=()=>{
-   if(this.getStudio()?.architecture?.data?.scanProjection&&btn.dataset.planTool!=='select')return;
+   if(this.getStudio()?.architecture?.data?.scanProjection&&btn.dataset.planTool==='boundary')return;
    this.tool=this.tool===btn.dataset.planTool?'select':btn.dataset.planTool;
-   this.selectedArch=null;this.selectedWall=null;this.updateTools();
+   this.selectedArch=null;this.selectedWall=null;this.drawingPoints=[];this.boundaryWall=null;this.drawingPreview=null;if(this.tool!=='select')this.getStudio()?.select(null);this.updateTools();this.render();
+   if(this.tool==='boundary')this.options.onToast?.('از روی یک دیوار شروع کن، گوشه‌ها را ۹۰ درجه رسم کن و به همان دیوار برگرد.');
   });
   panel.querySelector('[data-plan-add]').onclick=()=>this.options.onAdd?.();
   panel.querySelector('[data-plan-undo]').onclick=()=>this.historyStep(false);
@@ -89,6 +90,11 @@ export class LiveMiniMap{
   panel.querySelector('[data-plan-floor]').onclick=()=>this.options.onFloor?.();
   panel.querySelector('[data-plan-wall]').onclick=()=>this.options.onWall?.();
   panel.querySelector('[data-plan-templates]').onclick=()=>this.options.onTemplates?.();
+  this.elementSettings=panel.querySelector('#planElementSettings');
+  this.elementSettings.querySelector('[data-element-apply]').onclick=()=>this.applyElementSettings();
+  this.elementSettings.querySelector('[data-element-delete]').onclick=()=>{this.checkpoint();this.removeSelected();};
+  this.elementSettings.querySelector('[data-element-model]').onchange=()=>{this.applyElementSettings(true);};
+  this.elementSettings.querySelector('[data-element-width]').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();this.applyElementSettings();}});
   this.svg.addEventListener('pointerdown',e=>this.start(e));
   this.svg.addEventListener('pointermove',e=>this.move(e));
   for(const kind of ['pointerup','pointercancel','lostpointercapture'])
@@ -99,20 +105,83 @@ export class LiveMiniMap{
   },{passive:false});
   panel.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&this.expanded){e.preventDefault();this.setExpanded(false);}
-   if((e.key==='Delete'||e.key==='Backspace')&&this.expanded&&e.target.tagName!=='INPUT'){e.preventDefault();this.removeSelected();}
+   if((e.key==='Delete'||e.key==='Backspace')&&this.expanded&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();this.removeSelected();}
   });
+ }
+ editorPlan(){
+  const s=this.getStudio(),scan=s?.architecture?.data?.scanProjection;
+  if(s?.roomPlan)return s.roomPlan;
+  if(scan)return {...defaultRoomPlan(),w:scan.width,d:scan.depth,elements:scan.elements||[],columns:s.architecture.data.columns||[],scanned:true};
+  return null;
+ }
+ commitPlan(plan){
+  const s=this.getStudio();if(!s)return false;
+  return plan.scanned?s.editProjectedRoomFeatures(plan.elements,plan.columns):s.setRoomPlan(plan);
+ }
+ updateElementSettings(){
+  const panel=this.elementSettings;if(!panel)return;
+  const plan=this.editorPlan(),item=plan?.elements.find(e=>e.id===this.selectedArch);
+  const column=plan?.columns?.find(e=>e.id===this.selectedArch);
+  panel.hidden=!this.expanded||(!item&&!column);if(panel.hidden){delete panel.dataset.key;return;}
+  const spec=elementSpec(item),key=column?column.id:item.id+':'+item.type+':'+spec.width;
+  if(panel.dataset.key===key)return;panel.dataset.key=key;
+  panel.querySelector('[data-element-title]').textContent=column?'ستون':({window:'پنجره',door:'در ورودی',kitchen:'اپن آشپزخانه',hallway:'راهرو',tv:'تلویزیون'}[spec.kind]||spec.label);
+  panel.querySelector('[data-element-model-label]').hidden=!item?.type.startsWith('win_');
+  panel.querySelector('[data-element-width-label]').hidden=!item||item.type==='tv';
+  panel.querySelector('[data-element-apply]').hidden=!item||item.type==='tv';
+  if(item){panel.querySelector('[data-element-model]').value=item.type;panel.querySelector('[data-element-width]').value=num(spec.width);}
+ }
+ applyElementSettings(modelChange=false){
+  const plan=this.editorPlan(),old=plan?.elements.find(e=>e.id===this.selectedArch);if(!old)return;
+  const panel=this.elementSettings,width=Number(panel.querySelector('[data-element-width]').value),type=old.type.startsWith('win_')?panel.querySelector('[data-element-model]').value:old.type;
+  let candidate={...old,type,width:Math.round(width*100)/100};
+  if(modelChange&&type!==old.type){const suggested={...candidate,width:ROOM_SPECS[type].width};if(canPlaceRoomElement(plan,suggested).valid)candidate=suggested;}
+  const check=canPlaceRoomElement(plan,candidate);
+  if(!check.valid){this.options.onToast?.(check.reason);delete panel.dataset.key;this.updateElementSettings();return;}
+  this.checkpoint();
+  if(!this.commitPlan({...plan,elements:plan.elements.map(e=>e.id===old.id?candidate:e)})){this.options.onToast?.('تنظیمات ثبت نشد.');return;}
+  this.render();
+ }
+ axisPoint(p,old){
+  const dx=p.x-old.x,dz=p.z-old.z;
+  return Math.abs(dx)>=Math.abs(dz)?{x:Math.round(p.x*100)/100,z:old.z}:{x:old.x,z:Math.round(p.z*100)/100};
+ }
+ boundaryPoint(point){
+  const plan=this.editorPlan();if(!plan||plan.scanned||plan.structureMode!=='room')return;
+  const walls=roomWalls(plan);
+  if(!this.drawingPoints.length){
+   const snap=nearestRoomWall(plan,point,.65);if(!snap){this.options.onToast?.('نقطه شروع را روی دیوار قرار بده.');return;}
+   this.boundaryWall=snap.wall;this.drawingPoints=[{x:Math.round(snap.point.x*100)/100,z:Math.round(snap.point.z*100)/100}];this.render();return;
+  }
+  const old=this.drawingPoints.at(-1),host=walls.find(w=>w.id===this.boundaryWall);
+  if(!host)return;
+  let next=this.axisPoint(point,old);
+  const hit=projectRoomWall(host,point),horizontal=Math.abs(host.z1-host.z2)<.005;
+  if(this.drawingPoints.length>=3&&hit.distance<.55){
+   const back=horizontal?{x:old.x,z:host.z1}:{x:host.x1,z:old.z};
+   if(projectRoomWall(host,back).distance<.015&&Math.hypot(back.x-old.x,back.z-old.z)>.08){
+    const candidate=replaceRoomWall(plan,this.boundaryWall,[...this.drawingPoints,back]);
+    if(candidate&&this.commitPlan(candidate)){
+     this.drawingPoints=[];this.boundaryWall=null;this.drawingPreview=null;this.tool='select';this.syncRoomFields();this.updateTools();this.render();this.options.onToast?.('دیوار جدید ثبت و بخش قبلی حذف شد.');return;
+    }
+    this.options.onToast?.('مسیر باید بدون تقاطع باشد و روی بازشوهای قبلی نیفتد.');return;
+   }
+  }
+  if(Math.abs(next.x)>7||Math.abs(next.z)>7||Math.hypot(next.x-old.x,next.z-old.z)<.12||this.drawingPoints.length>=38)return;
+  this.drawingPoints.push(next);this.drawingPreview=null;this.render();
  }
  checkpoint(){const s=this.getStudio();if(!s?.exportState||!this.expanded)return;const state=s.exportState();if(this.historyOwner!==s){this.historyOwner=s;this.undoStack=[];this.redoStack=[];}const key=JSON.stringify(state);if(this.undoStack.at(-1)?.key===key)return;this.undoStack.push({state,key});if(this.undoStack.length>24)this.undoStack.shift();this.redoStack=[];this.updateHistoryButtons();}
  updateHistoryButtons(){this.panel.querySelector('[data-plan-undo]').disabled=!this.undoStack.length;this.panel.querySelector('[data-plan-redo]').disabled=!this.redoStack.length;}
- historyStep(redo){const s=this.getStudio();if(!s)return;const from=redo?this.redoStack:this.undoStack,to=redo?this.undoStack:this.redoStack;let next=from.pop();const state=s.exportState(),key=JSON.stringify(state);while(next&&next.key===key)next=from.pop();if(!next){this.updateHistoryButtons();return;}to.push({state,key});const pendingPlacement=s.roomPendingPlacement;s.clear();s.restoreState(next.state,{roomPendingPlacement:pendingPlacement});s.flushRoomGeometry();this.selectedArch=null;this.selectedWall=null;this.syncRoomFields();this.render();this.updateHistoryButtons();}
+ historyStep(redo){const s=this.getStudio();if(!s)return;const from=redo?this.redoStack:this.undoStack,to=redo?this.undoStack:this.redoStack;let next=from.pop();const state=s.exportState(),key=JSON.stringify(state);while(next&&next.key===key)next=from.pop();if(!next){this.updateHistoryButtons();return;}to.push({state,key});const pendingPlacement=s.roomPendingPlacement;s.clear();s.restoreState(next.state,{roomPendingPlacement:pendingPlacement});s.flushRoomGeometry();this.selectedArch=null;this.selectedWall=null;this.drawingPoints=[];this.boundaryWall=null;this.drawingPreview=null;this.tool='select';this.syncRoomFields();this.updateTools();this.render();this.updateHistoryButtons();}
  updateTools(){
   const finish=this.panel.querySelector('[data-plan-finish-drawing]');
-  finish.hidden=!['draw-floor','draw-wall'].includes(this.tool);
-  finish.textContent=this.tool==='draw-floor'?'✓ اتمام کف':'✓ اتمام دیوار';
+  finish.hidden=!['draw-floor','draw-wall','boundary'].includes(this.tool);
+  finish.textContent=this.tool==='boundary'?'لغو ترسیم':this.tool==='draw-floor'?'✓ اتمام کف':'✓ اتمام دیوار';
   this.panel.querySelectorAll('[data-plan-tool]').forEach(b=>b.classList.toggle('active',b.dataset.planTool===this.tool));
   const menu=this.panel.querySelector('[data-plan-tool-select]');if(menu)menu.value=this.tool;
  }
  finishDrawing(){
+  if(this.tool==='boundary'){this.drawingPoints=[];this.boundaryWall=null;this.drawingPreview=null;this.tool='select';this.updateTools();this.render();return;}
   const studio=this.getStudio(),points=this.drawingPoints;
   if(!studio||!['draw-floor','draw-wall'].includes(this.tool))return;
   if(this.tool==='draw-floor'&&points.length<3){this.options.onToast?.('برای کف حداقل سه رأس لازم است.');return;}
@@ -132,8 +201,8 @@ export class LiveMiniMap{
   const scan=!p&&s?.architecture?.data?.scanProjection;
   this.panel.classList.toggle('scanned-plan',!!scan);
   this.panel.querySelector('[data-scan-height-field]').hidden=!scan;
-  for(const b of this.panel.querySelectorAll('[data-room-mode],[data-plan-tool]:not([data-plan-tool="select"]),[data-plan-delete]'))b.disabled=!!scan;
-  if(scan){this.tool='select';this.panel.querySelector('[data-room-width]').value=num(scan.width);this.panel.querySelector('[data-room-depth]').value=num(scan.depth);this.panel.querySelector('[data-room-height]').value=num(scan.height);this.updateTools();}
+  for(const b of this.panel.querySelectorAll('[data-room-mode],[data-plan-tool="boundary"]'))b.disabled=!!scan;
+  if(scan){if(this.tool==='boundary')this.tool='select';this.panel.querySelector('[data-room-width]').value=num(scan.width);this.panel.querySelector('[data-room-depth]').value=num(scan.depth);this.panel.querySelector('[data-room-height]').value=num(scan.height);this.updateTools();}
   if(p){
    this.panel.querySelectorAll('[data-room-mode]').forEach(b=>b.classList.toggle('active',b.dataset.roomMode===(p.structureMode||'room')));
    this.panel.querySelector('[data-room-width]').value=num(p.w);
@@ -163,7 +232,7 @@ export class LiveMiniMap{
   const wasExpanded=this.pointers.size>=0&&this._previousExpanded===true;
   this._previousExpanded=this.expanded;
   this.pointers.clear();this.gesture=null;
-  if(!this.expanded&&this.numberPad)this.numberPad.hidden=true;
+  if(!this.expanded&&this.numberPad)this.numberPad.hidden=true;if(!this.expanded){this.drawingPoints=[];this.boundaryWall=null;this.drawingPreview=null;this.tool='select';this.selectedArch=null;}
   if(this.expanded){if(this.historyOwner!==this.getStudio()){this.historyOwner=this.getStudio();this.undoStack=[];this.redoStack=[];}this.updateHistoryButtons();this.syncRoomFields();this.updateTools();this.fit();}
   else{this.render();if(wasExpanded&&this.options.onClose)this.options.onClose();}
  }
@@ -193,26 +262,27 @@ export class LiveMiniMap{
   this.syncRoomFields();this.fit();
   this.options.onToast?.('ابعاد اتاق اعمال شد: '+num(next.w)+' × '+num(next.d)+' متر');
  }
- closestWall(point,plan,type=this.tool){
-  const walls=[
-   {wall:'north',distance:Math.abs(point.z+plan.d/2),u:point.x+plan.w/2},
-   {wall:'south',distance:Math.abs(point.z-plan.d/2),u:point.x+plan.w/2},
-   {wall:'west',distance:Math.abs(point.x+plan.w/2),u:point.z+plan.d/2},
-   {wall:'east',distance:Math.abs(point.x-plan.w/2),u:point.z+plan.d/2}
-  ].sort((a,b)=>a.distance-b.distance);
-  const win=walls[0];
-  if(win.distance>.8)return null;
-  const spec=ROOM_SPECS[type]||ROOM_SPECS.tv;
-  win.u=clamp(Math.round(win.u*10)/10,spec.width/2+.18,wallLength(plan,win.wall)-spec.width/2-.18);
-  return win;
+ closestWall(point,plan,type=this.tool,old=null){
+  const kind=type==='window'?'win_std_2':type,spec=elementSpec(old||kind);
+  if(!spec)return null;
+  const matrix=this.svg.getScreenCTM(),radius=Math.max(.30,Math.min(1.2,42/(Math.max(.001,Math.abs(matrix?.a||1))*100)));
+  const walls=roomWalls(plan).map(w=>projectRoomWall(w,point)).filter(v=>v&&v.distance<=radius).sort((a,b)=>a.distance-b.distance);
+  for(const v of walls){
+   const width=old?spec.width:Math.min(spec.width,Math.floor((v.length-.38)*100)/100);if(width<.30||width>v.length-.359)continue;
+   const lo=Math.ceil((width/2+.18-.00001)*100)/100,hi=Math.floor((v.length-width/2-.18+.00001)*100)/100;if(hi<lo)continue;
+   const u=Math.round(clamp(v.u,lo,hi)*100)/100;
+   const candidate={id:old?.id||'pending',type:kind,wall:v.wall,u,width};
+   if(canPlaceRoomElement(plan,candidate).valid)return {wall:v.wall,u,width,type:kind};
+  }
+  return null;
  }
  roomElementAt(point,plan){
   if(!plan)return null;
   // Larger touch zone around an opening. This wins over both wall resize and pan.
   let closest=null,min=Infinity;
   for(const el of plan.elements){
-   const anchor=wallAnchor(plan,el.wall,el.u),spec=ROOM_SPECS[el.type];if(!spec)continue;
-   const vertical=el.wall==='east'||el.wall==='west';
+   const anchor=wallAnchor(plan,el.wall,el.u),spec=elementSpec(el),w=roomWalls(plan).find(w=>w.id===el.wall);if(!spec||!anchor||!w)continue;
+   const vertical=Math.abs(w.x2-w.x1)<.005;
    const across=vertical?Math.abs(point.x-anchor.x):Math.abs(point.z-anchor.z);
    const along=vertical?Math.abs(point.z-anchor.z):Math.abs(point.x-anchor.x);
    if(across>.46||along>spec.width/2+.20)continue;
@@ -229,6 +299,7 @@ export class LiveMiniMap{
  }
  nearWall(point,plan){
   if(!plan)return null;
+  if(plan.outline||plan.structureMode==='walls')return roomWalls(plan,{includeHidden:true}).map(w=>projectRoomWall(w,point)).filter(v=>v&&v.distance<=.25).sort((a,b)=>a.distance-b.distance)[0]?.wall||null;
   const delta=.20;
   const edges=[['west',Math.abs(point.x+plan.w/2)],['east',Math.abs(point.x-plan.w/2)],['north',Math.abs(point.z+plan.d/2)],['south',Math.abs(point.z-plan.d/2)]];
   const nearby=edges.filter(([,d])=>d<=delta).map(([name])=>name);
@@ -257,13 +328,13 @@ export class LiveMiniMap{
  }
  removeSelected(){
   const s=this.getStudio();if(!s)return;
-  if(this.selectedArch&&s.roomPlan){
-   const plan={...s.roomPlan,elements:s.roomPlan.elements.filter(e=>e.id!==this.selectedArch),columns:(s.roomPlan.columns||[]).filter(e=>e.id!==this.selectedArch)};
-   s.setRoomPlan(plan);this.selectedArch=null;this.render();return;
+  if(this.selectedArch&&this.editorPlan()){
+   const old=this.editorPlan(),plan={...old,elements:old.elements.filter(e=>e.id!==this.selectedArch),columns:(old.columns||[]).filter(e=>e.id!==this.selectedArch)};
+   this.commitPlan(plan);this.selectedArch=null;this.render();return;
   }
   if(this.selectedWall&&s.roomPlan){
    const wall=this.selectedWall;
-   if(!['north','south','west','east'].includes(wall)){this.options.onToast?.('برای حذف، روی خود دیوار بزن نه گوشه.');return;}
+   if(!roomWalls(s.roomPlan,{includeHidden:true}).some(w=>w.id===wall)){this.options.onToast?.('برای حذف، روی خود دیوار بزن نه گوشه.');return;}
    const next=new Set(s.roomPlan.hiddenWalls||[]);
    if(!next.has(wall)&&s.roomPlan.elements.some(el=>el.wall===wall)){
     this.options.onToast?.('ابتدا درها و پنجره‌های این دیوار را حذف کن.');return;
@@ -300,8 +371,10 @@ export class LiveMiniMap{
   if(!s||!point)return;
   this.checkpoint();
   const scanned=!s.roomPlan&&s.architecture?.data?.scanProjection;
-  if(scanned&&this.tool!=='select'){this.tool='select';this.updateTools();}
-  if(this.tool==='column'){const plan=s.roomPlan||defaultRoomPlan(),x=Math.round(point.x*100)/100,z=Math.round(point.z*100)/100;if(Math.abs(x)>plan.w/2-.2||Math.abs(z)>plan.d/2-.2){this.options.onToast?.('ستون باید داخل محدوده اتاق باشد.');return;}if((plan.columns||[]).some(c=>Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4)){this.options.onToast?.('محل ستون اشغال است.');return;}const col={id:'column-'+crypto.randomUUID(),x,z};if(s.setRoomPlan({...plan,columns:[...(plan.columns||[]),col]})){s.select(null);this.selectedArch=col.id;this.selectedWall=null;this.render();}return;}
+  if(scanned&&this.tool==='boundary'){this.tool='select';this.updateTools();}
+  const editPlan=this.editorPlan();
+  if(this.tool==='boundary'){this.boundaryPoint(point);this.gesture={type:'boundary',x:e.clientX,y:e.clientY};return;}
+  if(this.tool==='column'){const plan=editPlan||defaultRoomPlan(),x=Math.round(point.x*100)/100,z=Math.round(point.z*100)/100;if(Math.abs(x)>plan.w/2-.2||Math.abs(z)>plan.d/2-.2){this.options.onToast?.('ستون باید داخل محدوده اتاق باشد.');return;}if((plan.columns||[]).some(c=>Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4)){this.options.onToast?.('محل ستون اشغال است.');return;}const col={id:'column-'+crypto.randomUUID(),x,z};if(this.commitPlan({...plan,columns:[...(plan.columns||[]),col]})){s.select(null);this.selectedArch=col.id;this.selectedWall=null;this.tool='select';this.updateTools();this.render();}return;}
   if(this.tool==='draw-floor'||this.tool==='draw-wall'){
    const plan=s.roomPlan||defaultRoomPlan();
    if(Math.abs(point.x)>plan.w/2||Math.abs(point.z)>plan.d/2){
@@ -314,18 +387,17 @@ export class LiveMiniMap{
    this.render();return;
   }
   if(this.tool!=='select'){
-   const plan=s.roomPlan||defaultRoomPlan(),snap=this.closestWall(point,plan);
-   if(!snap){this.options.onToast?.('برای قرار دادن آیتم، روی دیوار بزن.');this.gesture=null;return;}
-   const candidate={id:'room-'+Date.now()+'-'+Math.floor(Math.random()*10000),type:this.tool,wall:snap.wall,u:snap.u};
+   const plan=editPlan||defaultRoomPlan(),snap=this.closestWall(point,plan);
+   if(!snap){this.options.onToast?.('روی یک دیوار با فضای کافی بزن.');this.gesture=null;return;}
+   const candidate={id:'room-'+Date.now()+'-'+Math.floor(Math.random()*10000),type:snap.type,wall:snap.wall,u:snap.u,width:snap.width};
    const check=canPlaceRoomElement(plan,candidate);
    if(!check.valid){this.options.onToast?.(check.reason);return;}
-   s.setRoomPlan({...plan,elements:[...plan.elements,candidate]});
-   // Keep the chosen opening tool active for repeated placement; switch to
-   // «انتخاب» only when the user explicitly taps that tool.
-   this.selectedArch=candidate.id;this.selectedWall=null;
+   if(!this.commitPlan({...plan,elements:[...plan.elements,candidate]})){this.options.onToast?.('قرار دادن آیتم ناموفق بود.');return;}
+   s.select(null);this.selectedArch=candidate.id;this.selectedWall=null;this.tool='select';this.updateTools();
    this.render();return;
   }
-  const candidates=(this.planItems||[]).filter(v=>planHit(v,point)).reverse();
+  const directArch=e.target.closest('[data-plan-el]');
+  const candidates=directArch?[]:(this.planItems||[]).filter(v=>planHit(v,point)).reverse();
   if(candidates.length){
    const last=this.lastPlanTap;
    const repeated=last&&performance.now()-last.time<900&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<10;
@@ -339,22 +411,22 @@ export class LiveMiniMap{
   }
   this.lastPlanTap=null;
   const arch=e.target.closest('[data-plan-el]');
-  if(s.roomPlan){const column=(s.roomPlan.columns||[]).find(c=>c.id===arch?.dataset.planEl);if(column){s.select(null);this.selectedArch=column.id;this.selectedWall=null;this.gesture={type:'column',id:column.id,dx:column.x-point.x,dz:column.z-point.z};this.render();return;}
-   const el=(arch?s.roomPlan.elements.find(x=>x.id===arch.dataset.planEl):null)||this.roomElementAt(point,s.roomPlan);
+  if(editPlan){const column=(editPlan.columns||[]).find(c=>c.id===arch?.dataset.planEl);if(column){s.select(null);this.selectedArch=column.id;this.selectedWall=null;this.gesture={type:'column',id:column.id,dx:column.x-point.x,dz:column.z-point.z};this.render();return;}
+   const el=(arch?editPlan.elements.find(x=>x.id===arch.dataset.planEl):null)||this.roomElementAt(point,editPlan);
    if(el){s.select(null);this.selectedArch=el.id;this.selectedWall=null;this.gesture={type:'architecture',id:el.id,startX:e.clientX,startY:e.clientY,moved:false};this.render();return;}
   }
-  const room=s.roomPlan||(scanned?{w:scanned.width,d:scanned.depth}:null);
+  const room=editPlan;
   const wall=this.nearWall(point,room);
   if(wall){
    s.select(null);this.selectedArch=null;this.selectedWall=wall;
    const matrix=this.svg.getScreenCTM(),scale=1/(Math.max(.001,Math.abs(matrix?.a||1))*100);
    this.viewportLock=this.viewport?{...this.viewport}:this.viewportLock;
-   this.gesture={type:'wall',wall,startX:e.clientX,startY:e.clientY,
+   this.gesture={type:room.outline?'select-wall':'wall',wall,startX:e.clientX,startY:e.clientY,
     startW:room.w,startD:room.d,metersPerPixel:scale};
    this.render();return;
   }
   s.select(null);s.onSelectionScreen?.();this.selectedArch=null;this.selectedWall=null;
-  if(this.nearRoomEdge(point,room)){this.gesture=null;this.render();return;}
+  if(!room?.outline&&this.nearRoomEdge(point,room)){this.gesture=null;this.render();return;}
   this.gesture={type:'pan',x:e.clientX,y:e.clientY,panX:this.panX,panZ:this.panZ,
     view:this.viewportLock?{...this.viewportLock}:null,
     sx:this.viewport?.width||6,sz:this.viewport?.height||5,
@@ -393,6 +465,7 @@ export class LiveMiniMap{
   }
   if(this.pointers.size!==1)return;
   const p=this.point(e);if(!p)return;
+  if(g.type==='boundary'){if(this.drawingPoints.length){this.drawingPreview=this.axisPoint(p,this.drawingPoints.at(-1));this.render();}return;}
   if(g.type==='wall'&&(s.roomPlan||s.architecture?.data?.scanProjection)){
    const dx=(e.clientX-g.startX)*g.metersPerPixel,dz=(e.clientY-g.startY)*g.metersPerPixel;
    let w=g.startW,d=g.startD;
@@ -417,16 +490,16 @@ export class LiveMiniMap{
    }
    if(s.roomPlan)s.moveRoomFurniture(g.id,x,z);
    else s.moveObjectFromPlan(g.id,x,z);
-  }else if(g.type==='column'&&s.roomPlan){const plan=s.roomPlan,col=plan.columns?.find(c=>c.id===g.id);if(!col)return;const x=clamp(Math.round((p.x+g.dx)*100)/100,-plan.w/2+.2,plan.w/2-.2),z=clamp(Math.round((p.z+g.dz)*100)/100,-plan.d/2+.2,plan.d/2-.2);if((plan.columns||[]).some(c=>c.id!==col.id&&Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4))return;s.setRoomPlan({...plan,columns:plan.columns.map(c=>c.id===col.id?{...c,x,z}:c)});this.render();
-  }else if(g.type==='architecture'&&s.roomPlan){
+  }else if(g.type==='column'&&this.editorPlan()){const plan=this.editorPlan(),col=plan.columns?.find(c=>c.id===g.id);if(!col)return;const x=clamp(Math.round((p.x+g.dx)*100)/100,-plan.w/2+.2,plan.w/2-.2),z=clamp(Math.round((p.z+g.dz)*100)/100,-plan.d/2+.2,plan.d/2-.2);if((plan.columns||[]).some(c=>c.id!==col.id&&Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4))return;this.commitPlan({...plan,columns:plan.columns.map(c=>c.id===col.id?{...c,x,z}:c)});this.render();
+  }else if(g.type==='architecture'&&this.editorPlan()){
    if(Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>8)g.moved=true;
    if(!g.moved)return;
-   const el=s.roomPlan.elements.find(x=>x.id===g.id);
+   const plan=this.editorPlan(),el=plan.elements.find(x=>x.id===g.id);
    if(!el)return;
-   const snap=this.closestWall(p,s.roomPlan,el.type);if(!snap)return;
+   const snap=this.closestWall(p,plan,el.type,el);if(!snap)return;
    const candidate={...el,wall:snap.wall,u:snap.u};
-   if(canPlaceRoomElement(s.roomPlan,candidate).valid){
-    s.setRoomPlan({...s.roomPlan,elements:s.roomPlan.elements.map(x=>x.id===el.id?candidate:x)});
+   if(canPlaceRoomElement(plan,candidate).valid){
+    this.commitPlan({...plan,elements:plan.elements.map(x=>x.id===el.id?candidate:x)});
     this.render();
    }
   }else if(g.type==='pan'){
@@ -443,14 +516,28 @@ export class LiveMiniMap{
  }
  end(e){
   if(!this.pointers.has(e.pointerId))return;
+  if(e.type==='pointerup'&&this.tool==='boundary'&&this.gesture?.type==='boundary'&&Math.hypot(e.clientX-this.gesture.x,e.clientY-this.gesture.y)>12){const p=this.point(e);if(p)this.boundaryPoint(p);}
   this.pointers.delete(e.pointerId);
   try{this.svg.releasePointerCapture(e.pointerId);}catch{}
   // TV controls are exclusively opened by tapping its 3D panel in Studio.
   // Avoid stale one-finger drags after a two-finger twist/pinch.
   this.gesture=null;
  }
+ renderFeatures(plan){let architecture='';if(!plan)return architecture;
+   for(const column of plan.columns||[]){const selected=this.selectedArch===column.id;architecture+='<g data-plan-el="'+esc(column.id)+'" style="cursor:grab"><rect x="'+(column.x*100-20)+'" y="'+(column.z*100-20)+'" width="40" height="40" fill="#b3b3ac" stroke="'+(selected?'#24886b':'#59635e')+'" stroke-width="'+(selected?5:3)+'"/><text x="'+column.x*100+'" y="'+(column.z*100+5)+'" text-anchor="middle" font-size="12" pointer-events="none">ستون</text></g>';}
+   for(const element of plan.elements){
+    const spec=elementSpec(element),anchor=wallAnchor(plan,element.wall,element.u),host=roomWalls(plan).find(w=>w.id===element.wall);if(!spec||!anchor||!host)continue;
+    const vertical=Math.abs(host.x2-host.x1)<.005,length=spec.width*100;
+    const isTV=element.type==='tv',selected=this.selectedArch===element.id;
+    const x0=anchor.x*100,y0=anchor.z*100;
+    architecture+='<g data-plan-el="'+esc(element.id)+'" style="cursor:grab">'+
+      '<rect x="'+(x0-(vertical?11:length/2))+'" y="'+(y0-(vertical?length/2:11))+'" width="'+(vertical?22:length)+'" height="'+(vertical?length:22)+'" rx="2" fill="'+(isTV?'#bd91db':spec.color)+'" stroke="'+(selected?'#1e3b33':'#f9fafb')+'" stroke-width="'+(selected?6:3)+'"/>'+
+      '<text x="'+x0+'" y="'+(y0+(vertical?-length/2-20:-22))+'" font-size="15" fill="#3a4c48" text-anchor="middle" pointer-events="none">'+esc(spec.kind==='window'?'پنجره':spec.kind==='door'?'در':spec.kind==='hallway'?'راهرو':spec.kind==='kitchen'?'اپن':spec.label)+' · '+num(spec.width)+'م'+'</text></g>';
+   }
+  return architecture;
+ }
  render(){
-  const studio=this.getStudio();if(!studio||!this.svg)return;
+  const studio=this.getStudio();if(!studio||!this.svg)return;this.updateElementSettings();
   const state=studio.model,plan=studio.roomPlan,scan=!plan&&studio.architecture?.data?.scanProjection?studio.architecture.data:null;
   const items=studio.items.filter(mesh=>mesh.visible!==false&&!mesh.userData.hidden).map(mesh=>{
    const pos=plan?{x:mesh.position.x,z:mesh.position.z}:studio.planPosition(mesh),k=plan?1:state.correction;
@@ -498,7 +585,7 @@ export class LiveMiniMap{
   let architecture='';
   if(plan){
    const x=-plan.w*50,z=-plan.d*50;
-   const wallPaths=[
+   const wallPaths=plan.outline?roomWalls(plan,{includeHidden:true}).map(w=>({side:w.id,d:'M'+w.x1*100+' '+w.z1*100+'L'+w.x2*100+' '+w.z2*100})): [
     {side:'north',d:'M'+x+' '+z+'H'+(x+plan.w*100)},
     {side:'south',d:'M'+x+' '+(z+plan.d*100)+'H'+(x+plan.w*100)},
     {side:'west',d:'M'+x+' '+z+'V'+(z+plan.d*100)},
@@ -509,7 +596,7 @@ export class LiveMiniMap{
     return '<path d="'+d+'" fill="none" stroke="'+(selected?'#24886b':removed?'#a8b2a9':'#697477')+
      '" stroke-width="'+(selected?30:removed?9:23)+'" '+(removed?'stroke-dasharray="19 15" ':'')+'pointer-events="none"/>';
    }).join('');
-   const polygon=plan.structureMode==='floor'&&plan.floorPolygon?.length>=3
+   const polygon=plan.outline&&plan.structureMode==='room'?'<polygon points="'+roomOutline(plan).map(p=>p.x*100+','+p.z*100).join(' ')+'" fill="url(#chido-plan-grid)"/>' : plan.structureMode==='floor'&&plan.floorPolygon?.length>=3
      ?'<polygon points="'+plan.floorPolygon.map(p=>p.x*100+','+p.z*100).join(' ')+'" fill="url(#chido-plan-grid)" stroke="#697477" stroke-width="12"/>':'';
    const segments=plan.structureMode==='walls'?(plan.wallSegments||[]).map(w=>
      '<path d="M'+w.x1*100+' '+w.z1*100+'L'+w.x2*100+' '+w.z2*100+'" fill="none" stroke="#697477" stroke-width="20"/>'
@@ -518,16 +605,7 @@ export class LiveMiniMap{
     '<path d="M'+x+' '+(z-45)+'h'+plan.w*100+'" stroke="#778a83" stroke-width="1.5"/>'+
     '<text x="0" y="'+(z-60)+'" font-size="19" fill="#495b55" text-anchor="middle">'+num(plan.w)+' m</text>'+
     '<text x="'+(x-48)+'" y="0" font-size="19" fill="#495b55" text-anchor="middle" transform="rotate(-90 '+(x-48)+' 0)">'+num(plan.d)+' m</text>';
-   for(const column of plan.columns||[]){const selected=this.selectedArch===column.id;architecture+='<g data-plan-el="'+esc(column.id)+'" style="cursor:grab"><rect x="'+(column.x*100-20)+'" y="'+(column.z*100-20)+'" width="40" height="40" fill="#b3b3ac" stroke="'+(selected?'#24886b':'#59635e')+'" stroke-width="'+(selected?5:3)+'"/><text x="'+column.x*100+'" y="'+(column.z*100+5)+'" text-anchor="middle" font-size="12" pointer-events="none">ستون</text></g>';}
-   for(const element of plan.elements){
-    const spec=ROOM_SPECS[element.type],anchor=wallAnchor(plan,element.wall,element.u);
-    const vertical=element.wall==='east'||element.wall==='west',length=spec.width*100;
-    const isTV=element.type==='tv',selected=this.selectedArch===element.id;
-    const x0=anchor.x*100,y0=anchor.z*100;
-    architecture+='<g data-plan-el="'+esc(element.id)+'" style="cursor:grab">'+
-      '<rect x="'+(x0-(vertical?11:length/2))+'" y="'+(y0-(vertical?length/2:11))+'" width="'+(vertical?22:length)+'" height="'+(vertical?length:22)+'" rx="2" fill="'+(isTV?'#bd91db':spec.color)+'" stroke="'+(selected?'#1e3b33':'#f9fafb')+'" stroke-width="'+(selected?6:3)+'"/>'+
-      '<text x="'+x0+'" y="'+(y0+(vertical?-length/2-20:-22))+'" font-size="15" fill="#3a4c48" text-anchor="middle" pointer-events="none">'+esc(spec.label)+'</text></g>';
-   }
+   architecture+=this.renderFeatures(plan);
   }
   if(scan){
    const p=scan.scanProjection,x=-p.width*50,z=-p.depth*50;
@@ -535,8 +613,10 @@ export class LiveMiniMap{
     scan.walls.map(w=>{const side={'scan-right':'north','scan-left':'west','scan-back':'south','scan-end':'east'}[w.id];const active=this.selectedWall?.includes(side);return '<path d="M'+(w.x1*100)+' '+(w.z1*100)+'L'+(w.x2*100)+' '+(w.z2*100)+'" fill="none" stroke="'+(active?'#24886b':'#697477')+'" stroke-width="'+(active?30:20)+'"/>';}).join('')+
     '<text x="0" y="'+(z-36)+'" font-size="19" text-anchor="middle" fill="#495b55">'+num(p.width)+' m</text>'+
     '<text x="'+(x-40)+'" y="0" font-size="19" text-anchor="middle" fill="#495b55" transform="rotate(-90 '+(x-40)+' 0)">'+num(p.depth)+' m</text>';
+   architecture+=this.renderFeatures(this.editorPlan());
   }
   if(this.drawingPoints.length){
+   if(this.drawingPreview)architecture+='<line x1="'+this.drawingPoints.at(-1).x*100+'" y1="'+this.drawingPoints.at(-1).z*100+'" x2="'+this.drawingPreview.x*100+'" y2="'+this.drawingPreview.z*100+'" stroke="#0b9878" stroke-width="5" stroke-dasharray="8 4"/>';
    architecture+='<polyline points="'+this.drawingPoints.map(p=>p.x*100+','+p.z*100).join(' ')+'" fill="none" stroke="#0b9878" stroke-width="8" stroke-dasharray="10 4"/>'+
     this.drawingPoints.map(p=>'<circle cx="'+p.x*100+'" cy="'+p.z*100+'" r="12" fill="#0b9878"/>').join('');
   }

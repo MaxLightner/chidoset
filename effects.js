@@ -11,7 +11,8 @@ export class EnvironmentEffects{
   this.roomSunWindow=first?.id||null;
   this.roomDaylight=plan?.roomLook?.daylight??1;
   this.sunRoomRoot=root||null;
-  const outward={north:[0,0,-1],south:[0,0,1],west:[-1,0,0],east:[1,0,0]}[first?.wall];
+  let outward={north:[0,0,-1],south:[0,0,1],west:[-1,0,0],east:[1,0,0]}[first?.wall];
+  if(plan?.outline?.length&&first){const i=plan.outline.findIndex(p=>p.id===first.wall);if(i>=0){const a=plan.outline[i],b=plan.outline[(i+1)%plan.outline.length],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);if(L>.01)outward=[dz/L,0,-dx/L];}}
   // Original first-window sun angle, restored without changing architectural shadows.
   this.sunRoomDirection=outward?new THREE.Vector3(outward[0]*.82,1.35,outward[2]*.82).normalize():null;
   if(this.sunRoomDirection){

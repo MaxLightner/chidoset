@@ -3,8 +3,8 @@ import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneController
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261217pick3';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData} from './architecture.js?v=20261220scan2';
-import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261211showroom2';
+import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220cad3';
+import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad3';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
 import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261219live9';
@@ -20,7 +20,7 @@ import {SpatialState,CATALOG,pairAngle,wrappedAngle} from './spatial.js?v=0.16.1
 import {FloorScanner,floorCandidates} from './surfaces.js?v=0.19.5';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.15.0';
 import {rendererPolicy} from './renderer-policy.js';
-import {EnvironmentEffects} from './effects.js?v=20261209live';
+import {EnvironmentEffects} from './effects.js?v=20261220cad3';
 import {AnchorStabilizer,transformPoint} from './anchor-rig.js?v=0.5.4';
 import {ARDebugView} from './ar-debug.js?v=0.5.4';
 import {buildLayout} from './layout-templates.js?v=0.5.4';
@@ -252,6 +252,10 @@ void main(){
   if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;
   this.model.origin.set(0,0,0);this.model.heightOffset=0;this.model.anchorYaw=0;this.model.layoutOffset.set(0,0,0);this.model.layoutYaw=0;this.model.correction=1;this.model.actualLength=null;this.model.a.set(0,0,0);this.model.b.set(2,0,0);this.model.locked=true;
   this.measureTool.setCorrection(1);this.syncSpatial();this.effects?.setRoomSun(null,null);this.architecture.restore(data);this.roomVisible=true;this.architecture.group.visible=true;this.whiteFloor.visible=false;this.virtualGrid.visible=false;this.floorNet.visible=false;this.changed();return true;
+ }
+ editProjectedRoomFeatures(elements,columns){
+  const next=projectedRoomFeatures(this.architecture?.data,elements,columns);if(!next||this.roomPlan)return false;
+  this.architecture.restore(next);this.changed();if(this.virtualMode)this.drawVirtualFrame();return true;
  }
  resizeProjectedRoom(w,d,h){
   const next=resizeProjectedRoomData(this.architecture?.data,w,d,h);if(!next||this.roomPlan)return false;
