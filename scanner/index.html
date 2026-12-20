@@ -1,94 +1,370 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#152721"><title>CHIDO | اسکنر محیط</title>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#152721">
+<title>CHIDO | تست پروجکشن اتاق</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f3ed;color:#152721;font:16px system-ui,Tahoma,sans-serif}button,a{font:inherit}button{border:1px solid #b5c5bb;border-radius:12px;background:#fff;color:#152721;padding:12px 16px;min-height:46px;cursor:pointer}button:disabled{opacity:.45;cursor:default}.primary{background:#225d49;color:#fff;border-color:#225d49}header{padding:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}header b{font-size:22px;letter-spacing:2px}a{color:inherit}main{max-width:920px;margin:auto;padding:0 18px 24px}.card{background:white;border:1px solid #dce4de;border-radius:20px;padding:20px;margin-bottom:16px}h1{font-size:26px;margin:0 0 12px}h2{font-size:20px;margin:0 0 12px}p{line-height:1.8;margin:8px 0 16px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:#50635a}.status{background:#e8eee8;padding:12px;border-radius:12px;overflow-wrap:anywhere}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.stats div{background:#f0f3ef;border-radius:10px;padding:12px}.stats strong{display:block;font-size:20px}#view{height:clamp(280px,52vh,540px);border-radius:12px;overflow:hidden;background:#d8e1da;touch-action:none;position:relative}#view canvas{display:block;width:100%;height:100%;touch-action:none}#placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;pointer-events:none}#placeholder[hidden],#overlay[hidden]{display:none!important}#overlay{position:fixed;inset:0;z-index:99;pointer-events:none;color:white;direction:rtl}#overlay .top,#overlay .bottom{position:absolute;left:12px;right:12px;background:#152721e8;border-radius:16px;padding:12px;pointer-events:auto}#overlay .top{top:max(12px,env(safe-area-inset-top))}#overlay .bottom{bottom:max(12px,env(safe-area-inset-bottom))}#overlay button{flex:1;min-width:0;padding:10px 8px}#overlay p{margin:4px 0;line-height:1.5}#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:2px solid white;width:34px;height:34px;border-radius:50%;box-shadow:0 0 8px #000}#cross.ok{border-color:#64ffc4}#cross:after{content:"+";position:absolute;inset:0;text-align:center;line-height:29px}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;direction:ltr;text-align:left}label{display:inline-flex;gap:8px;align-items:center;min-height:44px}input[type=checkbox]{width:20px;height:20px}
-</style></head>
-<body><header><b dir="ltr">CHIDO / SCAN</b><a href="../website/">بازگشت به چیدو</a></header>
-<main><section class="card"><h1>اسکنر محیط <span class="muted" style="font-size:16px">آزمایشی ۰٫۱</span></h1><p>کف و دیوارهای واقعی را ثبت کن؛ نرم‌افزار فقط رنگ نقاط نزدیک به سطح ثبت‌شده را نگه می‌دارد و اجسام جلوتر از آن را کنار می‌گذارد. برای شروع، Chrome اندروید و ARCore لازم است.</p><div class="row"><button class="primary" id="start">شروع اسکن محیط</button><button id="clear" disabled>پاک کردن اسکن</button></div><p class="status" id="status" role="status">در حال بررسی سازگاری دستگاه…</p><p class="muted">ابتدا نشانه وسط را روی کف بدون مانع بگیر و «ثبت کف» را بزن. سپس برای هر دیوار، نشانه را روی قسمت خالی دیوار بگیر و «ثبت دیوار» را بزن. آرام دستگاه را جابه‌جا کن تا داده کافی ثبت شود. برای سطوح بعدی در همان اسکن ادامه بده. تصاویر به سرور ارسال نمی‌شوند.</p></section>
-<section class="card"><h2>بازسازی سه‌بعدی</h2><div id="view"><div id="placeholder">پس از پایان اسکن، سطوح ثبت‌شده در اینجا نمایش داده می‌شوند.</div></div><div class="stats"><div>سطوح<strong id="surfaces">۰</strong></div><div>سلول‌های ثبت‌شده<strong id="samples">۰</strong></div><div>پوشش داخل کادر<strong id="coverage">—</strong></div></div><div class="row"><label><input id="fill" type="checkbox" checked> تکمیل تخمینی بخش‌های خالی</label><button id="resetView" disabled>تنظیم نما</button><button id="export" disabled>دریافت داده اسکن (JSON)</button></div><p class="muted">قسمت‌های تکمیل‌شده تخمینی‌اند؛ با برداشتن تیک، بخش‌های مشاهده‌نشده مشخص می‌شوند. ابعاد بر حسب متر و محدوده هر سطح بر اساس نمونه‌های واقعی ثبت می‌شود؛ این نسخه هنوز گوشه‌های کامل اتاق را استخراج نمی‌کند. با لمس و کشیدن بچرخان، با دو انگشت یا چرخ ماوس زوم کن.</p></section>
-<section class="card"><h2>گزارش فنی دستگاه</h2><pre id="log">—</pre><button id="copy">کپی گزارش</button></section></main>
-<div id="overlay" hidden><div class="top"><strong>اسکن محیط</strong><p id="tracking">در انتظار تثبیت موقعیت…</p><p id="live">—</p></div><div id="cross"></div><div class="bottom"><p id="hint">نشانه را روی کف واقعی، نه روی مبل یا میز بگیر.</p><div class="row"><button id="floor">ثبت کف</button><button id="wall">ثبت دیوار</button><button id="undo">حذف آخرین سطح</button></div><div class="row" style="margin-top:8px"><button id="pause">توقف ثبت</button><button class="primary" id="finish">پایان اسکن</button></div></div></div>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#101917;color:#fff;font:16px system-ui,Tahoma,sans-serif}button,input,a{font:inherit}button,a.btn{min-height:44px;border:1px solid #597069;border-radius:10px;background:#243832;color:#fff;padding:9px 12px;text-decoration:none;cursor:pointer}button.primary{background:#28785a;border-color:#4da77d}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #66e0b0} [hidden]{display:none!important}#viewport,video,#scene,#diagram{position:absolute;inset:0;width:100%;height:100%}video{object-fit:cover}#scene{touch-action:none}#diagram{pointer-events:none}header{position:fixed;z-index:4;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none}header>*{pointer-events:auto}.brand{letter-spacing:2px;font-weight:750;background:#12251edb;padding:10px;border-radius:10px}.panel{background:#12251eed;border:1px solid #77948666;border-radius:16px;box-shadow:0 8px 28px #0006;padding:12px}#bottom{position:fixed;z-index:5;bottom:max(10px,env(safe-area-inset-bottom));left:10px;right:10px;max-width:560px;margin:auto;display:grid;gap:8px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{flex:1}.row .small{flex:0 0 auto}#instruction{margin:0;line-height:1.65}#dimensions{display:flex;gap:6px;justify-content:center}#dimensions button{flex:1;font-size:16px;white-space:nowrap;padding:6px 5px}#cross{position:absolute;z-index:3;top:50%;left:50%;width:35px;height:35px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;box-shadow:0 0 7px #000;text-align:center;line-height:29px;font-weight:bold;pointer-events:none}#cross::after{content:"+"}.overlay{position:fixed;z-index:10;inset:0;background:#101917b8;display:grid;place-items:center;padding:16px}.dialog{width:min(100%,420px);padding:20px}.dialog h1,.dialog h2{margin:0 0 12px;font-size:22px}.dialog p{line-height:1.7;margin:8px 0 16px}.dialog input{width:100%;background:#263b34;border:1px solid #69877c;border-radius:10px;color:white;padding:12px;text-align:center;font-size:24px;direction:ltr}.dialog .row{margin-top:12px}#advanced{max-height:42vh;overflow:auto}#advanced label{display:grid;grid-template-columns:1fr auto;gap:3px;align-items:center;margin:7px 0}#advanced input{grid-column:1/-1;width:100%;accent-color:#6ae3b2}#message{font-size:16px;color:#ffe2a1;line-height:1.5}#lensNote{font-size:16px;color:#b9d6c8}#furniture{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap}#furniture button{white-space:nowrap;flex:0 0 auto}#status{font-size:16px;line-height:1.5}#cameraFile{display:none}#testLabel{font-size:16px;color:#b9d6c8}
+</style>
+</head>
+<body>
+<div id="viewport"><video id="video" autoplay muted playsinline hidden></video><canvas id="scene"></canvas><canvas id="diagram"></canvas><div id="cross" hidden></div></div>
+<header><span class="brand" dir="ltr">CHIDO / SCAN</span><div class="row"><button id="settings" hidden>تنظیمات</button><a class="btn" href="../website/">بازگشت</a></div></header>
+<div class="overlay" id="start"><section class="panel dialog"><h1>تست برداشت سه‌کنج</h1><p>در یک نقطه ثابت بایستید و گوشی را عمودی نگه دارید. کنج روبرو، انتهای دیوار راست و انتهای دیوار چپ را با چرخاندن گوشی نشانه بگیرید. پس از تعیین اندازه‌ها تصویر روی کف و دیوارها پروجکت می‌شود.</p><div class="row"><button id="openCamera" class="primary">شروع با دوربین</button><button id="demo">تست شبیه‌ساز</button></div><p id="startError" role="alert" hidden></p></section></div>
+<div id="bottom" hidden>
+  <div class="panel" id="advanced" hidden>
+    <div class="row"><strong>اصلاح دستی کالیبراسیون</strong><button id="closeSettings" class="small">بستن</button></div>
+    <label>زاویه دید عمودی <span id="fovVal"></span><input id="fov" type="range" min="25" max="130" value="65" step=".5"></label>
+    <label>ارتفاع دوربین <span id="heightVal"></span><input id="height" type="range" min=".1" max="5" value="1.5" step=".01"></label>
+    <label>فاصله از دیوار چپ <span id="xVal"></span><input id="x" type="range" min=".05" max="20" value="3.7" step=".01"></label>
+    <label>فاصله از دیوار راست <span id="zVal"></span><input id="z" type="range" min=".05" max="20" value="4.7" step=".01"></label>
+    <label>اصلاح جهت افقی <span id="yawVal"></span><input id="yaw" type="range" min="-30" max="30" value="0" step=".1"></label>
+    <label>اصلاح شیب <span id="pitchVal"></span><input id="pitch" type="range" min="-25" max="25" value="0" step=".1"></label>
+    <div class="row"><button id="autoLens">تنظیم لنز با یک لمس</button><button id="manualAlign">تراز دستی کنج</button></div>
+  </div>
+  <div class="panel">
+    <div id="dimensions" hidden><button id="dimH" dir="ltr">↑ —</button><button id="dimR" dir="ltr">→ —</button><button id="dimL" dir="ltr">← —</button></div>
+    <p id="instruction" role="status"></p>
+    <div id="message" role="alert" hidden></div>
+    <div id="markControls" class="row"><button id="mark" class="primary">ثبت نقطه</button><button id="backStep" class="small">قبلی</button><button id="manual" class="small">دستی</button></div>
+    <div id="lensControls" class="row" hidden><button id="cancelLens">رد کردن / بازگشت</button></div>
+    <div id="captureControls" class="row" hidden><button id="project" class="primary">شروع پروجکشن</button><button id="preview">نمایش نتیجه</button><button id="clear" class="small">پاک کردن</button><button id="restart" class="small">برداشت جدید</button></div><div id="calibrateRow" class="row" hidden><button id="quickLens">تنظیم زاویه لنز (اختیاری)</button></div>
+    <div id="previewControls" hidden><div id="furniture"><button data-furn="sofa">مبل</button><button data-furn="table">میز</button><button data-furn="chair">صندلی</button><button data-furn="rug">فرش</button><button data-furn="cabinet">کمد</button></div><div class="row" style="margin-top:8px"><button id="returnScan" class="primary">ادامه برداشت</button><button id="rotate" disabled>چرخش</button><button id="delete" disabled>حذف</button></div></div>
+    <div id="testLabel"></div>
+  </div>
+</div>
+<div class="overlay" id="measure" hidden><form id="measureForm" class="panel dialog"><h2 id="measureTitle"></h2><p id="measureHelp"></p><input id="measureValue" type="number" inputmode="decimal" min=".1" max="30" step=".01" required><div class="row"><button type="submit" class="primary">تأیید اندازه (متر)</button><button id="cancelMeasure" type="button">بازگشت</button></div></form></div>
 <script type="module">
-import * as T from '../website/vendor/three.module.js';
-const $=id=>document.getElementById(id), CELL=.025, MAX=240, V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-const data=[];let session=null,ref,hitSource,gl,binding,copy,active=true,pending=null,last=0,latest=null,frames=0,rejected=0,seenDepth=false,seenCamera=false,readError='',features='',statusText='',registration='',registrationUntil=0;
-function status(t){statusText=t;$('status').textContent=t;}
-function report(){ $('log').textContent=['CHIDO Scanner 0.1',navigator.userAgent,'secure: '+isSecureContext,'features: '+(features||'not started'),'camera frame: '+seenCamera,'CPU depth: '+seenDepth,'sampled frames: '+frames,'rejected off-plane samples: '+rejected,'surfaces: '+data.length,'error: '+(readError||'none')].join('\n'); }
-function shader(g,type,src){let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));return s;}
-function makeCopy(g){
- const program=g.createProgram();g.attachShader(program,shader(g,g.VERTEX_SHADER,'attribute vec2 p; varying vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}'));g.attachShader(program,shader(g,g.FRAGMENT_SHADER,'precision mediump float; varying vec2 uv; uniform sampler2D tex; void main(){gl_FragColor=texture2D(tex,uv);}'));g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));
- const buf=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,buf);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);
- const tex=g.createTexture(),fb=g.createFramebuffer();return {program,buf,tex,fb,loc:g.getAttribLocation(program,'p'),sampler:g.getUniformLocation(program,'tex'),w:0,h:0};
+import * as THREE from '../vendor/three.module.js';
+const $=id=>document.getElementById(id), rad=THREE.MathUtils.degToRad, deg=THREE.MathUtils.radToDeg, clamp=THREE.MathUtils.clamp;
+const state={source:'demo',mode:'mark',step:0,manual:false,gyro:false,roomH:2.8,roomW:4,roomL:5,known:{h:false,r:false,l:false},rays:[],yawOffset:0,yawTrim:0,pitchTrim:0,projecting:false,painted:false,fov:65,lensCalibrated:false};
+const marks=[{text:'نشانه را روی کنج روبرو، محل اتصال کف و دو دیوار بگذارید.',button:'ثبت کنج کف'},{text:'گوشی را بالا ببرید و همان خط عمودی را در محل اتصال به سقف نشانه بگیرید. جای گوشی را تغییر ندهید.',button:'↑ ثبت کنج سقف',key:'h'},{text:'گوشی را به سمت راست بچرخانید و انتهای پایینی دیوار راست را نشانه بگیرید.',button:'→ ثبت انتهای راست',key:'r'},{text:'گوشی را به سمت چپ بچرخانید و انتهای پایینی دیوار چپ را نشانه بگیرید.',button:'← ثبت انتهای چپ',key:'l'}];
+const dimKeys={h:{prop:'roomH',title:'↑ ارتفاع کنج روبرو',id:'dimH'},r:{prop:'roomW',title:'→ طول دیوار راست',id:'dimR'},l:{prop:'roomL',title:'← طول دیوار چپ',id:'dimL'}};
+const video=$('video'), canvas=$('scene'), diagram=$('diagram'),ctx=diagram.getContext('2d');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});}catch(e){$('startError').hidden=false;$('startError').textContent='WebGL روی این دستگاه در دسترس نیست.';throw e}
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(state.fov,1,.03,100), previewCamera=new THREE.PerspectiveCamera(state.fov,1,.03,100);
+const light=new THREE.HemisphereLight(0xffffff,0x738078,2);scene.add(light);const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(3,6,4);scene.add(sun);
+const furnitureGroup=new THREE.Group();scene.add(furnitureGroup);furnitureGroup.visible=false;
+const bakeScene=new THREE.Scene(), bakeCam=new THREE.Camera(), bakeTarget=new THREE.WebGLRenderTarget(2048,2048,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false});
+bakeTarget.texture.generateMipmaps=false;
+let roomMesh,bakeMesh,bakeMaterial,sourceTex,stream,sourceAspect=1,roomBasis=new THREE.Quaternion(),rawPose=new THREE.Quaternion(),lastPose=new THREE.Quaternion(),gyroSeen=false,lastEvent=0,gyroSpeed=0,manualYaw=0,manualPitch=0,measureResolve=null,measureKey=null,editDim=false,samplePending=null,previewYaw=0,previewPitch=0,selected=null,selectionBox=null,touch=null;
+const viewProjection=new THREE.Matrix4(),worldY=new THREE.Vector3(0,1,0),worldX=new THREE.Vector3(1,0,0),worldZ=new THREE.Vector3(0,0,1),qDevice=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),qScreen=new THREE.Quaternion(),euler=new THREE.Euler();
+const vec=(a)=>new THREE.Vector3(...a);
+function say(s=''){ $('message').textContent=s;$('message').hidden=!s;}
+function flag(s=''){ $('testLabel').textContent=s;}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(w,h);diagram.width=w;diagram.height=h;camera.aspect=previewCamera.aspect=w/h;camera.updateProjectionMatrix();previewCamera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);resize();
+function erase(){const prev=renderer.getRenderTarget(),old=renderer.getClearAlpha();renderer.setRenderTarget(bakeTarget);renderer.setClearColor(0,0);renderer.clear();renderer.setRenderTarget(prev);renderer.setClearColor(0,old);state.painted=false;}
+erase();
+function makeGeometry(W,L,H){
+ const p=[],n=[],u=[];
+ function quad(a,b,c,d,normal,x,y){p.push(...a,...b,...c,...a,...c,...d);for(let i=0;i<6;i++)n.push(...normal);const l=x+.008,r=x+.492,bot=y+.008,t=y+.492;u.push(l,bot,r,bot,r,t,l,bot,r,t,l,t);}
+ quad([0,0,0],[W,0,0],[W,H,0],[0,H,0],[0,0,1],0,.5);
+ quad([0,0,L],[0,0,0],[0,H,0],[0,H,L],[1,0,0],.5,.5);
+ quad([0,0,L],[W,0,L],[W,0,0],[0,0,0],[0,1,0],0,0);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));return g;
 }
-function readCamera(view){
- if(!view.camera||!binding)return null;const source=binding.getCameraImage(view.camera);if(!source)return null;const g=gl,c=copy,w=320,h=Math.max(80,Math.min(320,Math.round(w*view.camera.height/view.camera.width)));
- g.activeTexture(g.TEXTURE0);if(c.w!==w||c.h!==h){g.bindTexture(g.TEXTURE_2D,c.tex);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);g.bindFramebuffer(g.FRAMEBUFFER,c.fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,c.tex,0);if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('camera framebuffer incomplete');c.w=w;c.h=h;}
- g.bindFramebuffer(g.FRAMEBUFFER,c.fb);g.viewport(0,0,w,h);g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.useProgram(c.program);g.bindBuffer(g.ARRAY_BUFFER,c.buf);g.enableVertexAttribArray(c.loc);g.vertexAttribPointer(c.loc,2,g.FLOAT,false,0,0);g.bindTexture(g.TEXTURE_2D,source);g.uniform1i(c.sampler,0);g.drawArrays(g.TRIANGLE_STRIP,0,4);const pixels=new Uint8Array(w*h*4);g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,pixels);g.disableVertexAttribArray(c.loc);const error=g.getError();if(error!==g.NO_ERROR)throw Error('camera GL '+error);return {w,h,pixels};
+function rebuild(){
+ if(roomMesh){scene.remove(roomMesh);roomMesh.geometry.dispose();roomMesh.material.dispose();bakeScene.remove(bakeMesh);bakeMesh.geometry.dispose();bakeMesh.material.dispose();}
+ const g=makeGeometry(state.roomW,state.roomL,state.roomH);
+ roomMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{atlas:{value:bakeTarget.texture},preview:{value:0}},vertexShader:'varying vec2 tex;void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
+ uniform sampler2D atlas;uniform float preview;varying vec2 tex;
+ void main(){vec4 s=texture2D(atlas,tex);if(preview>.5){gl_FragColor=vec4(s.rgb+vec3(.21,.25,.23)*(1.-s.a),1.);}else{discard;}}
+ `,side:THREE.DoubleSide}));scene.add(roomMesh);
+ bakeMaterial=new THREE.ShaderMaterial({uniforms:{image:{value:sourceTex||null},pv:{value:new THREE.Matrix4()},cam:{value:new THREE.Vector3()},screenAspect:{value:1},sourceAspect:{value:1}},vertexShader:`
+ varying vec3 world;varying vec3 norm;void main(){world=position;norm=normal;gl_Position=vec4(uv*2.-1.,0.,1.);}
+ `,fragmentShader:`
+ uniform sampler2D image;uniform mat4 pv;uniform vec3 cam;uniform float screenAspect;uniform float sourceAspect;varying vec3 world;varying vec3 norm;
+ void main(){float facing=dot(normalize(norm),normalize(cam-world));if(facing<.12)discard;vec4 clip=pv*vec4(world,1.);if(clip.w<=0.)discard;vec3 ndc=clip.xyz/clip.w;if(any(greaterThan(abs(ndc),vec3(1.))))discard;vec2 v=ndc.xy*.5+.5;
+ if(sourceAspect>screenAspect)v.x=(v.x-.5)*screenAspect/sourceAspect+.5;else v.y=(v.y-.5)*sourceAspect/screenAspect+.5;
+ float w=smoothstep(0.,.14,1.-abs(ndc.x))*smoothstep(0.,.14,1.-abs(ndc.y))*smoothstep(.12,.7,facing)*.42;
+ if(w<.008)discard;gl_FragColor=vec4(texture2D(image,v).rgb,w);}
+ `,transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide});
+ bakeMesh=new THREE.Mesh(g.clone(),bakeMaterial);bakeMesh.frustumCulled=false;bakeScene.add(bakeMesh);erase();
 }
-function register(kind,pose,camera){
- if(!pose)return 'سطح هنوز شناسایی نشده؛ آرام حرکت کن.';
- const p=V().setFromMatrixPosition(new T.Matrix4().fromArray(pose.transform.matrix));const q=pose.transform.orientation,n=V(0,1,0).applyQuaternion(new T.Quaternion(q.x,q.y,q.z,q.w));
- if(kind==='floor'&&n.y<.8)return 'سطح افقی رو به بالا انتخاب کن.';
- if(kind==='wall'&&Math.abs(n.y)>.35)return 'نشانه را روی دیوار عمودی بگیر، نه روی میز یا کف.';
- if(kind==='floor')n.set(0,1,0);else{n.y=0;n.normalize();if(n.dot(camera.clone().sub(p))<0)n.negate();}
- if(data.some(s=>s.kind===kind&&Math.abs(s.n.dot(n))>.97&&Math.abs(s.n.dot(p.clone().sub(s.p)))<.12))return 'این سطح قبلاً ثبت شده است؛ اسکن را ادامه بده.';
- if(data.length>=12)return 'حداکثر ۱۲ سطح در یک اسکن آزمایشی.';
- const u=kind==='floor'?V(1,0,0):V().crossVectors(V(0,1,0),n).normalize(),v=V().crossVectors(n,u).normalize();data.push({kind,p,n,u,v,cells:new Map()});return kind==='floor'?'کف ثبت شد؛ اطراف موانع را اسکن کن.':'دیوار ثبت شد؛ سطح را از چند زاویه اسکن کن.';
+function setFov(v){state.fov=clamp(v,25,130);camera.fov=previewCamera.fov=state.fov;camera.updateProjectionMatrix();previewCamera.updateProjectionMatrix();}
+function syncControls(){
+ for(const [id,v,max] of [['fov',state.fov,130],['height',camera.position.y,Math.max(state.roomH,1)],['x',camera.position.x,state.roomW+.5],['z',camera.position.z,state.roomL+.5],['yaw',state.yawTrim,30],['pitch',state.pitchTrim,25]]){
+ const el=$(id);el.max=max;el.value=v;$(id+'Val').textContent=Number(v).toFixed(id==='fov'||id==='yaw'||id==='pitch'?1:2)+(id==='fov'||id==='yaw'||id==='pitch'?'°':' m');
+ }
+ for(const [key,d] of Object.entries(dimKeys)) {const b=$(d.id);b.textContent=({h:'↑ ',r:'→ ',l:'← '})[key]+(state.known[key]?state[d.prop].toFixed(2)+' m':'—');b.disabled=state.mode!=='ready'||state.projecting||!state.known[key];}
 }
-function accumulate(view,depth,img){
- const m=new T.Matrix4().fromArray(view.transform.matrix),inv=new T.Matrix4().fromArray(view.projectionMatrix).invert();const ray=V(),pt=V(),delta=V();let accepted=0;
- for(let y=1;y<img.h-1;y+=2)for(let x=1;x<img.w-1;x+=2){
- const nx=(x+.5)/img.w,ny=1-(y+.5)/img.h;const d=depth.getDepthInMeters(nx,ny);if(!Number.isFinite(d)||d<.2||d>8)continue;
- ray.set(nx*2-1,1-ny*2,0).applyMatrix4(inv);if(ray.z>=-1e-5)continue;pt.copy(ray).multiplyScalar(-d/ray.z).applyMatrix4(m);
- let best=null,dist=.075,bu=0,bv=0;
- for(const s of data){delta.copy(pt).sub(s.p);const e=Math.abs(delta.dot(s.n));if(e>=dist)continue;const a=Math.floor(delta.dot(s.u)/CELL),b=Math.floor(delta.dot(s.v)/CELL);if(Math.abs(a)>MAX||Math.abs(b)>MAX)continue;dist=e;best=s;bu=a;bv=b;}
- if(!best){rejected++;continue;}const i=(y*img.w+x)*4;if(img.pixels[i+3]===0)continue;const k=(bu+MAX)* (2*MAX+1)+bv+MAX;let c=best.cells.get(k);const r=img.pixels[i],g=img.pixels[i+1],b=img.pixels[i+2];if(!c){best.cells.set(k,{a:bu,b:bv,r,g,bl:b,w:1});}else{const w=Math.min(c.w+1,12);c.r+=(r-c.r)/w;c.g+=(g-c.g)/w;c.bl+=(b-c.bl)/w;c.w=w;}accepted++;
- }frames++;return accepted;
+function orientation(e){
+ if(e.alpha==null||e.beta==null||e.gamma==null)return;
+ let t=performance.now();euler.set(rad(e.beta),rad(e.alpha),-rad(e.gamma),'YXZ');
+ const angle=screen.orientation?.angle??window.orientation??0;
+ rawPose.setFromEuler(euler).multiply(qDevice).multiply(qScreen.setFromAxisAngle(worldZ,-rad(angle)));
+ if(gyroSeen&&t>lastEvent){const speed=deg(lastPose.angleTo(rawPose))*1000/(t-lastEvent);gyroSpeed=.7*gyroSpeed+.3*speed;}
+ lastPose.copy(rawPose);lastEvent=t;gyroSeen=true;
 }
-function frame(t,f){
- if(!session)return;session.requestAnimationFrame(frame);const pose=f.getViewerPose(ref);const layer=session.renderState.baseLayer;gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- if(!pose){$('tracking').textContent='ردیابی قطع است؛ آرام حرکت کن.';$('cross').classList.remove('ok');return;}
- latest=f.getHitTestResults(hitSource)[0]?.getPose(ref)||null;$('cross').classList.toggle('ok',!!latest);const view=pose.views[0];
- $('tracking').textContent=latest?'سطح شناسایی شده؛ ثبت کف یا دیوار':'در حال یافتن سطح…';
- if(pending){const pos=V().setFromMatrixPosition(new T.Matrix4().fromArray(view.transform.matrix));registration=register(pending,latest,pos);registrationUntil=t+4500;pending=null;}
- if(t-last>350){last=t;let depth=null,img=null;try{depth=f.getDepthInformation?.(view);if(depth)seenDepth=true;}catch(e){readError='Depth: '+e;}try{img=readCamera(view);if(img)seenCamera=true;}catch(e){readError='Camera: '+e;}try{if(active&&depth&&img&&data.length)accumulate(view,depth,img);}catch(e){readError='Sampling: '+e;} 
- const n=data.reduce((a,s)=>a+s.cells.size,0);$('live').textContent='سطوح '+data.length+' | نقاط '+n+' | دوربین '+(seenCamera?'✓':'—')+' | عمق '+(seenDepth?'✓':'—');$('hint').textContent=t<registrationUntil?registration:!seenCamera||!seenDepth?'در انتظار داده واقعی دوربین و عمق؛ بدون هر دو بافت ثبت نمی‌شود.':active?'سطوح را از چند زاویه اسکن کن.':'ثبت متوقف است.';report();}
+async function requestGyro(){
+ if(!window.DeviceOrientationEvent)return false;
+ try{if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')return false;window.addEventListener('deviceorientation',orientation);return true;}catch{return false}
 }
-async function start(){
- if(session)return;if(data.length){status('برای اسکن جدید ابتدا اسکن قبلی را پاک کن؛ مختصات نشست‌ها مستقل است.');return;}
- $('start').disabled=true;readError='';features='';frames=rejected=0;seenDepth=seenCamera=false;active=true;pending=null;last=0;registrationUntil=0;$('pause').textContent='توقف ثبت';
- try{if(!navigator.xr)throw Error('WebXR unavailable');session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test','dom-overlay'],optionalFeatures:['camera-access','depth-sensing'],domOverlay:{root:$('overlay')},depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}});
- session.addEventListener('end',ended,{once:true});features=Array.from(session.enabledFeatures||[]).join(', ')||'feature list not exposed';
- const canvas=document.createElement('canvas');gl=canvas.getContext('webgl',{xrCompatible:true,alpha:true});if(!gl)throw Error('WebGL unavailable');await gl.makeXRCompatible();session.updateRenderState({baseLayer:new XRWebGLLayer(session,gl)});ref=await session.requestReferenceSpace('local');const viewer=await session.requestReferenceSpace('viewer');hitSource=await session.requestHitTestSource({space:viewer});copy=makeCopy(gl);try{binding=new XRWebGLBinding(session,gl);}catch(e){binding=null;readError=String(e);}
- $('overlay').hidden=false;session.requestAnimationFrame(frame);status('اسکن فعال است.');
- }catch(e){readError=String(e);if(session){try{await session.end();}catch{}session=null;}$('overlay').hidden=true;$('start').disabled=false;status('شروع اسکن ممکن نشد: '+readError+' — Chrome و Google Play Services for AR و مجوز دوربین را بررسی کن.');report();}
+function updatePose(){
+ if(state.gyro&&gyroSeen){camera.quaternion.copy(roomBasis).multiply(rawPose);camera.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(worldY,rad(state.yawTrim))).multiply(new THREE.Quaternion().setFromAxisAngle(worldX,rad(state.pitchTrim)));}
+ else camera.quaternion.setFromEuler(new THREE.Euler(manualPitch,manualYaw,0,'YXZ'));
+ camera.updateMatrixWorld();
 }
-function ended(){session=null;hitSource?.cancel?.();hitSource=null;binding=null;gl=null;copy=null;$('overlay').hidden=true;updatePreview();$('start').disabled=data.length>0;$('clear').disabled=!data.length;status(seenCamera&&seenDepth?'اسکن پایان یافت. نتیجه را بررسی کن؛ بخش‌های پنهان تخمینی هستند.':'اسکن پایان یافت؛ داده دوربین یا عمق در این دستگاه در دسترس نبود. هیچ بافت ساختگی ذخیره نشده است.');report();}
-$('overlay').addEventListener('beforexrselect',e=>e.preventDefault());$('start').onclick=start;$('floor').onclick=()=>pending='floor';$('wall').onclick=()=>pending='wall';$('undo').onclick=()=>{data.pop();};$('pause').onclick=()=>{active=!active;$('pause').textContent=active?'توقف ثبت':'ادامه ثبت';};$('finish').onclick=()=>session?.end();
-function buildAtlas(s){
- const cells=[...s.cells.values()];if(!cells.length)return null;let a=Infinity,b=Infinity,A=-Infinity,B=-Infinity;for(const c of cells){a=Math.min(a,c.a);b=Math.min(b,c.b);A=Math.max(A,c.a);B=Math.max(B,c.b);}
- const w=A-a+1,h=B-b+1,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h),mask=new Uint8Array(w*h),queue=new Int32Array(w*h);let tail=0,head=0;
- for(const c of cells){const i=(B-c.b)*w+c.a-a;mask[i]=1;queue[tail++]=i;image.data.set([Math.round(c.r),Math.round(c.g),Math.round(c.bl),255],i*4);}
- const original=mask.slice();if($('fill').checked){while(head<tail){const i=queue[head++],x=i%w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){if(j<0||j>=mask.length||mask[j])continue;mask[j]=1;queue[tail++]=j;image.data.set(image.data.subarray(i*4,i*4+4),j*4);}}}
- ctx.putImageData(image,0,0);return {canvas,original,w,h,a,b,A,B,coverage:cells.length/(w*h)};
+function manualPose(){
+ camera.position.set(Math.max(.1,state.roomW-.3),Math.min(1.5,state.roomH*.6),Math.max(.1,state.roomL-.3));
+ camera.lookAt(0,state.roomH*.45,0);const e=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');manualYaw=e.y;manualPitch=e.x;
+ if(state.gyro&&gyroSeen){const d=vec([0,0,-1]).applyQuaternion(rawPose);const target=vec([0,0,-1]).applyQuaternion(camera.quaternion);const delta=Math.atan2(-target.x,-target.z)-Math.atan2(-d.x,-d.z);roomBasis.setFromAxisAngle(worldY,delta);}
+ updatePose();
 }
-let renderer,scene,camera,group,target=V(),radius=5,theta=.65,phi=.9,renderScheduled=false,observer;const pointers=new Map();let pinch=0;
-function draw(){if(!renderer)return;const el=$('view'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camera.position.copy(target).add(V(radius*Math.sin(phi)*Math.cos(theta),radius*Math.cos(phi),radius*Math.sin(phi)*Math.sin(theta)));camera.lookAt(target);renderer.render(scene,camera);}
-function initPreview(){
- if(renderer)return;renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;scene=new T.Scene();scene.background=new T.Color(0xd8e1da);camera=new T.PerspectiveCamera(50,1,.03,100);group=new T.Group();scene.add(group);$('view').appendChild(renderer.domElement);const el=renderer.domElement;
- el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pinch=0;});
- el.addEventListener('pointermove',e=>{const prev=pointers.get(e.pointerId);if(!prev)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const [a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0&&d>0)radius=Math.max(.3,Math.min(35,radius*pinch/d));pinch=d;}else if(pointers.size===1){theta-=(e.clientX-prev.x)*.008;phi=Math.max(.12,Math.min(2.9,phi+(e.clientY-prev.y)*.008));}draw();});
- for(const evt of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(evt,e=>{pointers.delete(e.pointerId);pinch=0;});
- el.addEventListener('wheel',e=>{e.preventDefault();radius=Math.max(.3,Math.min(35,radius*Math.exp(e.deltaY*.001)));draw();},{passive:false});observer=new ResizeObserver(draw);observer.observe($('view'));
+function showStep(){
+ $('start').hidden=true;$('bottom').hidden=false;$('dimensions').hidden=false;$('settings').hidden=state.mode!=='ready';$('cross').hidden=state.mode!=='mark'||state.manual;$('markControls').hidden=state.mode!=='mark';$('captureControls').hidden=state.mode!=='ready';$('lensControls').hidden=state.mode!=='lens';$('previewControls').hidden=state.mode!=='preview';
+ if(state.mode==='mark'){ $('instruction').textContent=state.manual?'اندازه خط را وارد کنید: '+dimKeys[['h','r','l'][state.step]].title:marks[state.step].text;$('mark').textContent=state.manual?dimKeys[['h','r','l'][state.step]].title:marks[state.step].button;$('manual').hidden=state.manual;$('backStep').disabled=state.step===0;}
+ if(state.mode==='ready')$('instruction').textContent=state.projecting?'در همان موقعیت ثابت، گوشی را آرام به چپ، راست، بالا و پایین بچرخانید.':'خطوط را با اتاق مقایسه کنید. در صورت نیاز از تنظیمات، جهت و لنز را اصلاح کنید؛ سپس برداشت را شروع کنید.';
+ if(state.mode==='lens')$('instruction').textContent='کنج پایینی روبرو را از مرکز تصویر دور کنید (حدود یک‌سوم تصویر) و روی همان کنج واقعی لمس کنید.';
+ if(state.mode==='preview')$('instruction').textContent='نتیجه از موقعیت برداشت. با کشیدن فضای خالی، جهت دید را بچرخانید؛ حرکت آزاد دوربین فعال نیست.';
+ $('calibrateRow').hidden=state.mode!=='ready'||state.projecting||state.lensCalibrated||state.source!=='camera';$('project').textContent=state.projecting?'پایان برداشت':'شروع پروجکشن';$('project').disabled=state.source==='camera'&&(!sourceTex||!video.videoWidth);$('preview').disabled=!roomMesh;
+ flag(state.source==='demo'?'شبیه‌ساز — برداشت واقعی نیست':state.gyro?'سنسور جهت گوشی · یک موقعیت ثابت':'کالیبراسیون دستی · بدون ردیابی حرکت');
+ syncControls();
 }
-function resetView(){if(!group||!group.children.length)return;const box=new T.Box3().setFromObject(group);box.getCenter(target);radius=Math.max(1,box.getSize(V()).length()*1.25);theta=.65;phi=.9;draw();}
-function updatePreview(){
- const count=data.reduce((a,s)=>a+s.cells.size,0);$('surfaces').textContent=data.length;$('samples').textContent=count;$('export').disabled=!count;$('resetView').disabled=!count;$('placeholder').hidden=!!count;$('coverage').textContent='—';if(group)for(const o of [...group.children]){group.remove(o);o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}
- if(!count){draw();return;}try{initPreview();let all=0,observed=0;for(const s of data){const a=buildAtlas(s);if(!a)continue;all+=a.w*a.h;observed+=s.cells.size;const tex=new T.CanvasTexture(a.canvas);tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearFilter;const geo=new T.PlaneGeometry(a.w*CELL,a.h*CELL),mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,transparent:!$('fill').checked,alphaTest:$('fill').checked?0:.5});const mesh=new T.Mesh(geo,mat);mesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(s.u,s.v,s.n));mesh.position.copy(s.p).addScaledVector(s.u,(a.a+a.A+1)*CELL/2).addScaledVector(s.v,(a.b+a.B+1)*CELL/2);group.add(mesh);}$('coverage').textContent=Math.round(observed/all*100)+'٪';resetView();}catch(e){readError=String(e);$('placeholder').hidden=false;$('placeholder').textContent='نمایش سه‌بعدی ممکن نشد: '+readError;report();}
+async function startCamera(){
+ $('openCamera').disabled=true;$('startError').hidden=true;
+ // Permission requests are initiated in the gesture handler.
+ const wantGyro=requestGyro();
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw Error('دسترسی به دوربین نیازمند HTTPS است.');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  video.srcObject=stream;await video.play();video.hidden=false;sourceTex=new THREE.VideoTexture(video);sourceTex.minFilter=sourceTex.magFilter=THREE.LinearFilter;sourceAspect=video.videoWidth/video.videoHeight;
+  state.source='camera';state.gyro=await wantGyro;
+  if(state.gyro&&!gyroSeen)await new Promise(r=>setTimeout(r,1100));
+  state.gyro=state.gyro&&gyroSeen;state.manual=!state.gyro;state.step=0;state.mode='mark';showStep();
+  if(state.manual)say('سنسور جهت گوشی در دسترس نیست؛ فعلاً اندازه‌ها را دستی وارد کنید. پروجکشن با چرخش واقعی گوشی همگام نخواهد شد.');
+ }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());video.hidden=true;video.srcObject=null;$('startError').hidden=false;$('startError').textContent='باز کردن دوربین ناموفق بود: '+e.message;}
+ finally{$('openCamera').disabled=false;}
 }
-$('fill').onchange=updatePreview;$('resetView').onclick=resetView;$('clear').onclick=()=>{if(session)return;data.length=0;updatePreview();$('clear').disabled=true;$('start').disabled=false;$('placeholder').textContent='پس از پایان اسکن، سطوح ثبت‌شده در اینجا نمایش داده می‌شوند.';status('آماده اسکن جدید.');report();};
-$('export').onclick=()=>{const surfaces=data.flatMap(s=>{const a=buildAtlas(s);if(!a)return [];const mask=document.createElement('canvas');mask.width=a.w;mask.height=a.h;const ctx=mask.getContext('2d'),img=ctx.createImageData(a.w,a.h);for(let i=0;i<a.original.length;i++)img.data.set([a.original[i]*255,a.original[i]*255,a.original[i]*255,255],i*4);ctx.putImageData(img,0,0);return [{type:s.kind,origin:s.p.toArray(),normal:s.n.toArray(),u:s.u.toArray(),v:s.v.toArray(),boundsMeters:[a.a*CELL,a.b*CELL,(a.A+1)*CELL,(a.B+1)*CELL],coverage:a.coverage,texture:a.canvas.toDataURL('image/png'),observedMask:mask.toDataURL('image/png')}];});const blob=new Blob([JSON.stringify({schema:'chido-room-scan/0.1',units:'m',coordinateSystem:'WebXR local, Y up',cellMeters:CELL,fill:$('fill').checked?'nearest-observed':'none',surfaces})],{type:'application/json'});const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='chido-room-scan.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('log').textContent);$('copy').textContent='کپی شد';}catch{status('کپی خودکار ممکن نشد؛ متن گزارش را انتخاب کن.');}};
-(async()=>{try{const ok=await navigator.xr?.isSessionSupported('immersive-ar');status(ok?'AR روی این مرورگر قابل اجراست؛ پشتیبانی دوربین و عمق هنگام اسکن بررسی می‌شود.':'این مرورگر از AR محیطی پشتیبانی نمی‌کند. روی Chrome اندروید و دستگاه سازگار با ARCore امتحان کن.');$('start').disabled=!ok;}catch(e){status('بررسی سازگاری ناموفق: '+e);readError=String(e);}report();})();
-</script></body></html>
+function demoSource(){
+ const c=document.createElement('canvas');c.width=1280;c.height=720;const p=c.getContext('2d');
+ p.fillStyle='#ded9cf';p.fillRect(0,0,640,540);p.fillStyle='#b7c2bf';p.fillRect(640,0,640,540);p.fillStyle='#9e876c';p.fillRect(0,540,1280,180);
+ p.strokeStyle='#675d51';p.lineWidth=5;p.beginPath();p.moveTo(640,0);p.lineTo(640,540);p.lineTo(0,650);p.moveTo(640,540);p.lineTo(1280,650);p.stroke();
+ p.fillStyle='#edf4f7';p.fillRect(880,120,240,280);p.strokeRect(880,120,240,280);
+ sourceTex=new THREE.CanvasTexture(c);sourceAspect=c.width/c.height;canvas.style.backgroundImage='url('+c.toDataURL()+')';canvas.style.backgroundSize='cover';canvas.style.backgroundPosition='center';state.source='demo';state.manual=true;state.gyro=false;state.mode='mark';state.step=0;showStep();
+}
+function measurement(key,editing=false){measureKey=key;editDim=editing;const d=dimKeys[key];$('measureTitle').textContent=d.title;$('measureHelp').textContent='اندازه واقعی همین خط را به متر وارد کنید.';$('measureValue').value=state[d.prop];$('measure').hidden=false;$('measureValue').focus();$('measureValue').select();}
+$('measureForm').addEventListener('submit',e=>{e.preventDefault();const value=Number($('measureValue').value);if(!Number.isFinite(value)||value<.1||value>30)return;const key=measureKey;state[dimKeys[key].prop]=value;state.known[key]=true;$('measure').hidden=true;measureKey=null;
+ if(editDim){finishGeometry();return;}
+ if(!state.manual&&samplePending)state.rays[state.step]=samplePending;samplePending=null;
+ if(state.step===(state.manual?2:3))finishGeometry();else{state.step++;showStep();}
+});
+$('cancelMeasure').onclick=()=>{$('measure').hidden=true;measureKey=null;samplePending=null;};
+function currentRay(){return new THREE.Vector3(0,0,-1).applyQuaternion(rawPose).normalize().toArray();}
+$('mark').onclick=()=>{say();if(state.manual){measurement(['h','r','l'][state.step]);return;}if(!gyroSeen||performance.now()-lastEvent>10000){say('داده سنسور جهت قطع شده است. دوباره گوشی را حرکت دهید یا حالت دستی را انتخاب کنید.');return;}if(gyroSpeed*Math.exp(-Math.max(0,performance.now()-lastEvent)/250)>35){say('گوشی را لحظه‌ای ثابت نگه دارید.');return;}
+ const ray=currentRay();if(state.step===0){state.rays[0]=ray;state.step=1;showStep();}else{samplePending=ray;measurement(marks[state.step].key);}
+};
+$('backStep').onclick=()=>{if(state.step>0){state.step--;if(!state.manual)state.rays.length=state.step;showStep();say();}};
+$('manual').onclick=()=>{state.manual=true;state.step=0;state.rays=[];say('اندازه‌ها را وارد کنید؛ سپس خطوط را دستی تراز کنید.');showStep();};
+for(const [key,d] of Object.entries(dimKeys))$(d.id).onclick=()=>{if(state.mode==='ready'&&!state.projecting){if(state.painted&&!confirm('با تغییر اندازه، تکسچر قبلی پاک می‌شود. ادامه می‌دهید؟'))return;measurement(key,true);}};
+// Fixed optical centre, gravity-aligned directional rays; solve translation and yaw
+// against the four measured points. No focal length is needed for centre rays.
+function solveRoomPose(rays,W,L,H){
+ if(rays.length!==4||rays.some(r=>!r||r.length!==3))return null;
+ const points=[[0,0,0],[0,H,0],[W,0,0],[0,0,L]], M=Array.from({length:3},()=>[0,0,0]), matrices=[];
+ for(const d0 of rays){const norm=Math.hypot(...d0);if(norm<.9)return null;const d=d0.map(v=>v/norm),a=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>(i===j?1:0)-d[i]*d[j]));matrices.push(a);for(let i=0;i<3;i++)for(let j=0;j<3;j++)M[i][j]+=a[i][j];}
+ function linear(b){const a=M.map((row,i)=>[...row,b[i]]);for(let i=0;i<3;i++){let k=i;for(let j=i+1;j<3;j++)if(Math.abs(a[j][i])>Math.abs(a[k][i]))k=j;[a[k],a[i]]=[a[i],a[k]];let pivot=a[i][i];if(Math.abs(pivot)<1e-7)return null;for(let j=i;j<4;j++)a[i][j]/=pivot;for(let k=0;k<3;k++)if(k!==i){let m=a[k][i];for(let j=i;j<4;j++)a[k][j]-=m*a[i][j];}}return a.map(row=>row[3]);}
+ function evaluate(theta){const c=Math.cos(theta),s=Math.sin(theta),p=points.map(([x,y,z])=>[c*x+s*z,y,-s*x+c*z]),b=[0,0,0];
+ for(let k=0;k<4;k++)for(let i=0;i<3;i++)for(let j=0;j<3;j++)b[i]+=matrices[k][i][j]*p[k][j];const t=linear(b);if(!t)return null;
+ let loss=0,maxError=0;for(let k=0;k<4;k++){const delta=p[k].map((v,i)=>v-t[i]),length=Math.hypot(...delta),dot=delta.reduce((sum,v,j)=>sum+v*rays[k][j],0);if(dot<=0||length<.02)return null;const angular=Math.acos(Math.max(-1,Math.min(1,dot/length)));maxError=Math.max(maxError,angular);loss+=angular*angular;}
+ const position=[c*t[0]-s*t[2],t[1],s*t[0]+c*t[2]];
+ if(position[1]<.05||position[1]>H+.1||position[0]<-.15||position[0]>W+.5||position[2]<-.15||position[2]>L+.5)return null;
+ return {theta,position,loss,maxError};
+ }
+ let best=null;function check(angle){const r=evaluate(angle);if(r&&(!best||r.loss<best.loss))best=r;}
+ for(let i=0;i<360;i+=2)check(i*Math.PI/180);
+ if(!best)return null;
+ for(const step of [.2,.02]){const centre=best.theta;for(let i=-12;i<=12;i++)check(centre+i*step*Math.PI/180);}
+ return best;
+}
+function finishGeometry(){
+ state.projecting=false;state.lensCalibrated=false;rebuild();
+ let solved=null;if(!state.manual)solved=solveRoomPose(state.rays,state.roomW,state.roomL,state.roomH);
+ state.yawTrim=state.pitchTrim=0;setFov(state.fov);
+ if(solved&&deg(solved.maxError)<12){
+  camera.position.copy(vec(solved.position));roomBasis.setFromAxisAngle(worldY,-solved.theta);updatePose();
+  say(deg(solved.maxError)>4?'تطبیق تقریبی است؛ خطوط را بررسی کنید و در تنظیمات اصلاح کنید.':'موقعیت دوربین از نشانه‌ها تخمین زده شد. زاویه لنز هنوز تخمینی است؛ برای تنظیم آن از گزینه «تنظیم لنز با یک لمس» استفاده کنید.');
+ }else{
+  manualPose();say(state.manual?'ابعاد ثبت شد. خطوط را با تصویر تطبیق دهید.':'نشانه‌ها با ابعاد واردشده سازگار نبودند؛ موقعیت تقریبی است. از تنظیمات اصلاح کنید یا برداشت را از نو شروع کنید.');
+ }
+ state.mode='ready';showStep();$('advanced').hidden=!state.manual; 
+}
+function projected(point,activeCamera,directionOnly=false){
+ const p=point.clone();if(directionOnly)p.add(activeCamera.position);
+ const local=p.clone().applyMatrix4(activeCamera.matrixWorldInverse);if(local.z>=-.025)return null;
+ const v=p.project(activeCamera);if(!Number.isFinite(v.x)||!Number.isFinite(v.y))return null;
+ return [(v.x+1)*diagram.width/2,(1-v.y)*diagram.height/2];
+}
+function line(a,b,color,title){
+ if(!a||!b)return;
+ ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
+ const angle=Math.atan2(b[1]-a[1],b[0]-a[0]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+ if(b[0]>0&&b[0]<diagram.width&&b[1]>0&&b[1]<diagram.height){ctx.beginPath();ctx.moveTo(...b);ctx.lineTo(b[0]-12*Math.cos(angle-.5),b[1]-12*Math.sin(angle-.5));ctx.lineTo(b[0]-12*Math.cos(angle+.5),b[1]-12*Math.sin(angle+.5));ctx.closePath();ctx.fill();}
+ if(title&&mx>42&&mx<diagram.width-42&&my>45&&my<diagram.height-45){ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const tw=ctx.measureText(title).width+18;ctx.fillStyle='#10251eE8';ctx.fillRect(mx-tw/2,my-14,tw,28);ctx.fillStyle=color;ctx.fillText(title,mx,my);}
+}
+function guides(){
+ ctx.clearRect(0,0,diagram.width,diagram.height);
+ if(state.mode==='preview')return;
+ if(state.mode==='mark'&&!state.manual){
+  // Raw orientation (before room alignment) used to display previously captured bearings.
+  const pp=state.rays.map(r=>projected(vec(r).applyQuaternion(roomBasis),camera,true));
+  const colors=['#fff','#6ff3ae','#74deff','#ffce80'];
+  for(let i=0;i<pp.length;i++){const p=pp[i];if(!p)continue;ctx.beginPath();ctx.fillStyle=colors[i];ctx.arc(p[0],p[1],5,0,Math.PI*2);ctx.fill();if(i>0)line(pp[0],p,colors[i],null);}
+  return;
+ }
+ if(!roomMesh||state.mode==='mark')return;
+ const pts=[[0,0,0],[0,state.roomH,0],[state.roomW,0,0],[0,0,state.roomL],[state.roomW,state.roomH,0],[0,state.roomH,state.roomL],[state.roomW,0,state.roomL]].map(p=>projected(vec(p),camera));
+ if(state.mode==='lens')return;
+ // Keep only the three measured lines and the ceiling/wall outline.
+ line(pts[0],pts[1],'#70f4ad',state.roomH.toFixed(2)+' m');
+ line(pts[0],pts[2],'#6edfff',state.roomW.toFixed(2)+' m');
+ line(pts[0],pts[3],'#ffd082',state.roomL.toFixed(2)+' m');
+ line(pts[1],pts[4],'#ffffff88');line(pts[1],pts[5],'#ffffff88');line(pts[2],pts[4],'#ffffff88');line(pts[3],pts[5],'#ffffff88');line(pts[2],pts[6],'#ffffff55');line(pts[3],pts[6],'#ffffff55');
+}
+function calibrateLens(px,py){
+ camera.updateMatrixWorld();const point=new THREE.Vector3(0,0,0).applyMatrix4(camera.matrixWorldInverse);
+ if(point.z>=-.05){say('کنج باید روبروی دوربین باشد.');return;}
+ // Effective focal length in display pixels from one known world point.
+ const x=point.x/-point.z,y=-point.y/-point.z,u=px-innerWidth/2,v=py-innerHeight/2;
+ if(Math.hypot(u,v)<Math.min(innerWidth,innerHeight)*.14||x*x+y*y<.003){say('کنج باید از مرکز تصویر فاصله بیشتری داشته باشد.');return;}
+ const f=(x*u+y*v)/(x*x+y*y),err=Math.hypot(f*x-u,f*y-v),fov=deg(2*Math.atan(innerHeight/(2*f)));
+ if(f<=0||err>Math.max(18,Math.hypot(u,v)*.17)||fov<25||fov>130){say('نشانه با موقعیت تخمینی دوربین مطابقت ندارد؛ ابتدا جهت و ارتفاع را در تنظیمات اصلاح کنید.');return;}
+ if(state.painted){erase();}setFov(fov);state.lensCalibrated=true;state.mode='ready';showStep();say('زاویه دید از تصویر تخمین زده شد: '+fov.toFixed(1)+'°.');
+}
+$('settings').onclick=()=>{$('advanced').hidden=!$('advanced').hidden;};
+$('closeSettings').onclick=()=>{$('advanced').hidden=true;};
+$('autoLens').onclick=()=>{if(state.projecting)return;if(state.painted&&!confirm('تغییر لنز تکسچر قبلی را پاک می‌کند. ادامه می‌دهید؟'))return;state.mode='lens';$('advanced').hidden=true;showStep();say();};
+$('quickLens').onclick=()=>$('autoLens').click();
+$('cancelLens').onclick=()=>{state.mode='ready';showStep();say();};
+$('manualAlign').onclick=()=>{if(state.projecting)return;if(state.painted&&!confirm('تغییر تراز تکسچر قبلی را پاک می‌کند. ادامه می‌دهید؟'))return;erase();manualPose();syncControls();say('گوشی را رو به کنج بگیرید و جهت و شیب را اصلاح کنید.');};
+for(const id of ['fov','height','x','z','yaw','pitch']){
+ const slider=$(id);
+ slider.addEventListener('input',()=>{if(state.projecting){syncControls();return;}if(state.painted){erase();say('با تغییر کالیبراسیون، تکسچر قبلی پاک شد.');}const v=Number(slider.value);if(id==='fov'){setFov(v);state.lensCalibrated=false;}else if(id==='height')camera.position.y=v;else if(id==='x')camera.position.x=v;else if(id==='z')camera.position.z=v;else if(id==='yaw'){if(!state.gyro)manualYaw+=rad(v-state.yawTrim);state.yawTrim=v;}else if(id==='pitch'){if(!state.gyro)manualPitch+=rad(v-state.pitchTrim);state.pitchTrim=v;}syncControls();});
+}
+$('project').onclick=()=>{
+ if(state.source==='camera'&&state.gyro&&performance.now()-lastEvent>10000){say('داده سنسور جهت در دسترس نیست. پروجکشن شروع نشد.');return;}
+ state.projecting=!state.projecting;$('advanced').hidden=true;say(state.projecting&&!state.gyro&&state.source==='camera'?'حالت دستی است؛ جهت مجازی با کشیدن صفحه تنظیم می‌شود.':'');showStep();
+};
+$('restart').onclick=()=>{if(state.painted&&!confirm('برداشت و تکسچر فعلی پاک می‌شوند. ادامه می‌دهید؟'))return;state.projecting=false;erase();state.mode='mark';state.step=0;state.rays=[];state.known={h:false,r:false,l:false};state.manual=!state.gyro;state.yawTrim=state.pitchTrim=0;roomBasis.identity();$('advanced').hidden=true;showStep();say();};
+$('clear').onclick=()=>{state.projecting=false;erase();showStep();say('تکسچر پاک شد.');};
+$('preview').onclick=()=>{
+ state.projecting=false;state.mode='preview';previewCamera.position.copy(camera.position);
+ // Inspect the same optical centre; default view faces the measured corner.
+ previewCamera.lookAt(0,state.roomH*.45,0);const e=new THREE.Euler().setFromQuaternion(previewCamera.quaternion,'YXZ');previewYaw=e.y;previewPitch=e.x;
+ roomMesh.material.uniforms.preview.value=1;furnitureGroup.visible=true;video.hidden=true;canvas.style.backgroundImage='none';scene.background=new THREE.Color(0x29352f);$('advanced').hidden=true;showStep();say();
+};
+$('returnScan').onclick=()=>{state.mode='ready';roomMesh.material.uniforms.preview.value=0;furnitureGroup.visible=false;if(selectionBox)selectionBox.visible=false;video.hidden=state.source!=='camera';if(state.source==='demo'&&sourceTex?.image?.toDataURL)canvas.style.backgroundImage='url('+sourceTex.image.toDataURL()+')';scene.background=null;showStep();say();};
+$('openCamera').onclick=startCamera;$('demo').onclick=demoSource;
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());window.removeEventListener('deviceorientation',orientation);});
+    const FURNITURE_META = {
+      sofa:    { name: 'مبل ۳ نفره',   w: 2.2,  d: 0.9,  h: 0.85 },
+      table:   { name: 'میز کار/غذا',  w: 1.8,  d: 0.9,  h: 0.75 },
+      chair:   { name: 'صندلی',        w: 0.55, d: 0.55, h: 0.9  },
+      cabinet: { name: 'کمد/کتابخانه', w: 1.2,  d: 0.45, h: 2.0  },
+      rug:     { name: 'فرش',          w: 3.0,  d: 2.0,  h: 0.02 }
+    };
+
+    function spawnFurniture(type) {
+      const meta = FURNITURE_META[type];
+      if (!meta) return;
+
+      const group = new THREE.Group();
+      group.userData = { type, name: meta.name, w: meta.w, d: meta.d };
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.65 });
+      const fabricMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.85 });
+      const darkFabricMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.35 });
+
+      if (type === 'sofa') {
+        // نشیمن، پشتی و دو دسته
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.42, 0.9), fabricMat);
+        base.position.set(0, 0.21, 0);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.2), fabricMat);
+        back.position.set(0, 0.62, -0.35);
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.9), fabricMat);
+        armL.position.set(-1.01, 0.29, 0);
+        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.9), fabricMat);
+        armR.position.set(1.01, 0.29, 0);
+        group.add(base, back, armL, armR);
+      } else if (type === 'table') {
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.9), woodMat);
+        top.position.set(0, 0.72, 0);
+        group.add(top);
+        const legGeo = new THREE.BoxGeometry(0.06, 0.72, 0.06);
+        [[-0.82, -0.38], [0.82, -0.38], [-0.82, 0.38], [0.82, 0.38]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(legGeo, metalMat);
+          leg.position.set(lx, 0.36, lz);
+          group.add(leg);
+        });
+      } else if (type === 'chair') {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.55), darkFabricMat);
+        seat.position.set(0, 0.45, 0);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.06), darkFabricMat);
+        back.position.set(0, 0.68, -0.245);
+        group.add(seat, back);
+        const legGeo = new THREE.BoxGeometry(0.04, 0.45, 0.04);
+        [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(legGeo, metalMat);
+          leg.position.set(lx, 0.225, lz);
+          group.add(leg);
+        });
+      } else if (type === 'cabinet') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, 0.45), woodMat);
+        body.position.set(0, 1.0, 0);
+        const shelfMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.7 });
+        for (let y = 0.4; y <= 1.6; y += 0.4) {
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.03, 0.46), shelfMat);
+          shelf.position.set(0, y, 0.01);
+          group.add(shelf);
+        }
+        group.add(body);
+      } else if (type === 'rug') {
+        const rugMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.95 });
+        const rug = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.02, 2.0), rugMat);
+        rug.position.set(0, 0.01, 0);
+        group.add(rug);
+      }
+
+      // قرار دادن در مرکز اتاق
+      group.position.set(state.roomW * 0.45, 0, state.roomL * 0.45);
+      furnitureGroup.add(group);
+      selectFurniture(group);
+      say(meta.name + " اضافه شد. روی زمین بکشید.");
+    }
+
+function selectFurniture(obj){selected=obj;if(selectionBox){scene.remove(selectionBox);selectionBox.geometry.dispose();selectionBox.material.dispose();selectionBox=null;}if(obj){selectionBox=new THREE.BoxHelper(obj,0xffd082);scene.add(selectionBox);}$('rotate').disabled=$('delete').disabled=!obj;}
+document.querySelectorAll('[data-furn]').forEach(b=>b.onclick=()=>spawnFurniture(b.dataset.furn));
+$('rotate').onclick=()=>{if(selected){selected.rotation.y+=Math.PI/2;selectionBox?.update();}};
+$('delete').onclick=()=>{if(selected){furnitureGroup.remove(selected);selectFurniture(null);}};
+const raycaster=new THREE.Raycaster(),floor=new THREE.Plane(worldY,0),ndc=new THREE.Vector2();
+function pointRay(e,cam){ndc.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);raycaster.setFromCamera(ndc,cam);}
+canvas.addEventListener('pointerdown',e=>{
+ if(state.mode==='lens'){calibrateLens(e.clientX,e.clientY);return;}
+ touch={x:e.clientX,y:e.clientY,id:e.pointerId,object:null};canvas.setPointerCapture(e.pointerId);
+ if(state.mode==='preview'){pointRay(e,previewCamera);const hit=raycaster.intersectObjects(furnitureGroup.children,true)[0];if(hit){let obj=hit.object;while(obj.parent!==furnitureGroup)obj=obj.parent;selectFurniture(obj);const point=raycaster.ray.intersectPlane(floor,new THREE.Vector3());if(point){touch.object=obj;touch.offset=obj.position.clone().sub(point);}}else selectFurniture(null);}
+});
+canvas.addEventListener('pointermove',e=>{if(!touch||touch.id!==e.pointerId)return;const dx=e.clientX-touch.x,dy=e.clientY-touch.y;touch.x=e.clientX;touch.y=e.clientY;
+ if(state.mode==='preview'){if(touch.object){pointRay(e,previewCamera);const p=raycaster.ray.intersectPlane(floor,new THREE.Vector3());if(p){p.add(touch.offset);touch.object.position.set(clamp(p.x,.05,state.roomW-.05),0,clamp(p.z,.05,state.roomL-.05));selectionBox?.update();}}else{previewYaw-=dx*.004;previewPitch=clamp(previewPitch-dy*.004,-1.4,1.4);previewCamera.quaternion.setFromEuler(new THREE.Euler(previewPitch,previewYaw,0,'YXZ'));}}
+ else if((state.mode==='ready'||state.mode==='lens')&&!state.gyro){manualYaw-=dx*.004;manualPitch=clamp(manualPitch-dy*.004,-1.4,1.4);}
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>touch=null);
+let lastBake=0,lastVideoTime=-1;
+function animate(t){
+ requestAnimationFrame(animate);
+ if(state.mode!=='preview')updatePose();
+ if(state.projecting&&state.mode==='ready'&&bakeMaterial&&sourceTex&&t-lastBake>=100){
+  const still=!state.gyro||(performance.now()-lastEvent<10000&&gyroSpeed*Math.exp(-Math.max(0,performance.now()-lastEvent)/250)<30);
+  const fresh=state.source==='demo'||(video.readyState>=2&&video.currentTime!==lastVideoTime);
+  if(still&&fresh){lastBake=t;lastVideoTime=video.currentTime;camera.updateMatrixWorld();viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+   const u=bakeMaterial.uniforms;u.image.value=sourceTex;u.pv.value.copy(viewProjection);u.cam.value.copy(camera.position);u.screenAspect.value=camera.aspect;u.sourceAspect.value=state.source==='camera'&&video.videoHeight?video.videoWidth/video.videoHeight:sourceAspect;
+   const prev=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(bakeTarget);renderer.render(bakeScene,bakeCam);renderer.setRenderTarget(null);renderer.autoClear=prev;state.painted=true;
+  }
+ }
+ renderer.setClearColor(0,0);if(state.mode==='preview'){previewCamera.updateMatrixWorld();if(selectionBox)selectionBox.visible=true;renderer.render(scene,previewCamera);}else renderer.render(scene,camera);guides();
+}
+requestAnimationFrame(animate);
+</script>
+</body></html>
