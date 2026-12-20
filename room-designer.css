@@ -1214,3 +1214,55 @@ body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 
 #overlay.cad-active #arDock button,#overlay.cad-active #arBottomActions button,
 #overlay.cad-active #objectQuick button{pointer-events:auto!important;touch-action:manipulation!important}
 #toast{pointer-events:none!important}
+
+/* Compact single-row workspace header. Safe space is reserved only in actual full-screen modes. */
+:root{--chido-toolbar-inset:0px}
+:root:fullscreen{--chido-toolbar-inset:max(8px,env(safe-area-inset-top,0px))}
+@media(display-mode:standalone){:root{--chido-toolbar-inset:env(safe-area-inset-top,0px)}}
+@media(display-mode:fullscreen){:root{--chido-toolbar-inset:max(8px,env(safe-area-inset-top,0px))}}
+@media(pointer:coarse){
+ :root:fullscreen{--chido-toolbar-inset:max(26px,env(safe-area-inset-top,0px))}
+ @media(display-mode:fullscreen){:root{--chido-toolbar-inset:max(26px,env(safe-area-inset-top,0px))}}
+ body:not([data-route=welcome]):not(.virtual-workspace-active)>header{padding-top:var(--chido-toolbar-inset)!important;min-height:calc(56px + var(--chido-toolbar-inset))!important}
+}
+#overlay:xr-overlay{--chido-toolbar-inset:max(26px,env(safe-area-inset-top,0px))}
+#overlay:not(.cad-active) .ar-top,#overlay[data-ui-orientation]:not(.cad-active) .ar-top{
+ top:var(--chido-toolbar-inset)!important;left:0!important;right:0!important;
+ height:44px!important;min-height:44px!important;max-height:44px!important;
+ flex-wrap:nowrap!important;padding:3px 5px!important;gap:4px!important;
+ border-radius:0 0 9px 9px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+}
+#overlay:not(.cad-active) .ar-top .ar-nav-actions{flex:0 0 auto!important;flex-wrap:nowrap!important;gap:4px!important;max-width:none!important}
+#overlay:not(.cad-active) .ar-top #arStatus{flex:1 1 0%!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;overflow-wrap:normal!important;margin:0!important}
+#overlay:not(.cad-active) .ar-top .wide-view-panel{flex:0 0 auto!important;flex-wrap:nowrap!important;gap:3px!important;margin:0!important}
+#overlay:not(.cad-active) .ar-top button{min-height:36px!important;height:36px!important;padding:3px 8px!important;white-space:nowrap!important}
+#overlay:not(.cad-active) .ar-top .wide-view-panel select{min-height:34px!important;height:34px!important;max-width:122px!important;padding:2px 4px!important}
+#overlay #switchToVirtual:not([hidden]){
+ position:absolute!important;top:calc(var(--chido-toolbar-inset) + 49px)!important;left:5px!important;right:auto!important;
+ z-index:181!important;pointer-events:auto!important;display:inline-flex!important;align-items:center;justify-content:center;
+ width:36px!important;min-width:36px!important;height:34px!important;min-height:34px!important;padding:2px!important;
+ border:1px solid #a8b3aa;border-radius:8px;background:#f4f0e5e8;color:#284c40;font-size:16px!important;
+}
+#overlay.cad-active #switchToVirtual,#overlay.photography #switchToVirtual{display:none!important}
+#overlay #homeAR .mobile-menu-glyph,#overlay .mobile-menu-action{display:none}
+#overlay #homeAR .desktop-menu-label{max-width:none!important;font-size:16px!important;white-space:nowrap}
+#overlay.cad-active #arMiniMap.expanded{padding-top:var(--chido-toolbar-inset)!important}
+#overlay.cad-active #arMiniMap.expanded .map-title,#overlay.cad-active #arMiniMap.expanded .plan-view-actions{flex-wrap:nowrap!important;white-space:nowrap!important}
+#overlay #arMiniMap .plan3d-overlay{display:none}
+#overlay.cad-active #arMiniMap.expanded .plan3d-overlay{
+ position:absolute!important;left:8px!important;top:calc(var(--chido-toolbar-inset) + 99px)!important;
+ z-index:75!important;display:flex!important;align-items:center;justify-content:center;pointer-events:auto!important;touch-action:manipulation;
+ min-width:36px!important;width:36px!important;min-height:34px!important;height:34px!important;padding:2px!important;
+ background:#f4f0e6eb!important;color:#284c40!important;border:1px solid #a8b3aa!important;border-radius:8px!important;font:700 16px Arial,sans-serif!important
+}
+@media(max-width:650px),(pointer:coarse) and (max-width:950px){
+ #overlay:not(.cad-active) .ar-top #resetAR,#overlay:not(.cad-active) .ar-top #openProjectionScanner{display:none!important}
+ #overlay #homeAR .desktop-menu-label{display:none!important}
+ #overlay #homeAR .mobile-menu-glyph{display:inline!important;font-size:23px!important;line-height:1!important;max-width:none!important}
+ #overlay #homeAR{width:37px!important;min-width:37px!important;padding:2px!important}
+ #overlay .chido-menu-sheet .mobile-menu-action{display:block}
+ #overlay:not(.cad-active) .ar-top .wide-natural-label{display:none!important}
+ #overlay:not(.cad-active) .ar-top #wideViewMode{width:101px!important;max-width:101px!important;min-width:0!important;font-size:16px!important}
+ #overlay:not(.cad-active):not(.photography) .ar-top #openPlanAR{min-height:36px!important;min-width:40px!important;padding:3px 6px!important}
+ #overlay #chidoMenuSheet{top:calc(var(--chido-toolbar-inset) + 49px)!important;max-height:calc(100dvh - var(--chido-toolbar-inset) - 62px)!important;z-index:190!important}
+}

@@ -18,7 +18,7 @@
     <p id="instruction" role="status"></p>
     <div id="message" role="alert" hidden></div>
     <div id="markControls" class="row"><button id="mark" class="primary">ثبت نقطه</button><button id="backStep" class="small">قبلی</button><button id="manual" class="small">دستی</button></div>
-    <div id="captureControls" hidden><progress id="scanProgress" max="100" value="0" aria-label="پوشش اسکن"></progress><div id="scanStatus"><span id="scanTarget"></span><span id="scanPercent" dir="ltr">0%</span></div><div id="scanLegend"><span><i style="background:#6ff3ae"></i>برداشت‌شده</span><span><i style="background:#ffcf80"></i>ناقص</span><span><i style="background:#fff"></i>برداشت‌نشده</span></div></div>
+    <div id="captureControls" hidden><progress id="scanProgress" max="100" value="0" aria-label="پوشش اسکن"></progress><div id="scanStatus"><span id="scanTarget"></span><span id="scanPercent" dir="ltr">0%</span></div><div id="scanLegend"><span>چپ</span><span dir="ltr">→</span><span>راست</span></div></div>
     <div id="previewControls" hidden><div class="row"><button id="arrange" class="primary">چیدمان مبل</button><button id="returnScan">اسکن مجدد</button></div><div id="localFurniture" hidden><div id="furniture"><button data-furn="sofa">مبل</button><button data-furn="table">میز</button><button data-furn="chair">صندلی</button><button data-furn="rug">فرش</button><button data-furn="cabinet">کمد</button></div><div class="row" style="margin-top:8px"><button id="rotate" disabled>چرخش</button><button id="delete" disabled>حذف</button></div></div></div>
     <div id="testLabel"></div>
   </div>
@@ -45,8 +45,8 @@ const supplementSize=Math.min(renderer.capabilities.maxTextureSize,2048);
 const supplementBakeScene=new THREE.Scene(),supplementTarget=new THREE.WebGLRenderTarget(supplementSize,supplementSize,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false});
 supplementTarget.texture.generateMipmaps=false;
 let lastMarkFrame=null,exporting=false,scanView=null,captureCount=0;
-const CAPTURE_ANGLE=7,COVERAGE_GOAL=.98,GRID=8;
-let coverage=[],guideTarget=null,captureEpoch=0,photoBusy=false,photoEngine=null,lastShotPose=null,lastShotTime=-Infinity,lastVideoTime=-1,nativeShots=0,fallbackShots=0;
+const CAPTURE_ANGLE=8;
+let sweep=[],sweepIndex=0,guideTarget=null,captureEpoch=0,photoBusy=false,photoEngine=null,lastShotPose=null,lastShotTime=-Infinity,lastVideoTime=-1,nativeShots=0,fallbackShots=0;
 const focusCanvas=document.createElement('canvas');focusCanvas.width=160;focusCanvas.height=120;
 const focusCtx=focusCanvas.getContext('2d',{willReadFrequently:true});
 // Laplacian energy relative to local contrast: reject motion blur without rejecting plain walls.
@@ -64,7 +64,7 @@ function say(s=''){ $('message').textContent=s;$('message').hidden=!s;}
 function flag(s=''){ $('testLabel').textContent=s;}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(w,h);diagram.width=w;diagram.height=h;camera.aspect=previewCamera.aspect=w/h;camera.updateProjectionMatrix();previewCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();
-function erase(){const prev=renderer.getRenderTarget(),old=renderer.getClearAlpha();renderer.setClearColor(0,0);for(const target of [bakeTarget,supplementTarget]){renderer.setRenderTarget(target);renderer.clear();}renderer.setRenderTarget(prev);renderer.setClearColor(0,old);state.painted=false;captureCount=0;nativeShots=0;fallbackShots=0;coverage=[];guideTarget=null;lastShotPose=null;lastShotTime=-Infinity;lastVideoTime=-1;}
+function erase(){const prev=renderer.getRenderTarget(),old=renderer.getClearAlpha();renderer.setClearColor(0,0);for(const target of [bakeTarget,supplementTarget]){renderer.setRenderTarget(target);renderer.clear();}renderer.setRenderTarget(prev);renderer.setClearColor(0,old);state.painted=false;captureCount=0;nativeShots=0;fallbackShots=0;sweep=[];sweepIndex=0;guideTarget=null;lastShotPose=null;lastShotTime=-Infinity;lastVideoTime=-1;}
 erase();
 function makeGeometry(W,L,H,complement=false){
  const p=[],n=[],u=[];
@@ -141,7 +141,7 @@ function manualPose(){
 function showStep(){
  $('start').hidden=true;$('bottom').hidden=false;$('dimensions').hidden=false;$('cross').hidden=state.mode!=='mark'||state.manual;$('markControls').hidden=state.mode!=='mark';$('captureControls').hidden=state.mode!=='ready';$('previewControls').hidden=state.mode!=='preview';
  if(state.mode==='mark'){ $('instruction').textContent=state.manual?'اندازه خط را وارد کنید: '+dimKeys[['h','r','l'][state.step]].title:marks[state.step].text;$('mark').textContent=state.manual?dimKeys[['h','r','l'][state.step]].title:marks[state.step].button;$('manual').hidden=state.manual;$('backStep').disabled=state.step===0;}
- if(state.mode==='ready')$('instruction').textContent='در همان نقطه بمانید و گوشی را آرام به سمت نشانگر بچرخانید؛ عکس‌ها خودکار ثبت می‌شوند.';
+ if(state.mode==='ready')$('instruction').textContent='در همان نقطه بمانید؛ گوشی را از کنج چپ به راست، هم‌سطح افق بچرخانید.';
  if(state.mode==='preview')$('instruction').textContent='نتیجه اسکن آماده است. برای دیدن اطراف، تصویر را بکشید.';
  $('arrange').disabled=exporting;$('returnScan').disabled=exporting;
  if(state.mode==='ready')refreshCoverageStatus();else if(state.mode==='preview')flag('عکس‌های ثبت‌شده: '+captureCount);else flag('');
@@ -217,7 +217,7 @@ function finishGeometry(autoStart=false){
  reference.position.copy(camera.position);reference.lookAt(0,state.roomH*.45,0);
  scanView={camera:reference.position.toArray(),quaternion:reference.quaternion.toArray(),aspect:camera.aspect,fov:state.fov};
  lastMarkFrame=null;captureEpoch++;photoBusy=false;lastShotPose=null;lastShotTime=-Infinity;lastVideoTime=-1;
- buildCoverage();state.projecting=true;chooseGuideTarget();
+ buildSweep();state.projecting=true;chooseGuideTarget();
  showStep();
 }
 
@@ -269,86 +269,39 @@ function bakeFrame(texture,aspect,quality,shotCamera){
  renderer.setRenderTarget(null);renderer.autoClear=prev;state.painted=true;captureCount++;
 }
 
- // Coverage is sampled from the same six geometry faces and camera frustum as the bake shader.
- function buildCoverage(){
-  coverage=[];
-  const names=['دیوار راست','دیوار چپ','کف','دیوار مقابل','دیوار دیگر','سقف'];
-  for(const [group,mesh] of [[0,roomMesh],[1,supplementRoom]]){
-   const positions=mesh.geometry.attributes.position,normals=mesh.geometry.attributes.normal;
-   for(let face=0;face<3;face++){
-    const offset=face*6,at=i=>new THREE.Vector3().fromBufferAttribute(positions,offset+i);
-    const a=at(0),b=at(1),c=at(2),d=at(5),normal=new THREE.Vector3().fromBufferAttribute(normals,offset),cells=[];
-    const point=(u,v)=>a.clone().lerp(b,u).lerp(d.clone().lerp(c,u),v);
-    for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
-     const samples=[];
-     for(const oy of [.25,.75])for(const ox of [.25,.75]){
-      const p=point((x+ox)/GRID,(y+oy)/GRID);
-      // A face at a grazing angle is deliberately excluded, exactly as in the bake shader.
-      if(normal.dot(camera.position.clone().sub(p).normalize())>=.12)samples.push({p,hit:false});
-     }
-     if(samples.length)cells.push({p:point((x+.5)/GRID,(y+.5)/GRID),samples});
-    }
-    coverage.push({group,name:names[group*3+face],cells});
-   }
-  }
- }
- function coverageStats(face){
-  let total=0,hit=0;
-  for(const cell of face.cells)for(const sample of cell.samples){total++;if(sample.hit)hit++;}
-  return {hit,total,ratio:total?hit/total:1};
- }
- function coverageDone(){
-  return coverage.length===6&&coverage.every(face=>coverageStats(face).ratio>=COVERAGE_GOAL);
+
+ // Single horizontal sweep: measured left corner, common corner, measured right corner.
+ const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ function buildSweep(){
+  const p=camera.position,yaw=(x,z)=>Math.atan2(x-p.x,-(z-p.z));
+  const start=yaw(0,state.roomL),end=yaw(state.roomW,0),middle=yaw(0,0);
+  let span=wrapAngle(end-start),mid=wrapAngle(middle-start);
+  if(span>0?(mid<0||mid>span):(mid>0||mid<span))span+=span>0?-Math.PI*2:Math.PI*2;
+  const step=rad(CAPTURE_ANGLE),sign=Math.sign(span)||1,total=Math.abs(span);sweep=[start];
+  for(let distance=step;distance<total-.0001;distance+=step)sweep.push(start+sign*distance);
+  if(total>.0001)sweep.push(start+span);
+  sweepIndex=0;
  }
  function refreshCoverageStatus(){
-  let total=0,hit=0;
-  for(const face of coverage){const stats=coverageStats(face);total+=stats.total;hit+=stats.hit;}
-  const percent=total?Math.min(100,Math.floor(hit/total*100)):0;
+  const percent=sweep.length?Math.min(100,Math.floor(sweepIndex/sweep.length*100)):0;
   $('scanProgress').value=percent;$('scanPercent').textContent=percent+'%';
-  $('scanTarget').textContent=photoBusy?'در حال ثبت عکس…':guideTarget?'به سمت '+guideTarget.face.name:'در حال شروع برداشت';
+  $('scanTarget').textContent=photoBusy?'در حال ثبت عکس…':sweepIndex===0?'از کنج چپ شروع کنید':sweepIndex===sweep.length-1?'کنج راست · آخرین عکس':'به سمت نشانگر بچرخید';
   flag('عکس‌ها: '+captureCount+(fallbackShots?' · جایگزین دوربین: '+fallbackShots:''));
  }
  function chooseGuideTarget(){
-  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
-  const pending=coverage.filter(face=>coverageStats(face).ratio<COVERAGE_GOAL);
-  const group=pending.some(face=>face.group===0)?0:1;
-  let best=null,score=-Infinity;
-  for(const face of pending){if(face.group!==group)continue;
-   for(const cell of face.cells)for(const sample of cell.samples){
-    if(sample.hit)continue;
-    const value=sample.p.clone().sub(camera.position).normalize().dot(forward);
-    if(value>score){score=value;best={face,sample};}
-   }
-  }
-  guideTarget=best;
- }
- function markCoverage(shotCamera){
-  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(shotCamera.quaternion),delta=new THREE.Vector3(),v=new THREE.Vector3();
-  for(const face of coverage)for(const cell of face.cells)for(const sample of cell.samples){
-   if(sample.hit)continue;
-   delta.subVectors(sample.p,shotCamera.position);
-   if(delta.dot(forward)<=0)continue;
-   v.copy(sample.p).project(shotCamera);
-   if(Math.abs(v.x)<=.995&&Math.abs(v.y)<=.995&&Math.abs(v.z)<=1)sample.hit=true;
-  }
+  if(sweepIndex>=sweep.length){guideTarget=null;return;}
+  const a=sweep[sweepIndex],dir=new THREE.Vector3(Math.sin(a),0,-Math.cos(a));
+  guideTarget={p:camera.position.clone().addScaledVector(dir,2),angle:a};
  }
  function drawCaptureGuide(){
-  // Draw only the portion of the coverage grid currently visible.
-  for(const face of coverage)for(const cell of face.cells){
-   const screen=projected(cell.p,camera);
-   if(!screen||screen[0]<0||screen[0]>diagram.width||screen[1]<0||screen[1]>diagram.height)continue;
-   const hit=cell.samples.filter(sample=>sample.hit).length;
-   ctx.fillStyle=hit===cell.samples.length?'#6ff3ae':hit?'#ffcf80':'#ffffffe0';
-   ctx.beginPath();ctx.arc(screen[0],screen[1],3.2,0,Math.PI*2);ctx.fill();
-  }
   if(!guideTarget)return;
-  const point=guideTarget.sample.p,local=point.clone().applyMatrix4(camera.matrixWorldInverse);
+  const point=guideTarget.p,local=point.clone().applyMatrix4(camera.matrixWorldInverse);
   const w=diagram.width,h=diagram.height,top=85,bottom=Math.max(top+36,Math.min(h-32,$('bottom').getBoundingClientRect().top-28)),cx=w/2,cy=h/2;
   const p=projected(point,camera),visible=p&&p[0]>=24&&p[0]<=w-24&&p[1]>=top&&p[1]<=bottom;
   ctx.lineWidth=3;ctx.strokeStyle='#ffce80';ctx.fillStyle='#ffce80';
   if(visible){ctx.beginPath();ctx.arc(p[0],p[1],18,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(p[0],p[1],4,0,Math.PI*2);ctx.fill();}
   else{
-   let dx=p?p[0]-cx:Math.sign(local.x||1)*w,dy=p?p[1]-cy:-local.y*h/Math.max(.05,Math.abs(local.z));
+   const dx=p?p[0]-cx:Math.sign(local.x||1)*w,dy=p?p[1]-cy:-local.y*h/Math.max(.05,Math.abs(local.z));
    const angle=Math.atan2(dy,dx),x=clamp(cx+Math.cos(angle)*w*.36,30,w-30),y=clamp(cy+Math.sin(angle)*h*.27,top,bottom);
    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.beginPath();ctx.moveTo(-14,-10);ctx.lineTo(14,0);ctx.lineTo(-14,10);ctx.lineTo(-5,0);ctx.closePath();ctx.fill();ctx.restore();
   }
@@ -399,8 +352,8 @@ function bakeFrame(texture,aspect,quality,shotCamera){
    texture=new THREE.CanvasTexture(img);texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;
    bakeFrame(texture,img.width/img.height,frameQuality(img),shotCamera);
    if(native)nativeShots++;else fallbackShots++;
-   markCoverage(shotCamera);
-   if(coverageDone()){showScanResult();return;}
+   sweepIndex++;
+   if(sweepIndex>=sweep.length){showScanResult();return;}
    chooseGuideTarget();
   }catch(error){if(epoch===captureEpoch){lastShotPose=null;say('ثبت عکس ناموفق بود؛ دوربین را در همان جهت نگه دارید تا دوباره تلاش شود.');}}
   finally{
@@ -409,15 +362,12 @@ function bakeFrame(texture,aspect,quality,shotCamera){
   }
  }
  function maybeCapture(t){
-  if(photoBusy||video.readyState<2||!video.videoWidth||video.currentTime===lastVideoTime)return;
-  if(t-lastShotTime<100)return;
-  if(!lastShotPose){void capturePhoto(t);return;}
-  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),
-   lastForward=new THREE.Vector3(0,0,-1).applyQuaternion(lastShotPose);
-  const travelled=deg(forward.angleTo(lastForward));
-  // Capture on every seven-degree change, with a small final correction if the guide points to an uncovered patch.
-  const aimed=guideTarget&&deg(forward.angleTo(guideTarget.sample.p.clone().sub(camera.position).normalize()))<4;
-  if(travelled>=CAPTURE_ANGLE||(aimed&&t-lastShotTime>=200&&travelled>.10))void capturePhoto(t);
+  if(photoBusy||!guideTarget||video.readyState<2||!video.videoWidth||video.currentTime===lastVideoTime)return;
+  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  const yaw=Math.atan2(forward.x,-forward.z),distance=Math.abs(deg(wrapAngle(yaw-guideTarget.angle)));
+  // No floor/ceiling sweep or coverage gate: take one photo at each horizontal checkpoint.
+  // Align the first photo with the horizontal guide, not the preceding floor-corner measurement.
+  if(distance<=3.5&&(sweepIndex!==0||Math.abs(forward.y)<.34))void capturePhoto(t);
  }
 function encodeProjectionAtlas(target,n,neutral,limit){
  const raw=new Uint8Array(n*n*4),out=document.createElement('canvas');out.width=out.height=n;
