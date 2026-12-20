@@ -1193,3 +1193,24 @@ body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 
 #overlay .room-number-preview{height:40px;line-height:32px;box-sizing:border-box;overflow:hidden;white-space:nowrap}
 #overlay .room-number-buttons{grid-auto-rows:44px}
 #overlay .room-number-buttons button{height:44px!important;max-height:44px!important}
+
+/* CAD touch surface: controls receive clicks only within their actual hit areas. */
+#overlay:not(.cad-active):not(.photography) .ar-top{z-index:180!important;pointer-events:auto!important}
+#overlay:not(.cad-active):not(.photography) #openPlanAR{touch-action:manipulation!important;pointer-events:auto!important}
+#overlay.cad-active .ar-top,#overlay.cad-active #arSurface,#overlay.cad-active.virtual-mode #arSurface,
+#overlay.cad-active #scanReadiness,#overlay.cad-active #confirmFloor,#overlay.cad-active #abInline,
+#overlay.cad-active #roomArControls,#overlay.cad-active #arSurfaceActions,#overlay.cad-active #arArchitectureActions{display:none!important;pointer-events:none!important}
+#overlay.cad-active #arMiniMap.expanded #arMiniSvg,
+#overlay.cad-active #arMiniMap.expanded.scanned-plan #arMiniSvg{
+ width:100%!important;margin:0!important;min-width:0!important;touch-action:none!important;pointer-events:auto!important;
+}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture{
+ touch-action:pan-y!important;
+}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button{touch-action:pan-y!important}
+#overlay.cad-active #arDock:not([hidden]),#overlay.cad-active .ar-bottom.compact,
+#overlay.cad-active #objectQuick:not([hidden]),#overlay.cad-active #objectQuick .quick-object-actions,
+#overlay.cad-active #quickMaterialButtons{pointer-events:none!important}
+#overlay.cad-active #arDock button,#overlay.cad-active #arBottomActions button,
+#overlay.cad-active #objectQuick button{pointer-events:auto!important;touch-action:manipulation!important}
+#toast{pointer-events:none!important}

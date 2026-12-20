@@ -3,8 +3,8 @@ import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneController
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261217pick3';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220cad5';
-import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad5';
+import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220cad6';
+import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad6';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
 import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261219live9';
@@ -20,7 +20,7 @@ import {SpatialState,CATALOG,pairAngle,wrappedAngle} from './spatial.js?v=0.16.1
 import {FloorScanner,floorCandidates} from './surfaces.js?v=0.19.5';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.15.0';
 import {rendererPolicy} from './renderer-policy.js';
-import {EnvironmentEffects} from './effects.js?v=20261220cad5';
+import {EnvironmentEffects} from './effects.js?v=20261220cad6';
 import {AnchorStabilizer,transformPoint} from './anchor-rig.js?v=0.5.4';
 import {ARDebugView} from './ar-debug.js?v=0.5.4';
 import {buildLayout} from './layout-templates.js?v=0.5.4';
@@ -157,7 +157,7 @@ void main(){
   // Keep CAD dragging responsive; build the single shared 3D scene after edits settle.
   this.roomGeometryDirty=true;
   if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);
-  this.roomGeometryTimer=setTimeout(()=>{this.roomGeometryTimer=null;this.flushRoomGeometry();},180);
+  if(!this.planViewActive)this.roomGeometryTimer=setTimeout(()=>{this.roomGeometryTimer=null;this.flushRoomGeometry();},180);
   this.changed();return true;
  }
  updateRoomLookSettings(values){
@@ -184,6 +184,12 @@ void main(){
    this.architecture.refresh();
   }
   this.changed();return true;
+ }
+ setPlanViewActive(active){
+  active=!!active;if(!!this.planViewActive===active)return;
+  this.planViewActive=active;
+  if(active){this.cancelGesture();if(this.roomGeometryTimer!==null){clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;}}
+  else{this.flushRoomGeometry();this.architecture?.flushDeferred?.();if(this.virtualMode)this.drawVirtualFrame();}
  }
  flushRoomGeometry(){
   if(this.roomGeometryTimer!==null){clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;}
@@ -255,11 +261,11 @@ void main(){
  }
  editProjectedRoomFeatures(elements,columns){
   const next=projectedRoomFeatures(this.architecture?.data,elements,columns);if(!next||this.roomPlan)return false;
-  this.architecture.restore(next);this.changed();if(this.virtualMode)this.drawVirtualFrame();return true;
+  if(!this.architecture.restore(next,{deferMesh:!!this.planViewActive}))return false;this.changed();if(this.virtualMode&&!this.planViewActive)this.drawVirtualFrame();return true;
  }
  resizeProjectedRoom(w,d,h){
   const next=resizeProjectedRoomData(this.architecture?.data,w,d,h);if(!next||this.roomPlan)return false;
-  this.architecture.restore(next);this.changed();if(this.virtualMode)this.drawVirtualFrame();return true;
+  if(!this.architecture.restore(next,{deferMesh:!!this.planViewActive}))return false;this.changed();if(this.virtualMode&&!this.planViewActive)this.drawVirtualFrame();return true;
  }
  fitVirtual(){
   if(!this.virtualMode)return;
@@ -318,7 +324,7 @@ void main(){
    });
   }
  }
- drawVirtualFrame(){if(!this.virtualMode||this.contextLost||this.renderer.xr.isPresenting)return;this.updateRoomCutaway();this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;this.renderer.render(this.scene,this.camera);}
+ drawVirtualFrame(){if(this.planViewActive||!this.virtualMode||this.contextLost||this.renderer.xr.isPresenting)return;this.updateRoomCutaway();this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;this.renderer.render(this.scene,this.camera);}
  leaveVirtual(){this.updateRoomCutaway(true);this.virtualMode=false;this.renderer.xr.enabled=true;this.virtualFloor.visible=false;this.virtualGrid.visible=false;this.cancelGesture();}
  orbitVirtual(dx,dy,zoom=1,pan=false){
   if(!this.virtualMode)return;
@@ -698,7 +704,7 @@ void main(){
  resetCalibration(){this.model.resetCalibration();this.measureTool.setCorrection(this.model.correction);this.syncSpatial();this.changed();}
  setHeight(){throw Error('ارتفاع کف فقط از شناسایی واقعی تعیین می‌شود.');}
  measurement(){return {measuredCm:this.model.length*100,correctedCm:this.model.length/this.model.correction*100,scale:this.model.correction,actualCm:this.model.actualLength===null?null:this.model.actualLength*100,heightCm:this.model.heightOffset*100};}
- exportState(){return {setControllers:[...(this.setControllers||new Map())].map(([id,o])=>({id,setId:o.userData.setId,position:o.position.toArray(),yaw:o.rotation.y})),furnitureScaleFactor:FURNITURE_SIZE_FACTOR,cloudAssetSizeContract:'authored-v1',roomPlan:this.roomPlan?structuredClone(this.roomPlan):null,cloudProducts:cloudProductList().filter(p=>this.items.some(m=>m.userData.index===p.catalog_index)),spatial:this.model.snapshot(),whiteFloor:!!this.whiteFloor?.visible,architecture:this.architecture?.snapshot()||{floor:[],walls:[],windows:[]},items:this.items.map(m=>({index:m.userData.index,id:m.userData.id,setInstanceId:m.userData.setInstanceId||null,setId:m.userData.setId||null,setSlot:m.userData.setSlot||null,
+ exportState(){return {setControllers:[...(this.setControllers||new Map())].map(([id,o])=>({id,setId:o.userData.setId,position:o.position.toArray(),yaw:o.rotation.y})),furnitureScaleFactor:FURNITURE_SIZE_FACTOR,cloudAssetSizeContract:'authored-v1',roomPlan:this.roomPlan?structuredClone(this.roomPlan):null,cloudProducts:cloudProductList().filter(p=>this.items.some(m=>m.userData.index===p.catalog_index)),spatial:this.model.snapshot(),whiteFloor:!!this.whiteFloor?.visible,architecture:this.roomGeometryDirty&&this.roomPlan?roomPlanToArchitecture(this.roomPlan,this.architecture?.data):this.architecture?.snapshot()||{floor:[],walls:[],windows:[]},items:this.items.map(m=>({index:m.userData.index,id:m.userData.id,setInstanceId:m.userData.setInstanceId||null,setId:m.userData.setId||null,setSlot:m.userData.setSlot||null,
  position:m.position.toArray(),rotation:m.rotation.y,color:'#'+m.material.color.getHexString(),tint:m.userData.tint||null,
  attachment:m.userData.attachment||null,size:[...m.userData.product.size],capacity:m.userData.capacity||null,
  seats:m.userData.seats||null,tableId:m.userData.tableId||null,hidden:!!m.userData.hidden,
@@ -1166,6 +1172,9 @@ safeObjectMotion(mesh,desired){
  frame(time,frame){
   if(this.suspended||this.exitToHome)return;
   tickSetMotion(this,time);
+  // The virtual scene is completely covered by the 2D planner. Keep data and
+  // live poses flowing but do not render shadows, reflections or the hidden scene.
+  if(this.planViewActive&&!this.session){try{this.onFrame?.(time,frame);}catch(error){console.warn('Chido live frame callback failed',error);}return;}
   if(this.root?.visible&&this.roomPlan?.elements.some(el=>el.type==='tv'))updateGeminiTV(time);
   for(const item of (this.items||[]))if(item.userData.loadIndeterminate&&item.userData.loadFill?.parent){
    const fill=item.userData.loadFill,h=item.userData.height,band=.16,phase=(time%1150)/1150;
@@ -1218,7 +1227,7 @@ safeObjectMotion(mesh,desired){
   if(this.interactive&&this.model.locked){
    if(this.virtualMode){this.updateRoomCutaway();this.root.visible=true;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
    this.updatePlacementMarker(time);
-   if(time-this.lastSelectionUI>65){this.onSelectionScreen?.(this.selectionScreenPosition());this.onABPosition?.(this.rulerScreenPosition());this.lastSelectionUI=time;}
+   if(!this.planViewActive&&time-this.lastSelectionUI>65){this.onSelectionScreen?.(this.selectionScreenPosition());this.onABPosition?.(this.rulerScreenPosition());this.lastSelectionUI=time;}
   }
   this.effects.setRealShadows?.(!!(this.architecture?.data.floor.length||this.architecture?.data.walls.length));this.scaleLabels();
   if(this.renderer.xr.isPresenting){

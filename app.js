@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
 import {DirectLiveHost} from './live-approval-host.js?v=20261219live9';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261220cad5';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261220cad6';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261217pick3';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220cad5';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220cad6';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -21,8 +21,8 @@ import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwr
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
 import {savedPlanSvg} from './saved-plan.js?v=20261217pick3';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=20261220cad5';
-import {defaultRoomPlan} from './room-plan.js?v=20261220cad5';
+import {LiveMiniMap} from './minimap.js?v=20261220cad6';
+import {defaultRoomPlan} from './room-plan.js?v=20261220cad6';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,productDisplayCategory,isSetMember,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
 import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
@@ -44,7 +44,7 @@ bindAROrientation($('#overlay'),{onViewportChange:()=>{
 const minimap=new LiveMiniMap($('#arMiniMap'),()=>studio,{
  getProducts:()=>[...publishedCatalogIndexes()].filter(i=>i>=0).map(index=>({index,name:getCloudProduct(index)?.name||getCloudProductInfo(index)?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'})),
  onToast:toast,onAdd:()=>showArSheet('add'),onOpen:openRoomPlanner,on3D:showDesignedRoom3D,onStartAR:startScanFromRoom,onTemplates:toggleRoomTemplates,
- onClose:()=>{closeArSheet();if(!studio?.interactive){$('#overlay').classList.remove('room-design-offline');$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}},
+ onClose:()=>{closeArSheet();if(!studio?.interactive){$('#overlay').classList.remove('room-design-offline');$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}else if(studio.session&&arReport)handleARReport(arReport);else if(studio.virtualMode)updateRoomArControls();},
  onFloor:()=>cycleRoomFinish('floor'),onWall:()=>cycleRoomFinish('wall')
 });
 let roomDesignOnLaunch=false,roomWaitingForFloor=false,activeQuickMaterialSlot=null,quickMaterialsForId=null,lastQuickMaterialKey='',photoUnavailableTimer=null;
@@ -127,7 +127,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261220cad5');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261220cad6');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -155,11 +155,23 @@ function syncObjectLock(){
  $('#arSceneTool').classList.toggle('locked',locked);
  $('#arSceneTool').title=locked?'انتخاب قفل است · '+studio.lockedItem.userData.product.name:'اشیای صحنه';
 }
-function updateObjects(){if(!studio)return;syncObjectLock();updateSetTools();const buttons=studio.items.map(m=>`<button data-object="${m.userData.id}" class="${m===studio.selected?'selected':''}">${m.userData.product.name}</button>`).join('');for(const selector of ['#objects']){const el=$(selector);if(el){el.innerHTML=buttons||'<small>یک قطعه اضافه کن.</small>';el.querySelectorAll('[data-object]').forEach(b=>b.onclick=()=>studio.select(studio.items.find(m=>m.userData.id===+b.dataset.object)));}}
+let cadObjectFrame=0,cadObjectKey='';
+function updateObjects(){
+ if(!studio)return;
+ if(minimap.expanded){
+  minimap.requestRender();scheduleDraftSave();if(activeLiveSession)scheduleLiveScenePublish(true);
+  const key=studio.items.map(m=>m.userData.id+':'+m.userData.index+':'+!!m.userData.hidden).join(',')+'|'+(studio.selected?.userData.id??'')+'|'+(studio.lockedItem?.userData.id??'');
+  if(key===cadObjectKey)return;cadObjectKey=key;
+  if(!cadObjectFrame)cadObjectFrame=requestAnimationFrame(()=>{cadObjectFrame=0;updateObjectsNow();if(minimap.expanded)studio?.onSelectionScreen?.();});
+  return;
+ }
+ cadObjectKey='';updateObjectsNow();
+}
+function updateObjectsNow(){if(!studio)return;syncObjectLock();updateSetTools();const buttons=studio.items.map(m=>`<button data-object="${m.userData.id}" class="${m===studio.selected?'selected':''}">${m.userData.product.name}</button>`).join('');for(const selector of ['#objects']){const el=$(selector);if(el){el.innerHTML=buttons||'<small>یک قطعه اضافه کن.</small>';el.querySelectorAll('[data-object]').forEach(b=>b.onclick=()=>studio.select(studio.items.find(m=>m.userData.id===+b.dataset.object)));}}
  const mesh=studio.selected,label=mesh?mesh.userData.product.name+' · '+mesh.userData.product.size.map(v=>fa(Math.round(v*100))).join(' × ')+' سانتی‌متر':'یک قطعه را لمس کن';for(const id of ['selection','arSelection']){const el=$('#'+id);if(el)el.textContent=label;}
  const rotation=$('#rotation');if(rotation)rotation.value=mesh?Math.round(mesh.rotation.y*180/Math.PI)%360:0;
  for(const id of ['rotate','delete','rotation']){const el=$('#'+id);if(el)el.disabled=!mesh;}for(const id of ['selectedARTools']){const el=$('#'+id);if(el)el.hidden=!mesh;}
- updateMeasurements();minimap.render();scheduleDraftSave();if(activeLiveSession)scheduleLiveScenePublish(true);}
+ updateMeasurements();minimap.requestRender();scheduleDraftSave();if(activeLiveSession)scheduleLiveScenePublish(true);}
 function updateMeasurements(){if(!studio)return;const m=studio.measurement();for(const id of ['measurement','arMeasurement']){const el=$('#'+id);if(el)el.textContent=`A—B: ${fa(m.measuredCm)} سانتی‌متر اندازه‌گیری‌شده · ضریب ${fa(m.scale)} · طول اصلاح‌شده ${fa(m.correctedCm)} سانتی‌متر`;}}
 function calibrationControls(prefix=''){return `<div class="calibration-controls"><p class="measurement" id="${prefix?'arMeasurement':'measurement'}"></p><label for="${prefix}actual">طول واقعی A—B (۱۰۰ تا ۱۰۰۰ سانتی‌متر)</label><div class="input-row"><input id="${prefix}actual" type="number" inputmode="decimal" min="100" max="1000" step="0.1" placeholder="مثلاً ۱۰۰"><button id="${prefix}calibrate">کالیبره کن</button><button id="${prefix}resetScale">۱:۱</button></div><small>A کل صحنه را جابه‌جا می‌کند و B جهت آن را تعیین می‌کند.</small></div>`;}
 function bindCalibration(prefix=''){
@@ -196,8 +208,7 @@ function bindCalibration(prefix=''){
   $('#'+prefix+'calibrate').click();
   if(prefix==='ar'){
    input.blur();
-   $('#abCalibrationSheet').hidden=true;
-   studio?.setRoomCalibrationGuides(false);
+   closeCalibrationKeypad();
   }else input.blur();
  });
 }
@@ -444,7 +455,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
     resetWideViewControls();closeChidoMenu();minimap.collapse();setPhotoMode(false);closeArSheet();closeRoomCenterMode();
     $('#arDock').hidden=true;$('#objectQuick').hidden=true;$('#scanReadiness').hidden=true;
     $('#roomArControls').hidden=true;$('#arMaterialRail').hidden=true;closeArTVControls();
-    $('#measureHint').hidden=true;$('#arMiniMap').hidden=true;$('#roomPlaceActions').hidden=true;$('#abInline').hidden=true;$('#arBottomActions').hidden=true;$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;$('#arSurfaceActions').hidden=true;
+    $('#measureHint').hidden=true;$('#arMiniMap').hidden=true;$('#roomPlaceActions').hidden=true;$('#abInline').hidden=true;$('#arBottomActions').hidden=true;closeCalibrationKeypad();$('#arArchitectureActions').hidden=true;$('#arSurfaceActions').hidden=true;
    }catch(error){recordRuntimeError('exit-ui-error',error);console.warn('AR controls cleanup',error);}
     $('#overlay').classList.remove('room-design-offline','floor-ready');$('#overlay').hidden=true;
     roomWaitingForFloor=false;
@@ -478,7 +489,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
    if($('#wideViewMode')?.value!=='ar')showWideProjection(projection);
   };
    studio.architecture.onSelectionChange=updateArchitectureSelection;
-  studio.onLiveChange=reason=>{minimap.render();updateArchitectureSelection();updateSelectedMaterialRail();if(reason==='drag')scheduleLiveScenePublish();};
+  studio.onLiveChange=reason=>{if(minimap.expanded){minimap.requestRender();if(reason==='drag')scheduleLiveScenePublish();return;}updateArchitectureSelection();updateSelectedMaterialRail();if(reason==='drag')scheduleLiveScenePublish();};
    studio.onABPosition=point=>{const el=$('#abInline');if(!point||!studio?.interactive||studio.photoMode||!studio.ruler.visible){el.hidden=true;return;}el.hidden=false;el.style.left=Math.max(72,Math.min(innerWidth-72,point.x))+'px';el.style.top=Math.max(88,Math.min(innerHeight-125,point.y))+'px';$('#abLengthButton').textContent='A—B · '+Math.round(studio.measurement().correctedCm).toLocaleString('fa-IR')+' cm ✎';};
   studio.onSelectionScreen=()=>{
     const quick=$('#objectQuick'),selected=studio?.selected;
@@ -877,7 +888,7 @@ function showArSheet(mode){
  if(navigator.onLine===false&&['save','request-layout'].includes(mode)){toast('انتشار رسمی و ارسال درخواست به اینترنت نیاز دارد؛ چیدمان فعلی روی دستگاه محفوظ است.');return;}
  if(arSheetMode===mode){closeArSheet();return;}
  if(mode==='objects')studio.cancelGesture();
- closeArSheet();$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;arSheetMode=mode;
+ closeArSheet();closeCalibrationKeypad();$('#arArchitectureActions').hidden=true;arSheetMode=mode;
  const body=$('#arSheetContent'),title=$('#arSheetTitle');body.innerHTML='';
  const selected=studio.selected;
  if(mode==='add'||mode==='accessories'){renderSetCatalog(body,title,mode);$('#arToolSheet').hidden=false;if(navigator.onLine!==false){void refreshCatalogIfNeeded();if(refreshingCatalog)repaintOpenCatalog();}return;}
@@ -1016,7 +1027,7 @@ function showArSheet(mode){
    activeCloudLayout=record;space=record.room||space;peopleCount=Number(record.capacity)||5;layout=record.template_kind||'empty';
    if(record.scene_state){const next=filterPublishedScene(record.scene_state,publishedCatalogIndexes());if(!next||next.items.length!==record.scene_state.items.length){toast('اطلاعات بعضی مدل‌ها در دسترس نیست؛ چیدمان تغییر نکرد.');return;}studio.clear();sceneMemory=next;studio.restoreState(next);}
    else{studio.clear();studio.seed('empty',space,peopleCount);}
-   minimap.render();closeArSheet();toast('چیدمان رسمی باز شد.');
+   minimap.requestRender();closeArSheet();toast('چیدمان رسمی باز شد.');
   });
   body.querySelectorAll('[data-archive-cloud-layout]').forEach(btn=>btn.onclick=async()=>{
    if(!confirm('این چیدمان از فهرست رسمی خارج شود؟'))return;
@@ -1062,7 +1073,7 @@ function showArSheet(mode){
    if($('#overwriteArrangement'))$('#overwriteArrangement').onclick=()=>doSave(true);
    body.querySelectorAll('[data-open-ar-layout]').forEach(btn=>btn.onclick=()=>{
      const data=listCustomLayouts().find(x=>x.id===btn.dataset.openArLayout);
-     if(!data)return;const next=filterPublishedScene(data.scene,publishedCatalogIndexes());if(!next||next.items.length!==data.scene.items.length){toast('اطلاعات بعضی مدل‌ها در دسترس نیست؛ چیدمان تغییر نکرد.');return;}loadSceneRecord(data);sceneMemory=next;studio.clear();studio.restoreState(next);minimap.render();closeArSheet();toast('چیدمان در محیط AR باز شد.');
+     if(!data)return;const next=filterPublishedScene(data.scene,publishedCatalogIndexes());if(!next||next.items.length!==data.scene.items.length){toast('اطلاعات بعضی مدل‌ها در دسترس نیست؛ چیدمان تغییر نکرد.');return;}loadSceneRecord(data);sceneMemory=next;studio.clear();studio.restoreState(next);minimap.requestRender();closeArSheet();toast('چیدمان در محیط AR باز شد.');
    });
    body.querySelectorAll('[data-remove-ar-layout]').forEach(btn=>btn.onclick=()=>{
      if(activeSavedLayoutId===btn.dataset.removeArLayout)activeSavedLayoutId=null;
@@ -1212,6 +1223,7 @@ $('#roomCenterConfirm').onclick=()=>{
  closeRoomCenterMode();toast('مرکز اتاق و تمام مبلمان به نقطه انتخاب‌شده منتقل شد؛ کالیبراسیون A/B حفظ شد.');
 };
 function updateArchitectureSelection(){
+ if(minimap.expanded){$('#arSurfaceActions').hidden=true;return;}
  const selected=studio?.architecture?.selectedSurface(),bar=$('#arSurfaceActions');if(!bar)return;
  bar.hidden=!selected||!studio?.interactive||!studio?.placed||studio.photoMode;
  if(!selected)return;
@@ -1306,10 +1318,10 @@ function enterVirtualMode(){
  const surface=$('#arSurface');if(surface){surface.style.touchAction='none';surface.style.pointerEvents='auto';}
  let cameraTools=$('#virtualCameraTools');if(!cameraTools){cameraTools=document.createElement('div');cameraTools.id='virtualCameraTools';cameraTools.style.cssText='position:absolute;right:12px;bottom:calc(95px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:5px;pointer-events:auto;direction:ltr';for(const [label,action] of [['+',()=>studio?.orbitVirtual(0,0,.8)],['−',()=>studio?.orbitVirtual(0,0,1.25)],['⌂',()=>studio?.resetVirtualView()]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='width:44px;height:44px;border:1px solid #a8b3aa;border-radius:10px;background:#f4f0e5;color:#284c40;font-size:23px';b.onclick=action;cameraTools.append(b);}$('#overlay').append(cameraTools);}cameraTools.hidden=false;cameraTools.style.display='flex';
  $('#scanReadiness').hidden=true;$('#confirmFloor').hidden=true;$('#arDock').hidden=false;$('#arDock').classList.add('ready');$('#arBottomActions').hidden=false;$('#arMiniMap').hidden=false;$('#arEditControls').hidden=true;$('#arSettings').hidden=true;
- $('#roomPlaceActions').hidden=true;$('#abCalibrationSheet').hidden=true;$('#abInline').hidden=true;calibrationPrompted=true;
+ $('#roomPlaceActions').hidden=true;closeCalibrationKeypad();$('#abInline').hidden=true;calibrationPrompted=true;
  $('#arStatus').textContent='نمایش سه‌بعدی';$('#switchToVirtual').hidden=true;$('#menuVirtual').hidden=true;$('#resetAR').textContent='اسکن کف ↻';$('#chidoMenuContinue').textContent='ادامه چیدمان';$('#chidoMenuHome').textContent='بازگشت به صفحه اصلی';
  $('#wideViewMode').disabled=false;$('#wideViewMode').value='ar';$('#wideViewMode').options[0].textContent='نمای عادی';$('#wideNatural').disabled=false;$('#wideViewHint').textContent='میدان دید دوربین سه‌بعدی';$('#launchLoading').hidden=true;
- updateCloudControls();updateRoomArControls();updateObjects();minimap.render();studio.resize();const current=studio;requestAnimationFrame(()=>{if(studio===current&&current.virtualMode){current.resize();current.drawVirtualFrame();}});
+ updateCloudControls();updateRoomArControls();updateObjects();minimap.requestRender();studio.resize();const current=studio;requestAnimationFrame(()=>{if(studio===current&&current.virtualMode){current.resize();current.drawVirtualFrame();}});
 }
 async function requestVirtualMode(){
  virtualRequested=true;
@@ -1323,7 +1335,7 @@ $('#continueVirtualError').onclick=requestVirtualMode;
 $('#switchToVirtual').onclick=requestVirtualMode;
 $('#menuVirtual').onclick=()=>{closeChidoMenu();void requestVirtualMode();};
 function handleARReport(report){
- arReport=report;refreshDebugPanel();
+ arReport=report;if(minimap.expanded){if(studio?.session)void ensureLivePublisher();return;}refreshDebugPanel();
  const scanBox=$('#scanReadiness');
  scanBox.hidden=report.placed;
  if(!report.placed){
@@ -1344,7 +1356,7 @@ function handleARReport(report){
  $('#confirmFloor').textContent=report.hit?'تثبیت کف و ورود به چیدمان':'در حال شناسایی کف…';
  $('#arEditControls').hidden=true;
  $('#arSettings').hidden=!(report.placed&&arSheetMode==='settings');
- $('#arDock').hidden=!report.placed&&!minimap.expanded;$('#arMiniMap').hidden=!report.placed&&!minimap.expanded;$('#arBottomActions').hidden=!report.placed&&!minimap.expanded;updateCloudControls();if(report.placed){minimap.render();if(!calibrationPrompted&&!studio?.roomPendingPlacement&&!minimap.expanded){calibrationPrompted=true;$('#abCalibrationSheet').hidden=false;}}else $('#abInline').hidden=true;
+ $('#arDock').hidden=!report.placed&&!minimap.expanded;$('#arMiniMap').hidden=!report.placed&&!minimap.expanded;$('#arBottomActions').hidden=!report.placed&&!minimap.expanded;updateCloudControls();if(report.placed){minimap.requestRender();if(!calibrationPrompted&&!studio?.roomPendingPlacement&&!minimap.expanded){calibrationPrompted=true;$('#abCalibrationSheet').hidden=false;}}else $('#abInline').hidden=true;
  if(studio?.session)void ensureLivePublisher();
  $('#arDock').classList.toggle('ready',report.placed);
  const wideSelect=$('#wideViewMode');wideSelect.options[0].textContent='AR واقعی';wideSelect.disabled=!report.placed||!studio?.hasOverlay;
@@ -1361,30 +1373,27 @@ async function startAR(basic=false,incomingSession=null){if(!studio||studio.sess
 function openRoomPlanner(){
  try{
  if(!studio)return;
- closeArTVControls();
+ if(minimap.expanded){$('#arMiniMap').hidden=false;return;}
+ closeArTVControls();closeCalibrationKeypad();
  closeRoomCenterMode();$('#arMaterialRail').hidden=true;
- studio.setRoomCalibrationGuides(false);
- // Fetch Three.js postprocessing modules while the user is drawing, not after
- // they press the AR placement button. Geometry and textures are shared with Studio.
- void import('./gemini-postfx.js?v=0.18.12').catch(error=>console.warn('Gemini render warmup unavailable',error));
  closeRoomFinishPicker();
- const layer=studio.architecture;
  if(!studio.roomPlan&&!studio.architecture?.data?.scanProjection&&!studio.setRoomPlan(defaultRoomPlan())){
   toast('ساخت اتاق انجام نشد.');return;
  }
  if(!studio.session&&!studio.virtualMode)enterVirtualMode();
  closeChidoMenu();closeArSheet();
- $('#abCalibrationSheet').hidden=true;
- $('#objectQuick').hidden=true;
+ closeCalibrationKeypad();
+ $('#objectQuick').hidden=true;$('#arSurfaceActions').hidden=true;$('#arArchitectureActions').hidden=true;$('#roomArControls').hidden=true;$('#abInline').hidden=true;
  const offline=!studio.session&&!studio.interactive;
  studio.cancelGesture();
  $('#overlay').hidden=false;$('#overlay').classList.toggle('room-design-offline',offline);
  $('#arMiniMap').hidden=false;$('#roomPlaceActions').hidden=true;
  minimap.setExpanded(true);
- $('#arDock').hidden=false;$('#arBottomActions').hidden=false;studio.onSelectionScreen?.();
+ $('#arDock').hidden=false;$('#arBottomActions').hidden=false;cadObjectKey='';studio.onSelectionScreen?.();
  if(!minimap.expanded||$('#arMiniMap').hidden)throw Error('پنجره پلان پس از باز کردن قابل نمایش نشد.');
  }catch(error){
   console.error('Chido 2D planner opening failed',error);
+  if(minimap.expanded){try{minimap.setExpanded(false);}catch{studio?.setPlanViewActive?.(false);}}
   // Keep the session alive, expose the failure rather than swallowing the tap.
   $('#arMiniMap').hidden=false;
   $('#overlay').hidden=false;
@@ -1397,12 +1406,12 @@ function closeRoomPlanner(){
  $('#overlay').classList.remove('cad-active','room-design-offline');
  if(!studio?.interactive){$('#overlay').hidden=true;$('#arMiniMap').hidden=true;}
  else{$('#overlay').hidden=false;$('#arMiniMap').hidden=!studio?.placed;}
- if(studio?.session)$('#roomPlaceActions').hidden=!studio.placed||!studio.roomPlan||!studio.roomPendingPlacement;
+ if(studio?.session){if(arReport)handleARReport(arReport);$('#roomPlaceActions').hidden=!studio.placed||!studio.roomPlan||!studio.roomPendingPlacement;}else if(studio?.virtualMode)updateRoomArControls();
 }
 function showDesignedRoom3D(){
  if(!studio?.roomPlan&&!studio?.architecture?.data?.scanProjection){toast('ابتدا ابعاد اتاق را ثبت کن.');return;}
- if(studio.architecture?.data?.scanProjection&&!studio.roomPlan){closeRoomPlanner();if(!studio.virtualMode)enterVirtualMode();studio.fitVirtual();minimap.render();return;}
- if(!studio.session){if(studio.virtualMode){closeRoomPlanner();studio.flushRoomGeometry();studio.setDesignedRoomVisible(true);studio.fitVirtual();updateRoomArControls();minimap.render();}else enterVirtualMode();return;}
+ if(studio.architecture?.data?.scanProjection&&!studio.roomPlan){closeRoomPlanner();if(!studio.virtualMode)enterVirtualMode();studio.fitVirtual();minimap.requestRender();return;}
+ if(!studio.session){if(studio.virtualMode){closeRoomPlanner();studio.flushRoomGeometry();studio.setDesignedRoomVisible(true);studio.fitVirtual();updateRoomArControls();minimap.requestRender();}else enterVirtualMode();return;}
  closeRoomPlanner();studio.flushRoomGeometry();
  if(!studio.placed){toast('اسکن کف را انجام بده و «تثبیت کف» را بزن؛ نشست AR باز می‌ماند.');return;}
  if(studio.roomPendingPlacement){
@@ -1424,7 +1433,7 @@ function startScanFromRoom(){
 $('#placeDesignedRoom').onclick=()=>{
  if(!studio?.placeDesignedRoom()){toast('برای قرار دادن اتاق ابتدا کف را تثبیت کن.');return;}
  $('#roomPlaceActions').hidden=true;
- $('#abCalibrationSheet').hidden=true;
+ closeCalibrationKeypad();
  studio.setWideView('ar');resetWideViewControls();
  updateRoomArControls();
  toast('اتاق در همان نمای عادی AR قرار گرفت.');
@@ -1608,7 +1617,7 @@ function setPhotoMode(enabled){
  }
  studio.setPhotoMode(enabled);
  $('#overlay').classList.toggle('photography',enabled);
- $('#cameraMode').hidden=!enabled;if(enabled){$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;}else if(studio?.architecture?.mode){$('#arArchitectureActions').hidden=false;}
+ $('#cameraMode').hidden=!enabled;if(enabled){closeCalibrationKeypad();$('#arArchitectureActions').hidden=true;}else if(studio?.architecture?.mode){$('#arArchitectureActions').hidden=false;}
  $('#objectQuick').hidden=true;
  $('#arMiniMap').hidden=enabled||!studio.placed;
  $('#arBottomActions').hidden=enabled||!studio.placed;
@@ -1718,7 +1727,7 @@ async function openProjectionScanner(){
   if(!studio.virtualMode)return;
   closeRoomPlanner();closeChidoMenu();closeArSheet();studio.cancelGesture();
   const frame=document.createElement('iframe');frame.id='chidoProjectionScanner';frame.title='اسکنر محیط چیدو';frame.allow='camera; gyroscope; accelerometer';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#101917;pointer-events:auto';
-  frame.src='./scanner/index.html?embed=1&v=20261220cad5';
+  frame.src='./scanner/index.html?embed=1&v=20261220cad6';
   projectionFrame=frame;projectionStudio=studio;studio.renderer.setAnimationLoop(null);document.body.append(frame);
   const back=document.createElement('button');back.type='button';back.textContent='بازگشت';back.style.cssText='position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;z-index:2147483001;background:#243832;color:white;border:1px solid #597069;border-radius:10px;font-size:16px;min-height:44px;padding:8px 12px';back.onclick=()=>closeProjectionScanner();projectionCloseButton=back;document.body.append(back);
  }catch(error){closeProjectionScanner();toast('باز کردن اسکنر انجام نشد: '+(error?.message||'خطای نامشخص'));}
@@ -1730,7 +1739,7 @@ window.addEventListener('message',event=>{
  if(event.data?.type!=='CHIDO_PROJECTION_RESULT'||studio!==projectionStudio)return;
  try{
   if(!studio.applyProjectedRoom(event.data.payload))throw Error('نتیجه اسکن معتبر نیست.');
-  closeProjectionScanner(false);enterVirtualMode();studio.fitVirtual();minimap.render();persistDraft();toast('اتاق اسکن‌شده آماده چیدمان است.');
+  closeProjectionScanner(false);enterVirtualMode();studio.fitVirtual();minimap.requestRender();persistDraft();toast('اتاق اسکن‌شده آماده چیدمان است.');
  }catch(error){closeProjectionScanner();if(studio?.virtualMode)studio.renderer.setAnimationLoop((time,frame)=>studio.frame(time,frame));toast('انتقال اسکن ناموفق بود: '+(error?.message||'خطای نامشخص'));}
 });
 $('#openProjectionScanner').onclick=()=>void openProjectionScanner();
@@ -1742,7 +1751,7 @@ $('#chidoMenuBlank').onclick=()=>{
   button.dataset.confirm='yes';button.textContent='تأیید پاک کردن چیدمان و شروع صحنه خالی';return;
  }
  layout='empty';activeSavedLayoutId=null;sceneMemory=null;clearDraft();clearRecovery(cloudMembership);studio.clear();
- closeChidoMenu();minimap.render();toast('صحنه خالی آماده است؛ مبلمان جدید اضافه کن.');
+ closeChidoMenu();minimap.requestRender();toast('صحنه خالی آماده است؛ مبلمان جدید اضافه کن.');
 };
 function finishChidoHomeExit(){
  recordRuntime('home-exit-check',studio?.renderer,'requested='+homeExitRequested+' session='+!!studio?.session);
@@ -1808,7 +1817,7 @@ $('#chidoMenuHome').onclick=async()=>{
    toast('در انتظار پایان نشست مرورگر؛ پس از پایان، صفحه اصلی باز می‌شود.');
   }
  },1400);
-};$('#resetAR').onclick=async()=>{if(studio?.virtualMode){void startAR(false);return;}try{$('#whiteFloorDialog').hidden=true;$('#abCalibrationSheet').hidden=true;$('#arArchitectureActions').hidden=true;studio?.architecture?.setMode(null);calibrationPrompted=false;await studio?.beginScan();$('#arSettings').open=false;$('#confirmFloor').hidden=false;$('#confirmFloor').disabled=true;$('#arEditControls').hidden=true;$('#arSettings').hidden=true;}catch(error){toast('اسکن دوباره اجرا نشد.');}};$('#confirmFloor').onclick=()=>{if(studio?.confirmFloor()){if(studio.roomPendingPlacement){$('#abCalibrationSheet').hidden=true;$('#roomPlaceActions').hidden=false;}else{calibrationPrompted=true;$('#abCalibrationSheet').hidden=false;}}};$('#rescanFloor').onclick=async()=>{if(studio?.virtualMode){void startAR(false);return;}try{$('#whiteFloorDialog').hidden=true;await studio?.beginScan();$('#arSettings').open=false;}catch(error){toast('اسکن دوباره راه‌اندازی نشد؛ از AR خارج شو و دوباره وارد شو.');}};
+};$('#resetAR').onclick=async()=>{if(studio?.virtualMode){void startAR(false);return;}try{$('#whiteFloorDialog').hidden=true;closeCalibrationKeypad();$('#arArchitectureActions').hidden=true;studio?.architecture?.setMode(null);calibrationPrompted=false;await studio?.beginScan();$('#arSettings').open=false;$('#confirmFloor').hidden=false;$('#confirmFloor').disabled=true;$('#arEditControls').hidden=true;$('#arSettings').hidden=true;}catch(error){toast('اسکن دوباره اجرا نشد.');}};$('#confirmFloor').onclick=()=>{if(studio?.confirmFloor()){if(studio.roomPendingPlacement){closeCalibrationKeypad();$('#roomPlaceActions').hidden=false;}else{calibrationPrompted=true;$('#abCalibrationSheet').hidden=false;}}};$('#rescanFloor').onclick=async()=>{if(studio?.virtualMode){void startAR(false);return;}try{$('#whiteFloorDialog').hidden=true;await studio?.beginScan();$('#arSettings').open=false;}catch(error){toast('اسکن دوباره راه‌اندازی نشد؛ از AR خارج شو و دوباره وارد شو.');}};
 $('#whiteFloorYes').onclick=()=>{studio?.setWhiteFloor(true);$('#whiteFloorDialog').hidden=true;};
 $('#whiteFloorNo').onclick=()=>{studio?.setWhiteFloor(false);$('#whiteFloorDialog').hidden=true;};
 $('#rotateAR').onclick=()=>{if(studio?.selected)studio.rotate();};$('#deleteAR').onclick=()=>studio?.remove();$('#colorAR').onclick=()=>{if(studio?.selected){const current='#'+studio.selected.material.color.getHexString();studio.color(palette[(palette.indexOf(current)+1)%palette.length]);}};$('#addAR').onclick=()=>{if(studio.items.length>=16){toast('حد آزمون این نسخه ۱۶ قطعه است.');return;}const index=Number($('#arProduct').value);if(publishedCatalogIndexes().has(index))studio.add(index);};$('#closePhoto').onclick=()=>$('#photoHelp').close();

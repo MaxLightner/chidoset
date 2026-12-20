@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {cm,distance,wallLength,nearestWall,snapPoint,closestFloorEdge,validPolygon,normalizedWindow,windowIntersects,updateWindow,validArchitecture} from './architecture-geometry.js?v=0.9.0';
 import {finishMaterial,applyMetricFloorUV,FLOOR_FINISHES,WALL_FINISHES,floorFinish} from './architecture-materials.js?v=0.18.9';
-import {defaultRoomPlan,canPlaceRoomElement,roomPlanToArchitecture} from './room-plan.js?v=20261220cad5';
+import {defaultRoomPlan,canPlaceRoomElement,roomPlanToArchitecture} from './room-plan.js?v=20261220cad6';
 import {FloorReflection} from './floor-reflection.js';
 import {geminiFloorMaterial,geminiConsoleMaterial,makeGeminiTVScreenMaterial,setGeminiTVChannel,setGeminiTVOn} from './gemini-room-materials.js?v=0.18.9';
 
@@ -70,14 +70,15 @@ export class ArchitectureLayer {
  attachRenderer(renderer,scene){this.reflection=new FloorReflection(renderer,scene);this.refresh();}
  setReflectionAllowed(value){const enabled=!!value;if(this.reflectionAllowed===enabled)return;this.reflectionAllowed=enabled;this.reflection?.detach();if(enabled&&this.floorMesh&&!this.floorMesh.userData.scanProjection&&floorFinish(this.data.floorMaterial).kind==='ceramic')this.reflection?.attach(this.floorMesh,this.group);}
  snapshot(){return structuredClone(this.data);}
- restore(data){
-  if(!validArchitecture(data))return;
+ restore(data,{deferMesh=false}={}){
+  if(!validArchitecture(data))return false;
   this.data={floorMaterial:'ceramic-cream',wallMaterial:'wall-ivory',...structuredClone(data)};
   // Upgrade rooms saved by the initial two-wall scanner without losing their image.
   if(this.data.scanProjection&&[this.data.scanProjection.width,this.data.scanProjection.depth,this.data.scanProjection.height].every(v=>Number.isFinite(v)&&v>=.1&&v<=30)){const p=this.data.scanProjection;for(const w of scanWalls(p.width,p.depth,p.height))if(!this.data.walls.some(v=>v.id===w.id))this.data.walls.push(w);}
   this.serial=Math.max(0,...this.data.walls.concat(this.data.windows).map(x=>Number(String(x.id).split('-').pop())||0));
-  this.mode=null;this.draft=[];this.wallStart=null;this.wallPreview=null;this.hoverPoint=null;this.selectedWindow=null;this.selectedRef=null;this.refresh();this.onSelectionChange?.();
+  this.mode=null;this.draft=[];this.wallStart=null;this.wallPreview=null;this.hoverPoint=null;this.selectedWindow=null;this.selectedRef=null;this.deferredMesh=deferMesh;if(!deferMesh){this.refresh();this.onSelectionChange?.();}return true;
  }
+ flushDeferred(){if(!this.deferredMesh)return;this.deferredMesh=false;this.refresh();this.onSelectionChange?.();}
  setMode(mode){
   this.mode=this.mode===mode?null:mode;this.draft=[];this.wallStart=null;this.wallPreview=null;this.hoverPoint=null;this.refresh();
   return this.mode;

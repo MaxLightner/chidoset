@@ -47,23 +47,47 @@ export function projectRoomWall(w,p){
 export function nearestRoomWall(plan,point,max=.65){
  return roomWalls(plan).map(w=>projectRoomWall(w,point)).filter(v=>v&&v.distance<=max).sort((a,b)=>a.distance-b.distance)[0]||null;
 }
+export const ROOM_EDGE_CLEARANCE=.06,ROOM_ELEMENT_GAP=.02;
 export function canPlaceRoomElement(plan,candidate,others=plan.elements){
  const s=elementSpec(candidate),len=wallLength(plan,candidate?.wall);
  if(!s||!len||!Number.isFinite(candidate?.u)||(candidate.width!==undefined&&!Number.isFinite(candidate.width))||!Number.isFinite(s.width)||s.width<.3||s.width>14)return {valid:false,reason:'آیتم یا پهنا معتبر نیست.'};
  if(plan.hiddenWalls?.includes(candidate.wall)||plan.structureMode==='floor')return {valid:false,reason:'این دیوار قابل استفاده نیست.'};
  const half=s.width/2;
- if(s.width>len-.36+.001||candidate.u-half<.18-.001||candidate.u+half>len-.18+.001)return {valid:false,reason:'فاصله از گوشه یا طول دیوار کافی نیست.'};
+ if(s.width>len-2*ROOM_EDGE_CLEARANCE+.001||candidate.u-half<ROOM_EDGE_CLEARANCE-.001||candidate.u+half>len-ROOM_EDGE_CLEARANCE+.001)return {valid:false,reason:'فاصله از گوشه یا طول دیوار کافی نیست.'};
  for(const el of others||[]){
   if(el.id===candidate.id)continue;
   const t=elementSpec(el);if(!t)continue;
-  if(el.wall===candidate.wall&&Math.abs(el.u-candidate.u)<(s.width+t.width)/2+.15-.001)return {valid:false,reason:'هم‌پوشانی با '+t.label};
-  const opp={north:'south',south:'north',west:'east',east:'west'};
-  if(el.wall===opp[candidate.wall]&&Math.abs(el.u-candidate.u)<(s.width+t.width)/2+.2){
-   if((candidate.type==='tv'&&['door','kitchen','hallway'].includes(el.type))||
-      (el.type==='tv'&&['door','kitchen','hallway'].includes(candidate.type)))return {valid:false,reason:'تلویزیون نمی‌تواند مقابل در، راهرو یا اپن باشد.'};
-  }
+  if(el.wall===candidate.wall&&Math.abs(el.u-candidate.u)<(s.width+t.width)/2+ROOM_ELEMENT_GAP-.001)return {valid:false,reason:'هم‌پوشانی با '+t.label};
+
  }
  return {valid:true,reason:''};
+}
+// Choose the nearest actually usable position on the touched wall, not an
+// unrelated opposite wall. An initial element may adapt to the available space.
+export function findRoomElementPlacement(plan,point,type,old=null,radius=.65){
+ const kind=type==='window'?'win_std_2':type,spec=elementSpec(old||kind);
+ if(!plan||!spec)return null;
+ const hits=roomWalls(plan).map(w=>projectRoomWall(w,point)).filter(v=>v&&v.distance<=radius).sort((a,b)=>a.distance-b.distance);
+ const hit=hits[0];if(!hit)return null;
+ const occupied=plan.elements.filter(e=>e.id!==old?.id&&e.wall===hit.wall).map(e=>({left:e.u-elementSpec(e).width/2-ROOM_ELEMENT_GAP,right:e.u+elementSpec(e).width/2+ROOM_ELEMENT_GAP})).sort((a,b)=>a.left-b.left);
+ let cursor=ROOM_EDGE_CLEARANCE;const spans=[];
+ for(const e of occupied){if(e.left>cursor)spans.push([cursor,e.left]);cursor=Math.max(cursor,e.right);}
+ if(cursor<hit.length-ROOM_EDGE_CLEARANCE)spans.push([cursor,hit.length-ROOM_EDGE_CLEARANCE]);
+ const candidateFor=([a,b],allowShrink)=>{
+  const fits=Math.floor((b-a+1e-7)*100)/100;
+  const width=allowShrink?Math.min(spec.width,fits):spec.width;
+  if(width<.3||width>fits+.001)return null;
+  const lo=Math.ceil((a+width/2-1e-7)*100)/100,hi=Math.floor((b-width/2+1e-7)*100)/100;
+  if(hi<lo)return null;
+  const u=cm(clamp(hit.u,lo,hi)),candidate={id:old?.id||'pending',type:kind,wall:hit.wall,u,width};
+  return canPlaceRoomElement(plan,candidate).valid?{...candidate,distance:Math.abs(u-hit.u)}:null;
+ };
+ // Prefer the requested width if it fits near the touch. Otherwise allow a
+ // smaller initial item, but do not silently resize an item being moved.
+ let choices=spans.map(span=>candidateFor(span,false)).filter(Boolean);
+ if(!old){const smaller=spans.map(span=>candidateFor(span,true)).filter(Boolean);choices=choices.concat(smaller);}
+ choices.sort((a,b)=>a.distance-b.distance||b.width-a.width);
+ const match=choices[0];return match?{wall:match.wall,u:match.u,width:match.width,type:match.type}:null;
 }
 // Collinear vertices, including a corner cut that doubles back along the adjacent
 // edge, collapse into one continuous contour; reject any non-adjacent touch.

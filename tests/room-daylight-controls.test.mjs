@@ -51,11 +51,12 @@ test('daylight enters from authored windows rather than point lighting the room'
  assert.match(gemini,/envMapIntensity:wooden\?\.67/);
 });
 
-test('repeat placement keeps architecture tool selected',()=>{
+test('placement selects the new architecture element for moving only on a completed tap',()=>{
  const src=read('minimap.js');
- const block=src.slice(src.indexOf('if(this.tool!==\'select\'){'),src.indexOf('const arch=e.target.closest'));
- assert.ok(block.includes('this.selectedArch=candidate.id'));
- assert.doesNotMatch(block,/this\.tool='select'/);
+ const block=src.slice(src.indexOf(' placeAt(point,tool){'),src.indexOf(' beginMutation(g){'));
+ assert.match(block,/this\.selectedArch=candidate\.id/);
+ assert.match(block,/this\.tool='move'/);
+ assert.match(src,/g\.type==='placement'[^\n]+this\.placeAt\(g\.point,g\.tool\)/);
 });
 
 test('collision helpers are excluded from every render pass but remain pickable through layer 1',()=>{
@@ -110,3 +111,4 @@ test('Reinhard remains with natural reduced vibrance',()=>{
  assert.match(fx,/uVibrance: \{ value: 0\.05 \}/);
  assert.match(read('effects.js'),/toneMapping=THREE\.ReinhardToneMapping/);
 });
+

@@ -32,11 +32,11 @@ test('same-wall overlaps and corner clearance reject geometry',()=>{
  assert.equal(canPlaceRoomElement(plan,{id:'y',wall:'north',u:2.4,type:'win_tall_1'}).valid,false);
  assert.equal(canPlaceRoomElement(plan,{id:'z',wall:'north',u:.2,type:'win_std_2'}).valid,false);
 });
-test('TV can face a window but not aligned doorway or kitchen opening',()=>{
+test('TV may face a window, doorway or kitchen opening',()=>{
  const plan={version:1,w:8,d:7,elements:[{id:'tv',wall:'north',u:4,type:'tv'}]};
  assert.equal(canPlaceRoomElement(plan,{id:'window',wall:'south',u:4,type:'win_tall_25'}).valid,true);
- assert.equal(canPlaceRoomElement(plan,{id:'door',wall:'south',u:4,type:'door'}).valid,false);
- assert.equal(canPlaceRoomElement(plan,{id:'kitchen',wall:'south',u:4,type:'kitchen'}).valid,false);
+ assert.equal(canPlaceRoomElement(plan,{id:'door',wall:'south',u:4,type:'door'}).valid,true);
+ assert.equal(canPlaceRoomElement(plan,{id:'kitchen',wall:'south',u:4,type:'kitchen'}).valid,true);
  const arch=roomPlanToArchitecture(plan);
  assert.deepEqual(arch.features.map(x=>x.kind),['tv']);
 });
@@ -87,3 +87,4 @@ test('selected perimeter wall can be removed without losing the rectangular floo
  assert.equal(normalizeRoomPlan({...plan,elements:[{id:'win',type:'win_tall_1',wall:'east',u:2}]}),null);
  assert.equal(roomPlanToArchitecture({...checked,hiddenWalls:[]}).walls.length,4);
 });
+
