@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
 import {DirectLiveHost} from './live-approval-host.js?v=20261219live9';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261220cad4';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261220cad5';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261217pick3';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220cad4';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220cad5';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -21,8 +21,8 @@ import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwr
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
 import {savedPlanSvg} from './saved-plan.js?v=20261217pick3';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=20261220cad4';
-import {defaultRoomPlan} from './room-plan.js?v=20261220cad4';
+import {LiveMiniMap} from './minimap.js?v=20261220cad5';
+import {defaultRoomPlan} from './room-plan.js?v=20261220cad5';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,productDisplayCategory,isSetMember,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
 import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
@@ -127,7 +127,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261220cad4');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261220cad5');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -1718,7 +1718,7 @@ async function openProjectionScanner(){
   if(!studio.virtualMode)return;
   closeRoomPlanner();closeChidoMenu();closeArSheet();studio.cancelGesture();
   const frame=document.createElement('iframe');frame.id='chidoProjectionScanner';frame.title='اسکنر محیط چیدو';frame.allow='camera; gyroscope; accelerometer';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#101917;pointer-events:auto';
-  frame.src='./scanner/index.html?embed=1&v=20261220cad4';
+  frame.src='./scanner/index.html?embed=1&v=20261220cad5';
   projectionFrame=frame;projectionStudio=studio;studio.renderer.setAnimationLoop(null);document.body.append(frame);
   const back=document.createElement('button');back.type='button';back.textContent='بازگشت';back.style.cssText='position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;z-index:2147483001;background:#243832;color:white;border:1px solid #597069;border-radius:10px;font-size:16px;min-height:44px;padding:8px 12px';back.onclick=()=>closeProjectionScanner();projectionCloseButton=back;document.body.append(back);
  }catch(error){closeProjectionScanner();toast('باز کردن اسکنر انجام نشد: '+(error?.message||'خطای نامشخص'));}

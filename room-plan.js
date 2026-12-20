@@ -115,10 +115,37 @@ export function replaceRoomWall(plan,id,route){
  }
  return normalizeRoomPlan(next);
 }
+// Translate an actual orthogonal boundary edge without changing the other edges.
+export function moveRoomWall(plan,id,delta){
+ if(plan.structureMode!=='room'||!Number.isFinite(delta))return null;
+ const old=roomOutline(plan),i=old.findIndex(p=>p.id===id);if(i<0)return null;
+ const j=(i+1)%old.length,axis=Math.abs(old[i].x-old[j].x)<.005?'x':'z';
+ const outline=old.map((p,k)=>k===i||k===j?{...p,[axis]:cm(p[axis]+delta)}:{...p});
+ if(!validOutline(outline))return null;
+ const w=Math.max(.5,cm(Math.max(...outline.map(p=>Math.abs(p.x)))*2)),d=Math.max(.5,cm(Math.max(...outline.map(p=>Math.abs(p.z)))*2));
+ const next={...plan,w,d,outline,elements:[]};
+ for(const el of plan.elements){
+  const p=wallAnchor(plan,el.wall,el.u),host=roomWalls(next).find(v=>v.id===el.wall);
+  if(!p||!host)return null;
+  // Keep the opening centre along its wall, including the wall being moved.
+  const match=projectRoomWall(host,p),candidate={...el,u:cm(match.u)};
+  if(!canPlaceRoomElement(next,candidate,next.elements).valid)return null;
+  next.elements.push(candidate);
+ }
+ return normalizeRoomPlan(next);
+}
+export function resizeRoomOpening(plan,id,edge,u){
+ const el=plan.elements.find(e=>e.id===id);if(!el||!Number.isFinite(u))return null;
+ const spec=elementSpec(el),fixed=el.u-edge*spec.width/2;
+ const width=cm(edge*(u-fixed)),center=cm((u+fixed)/2);
+ const candidate={...el,width,u:center};
+ if(!canPlaceRoomElement(plan,candidate).valid)return null;
+ return {...plan,elements:plan.elements.map(e=>e.id===id?candidate:e)};
+}
 export function normalizeRoomPlan(raw){
  if(!raw||typeof raw!=='object')return null;
  const w=cm(number(raw.w)),d=cm(number(raw.d));
- if(!Number.isFinite(w)||!Number.isFinite(d)||w<3.5||d<3.5||w>14||d>14)return null;
+ if(!Number.isFinite(w)||!Number.isFinite(d)||w<.5||d<.5||w>14||d>14)return null;
  const hiddenWalls=raw.hiddenWalls??[];
  if(!Array.isArray(hiddenWalls)||hiddenWalls.length>40||new Set(hiddenWalls).size!==hiddenWalls.length)return null;
  const tvChannel=['nature','fireplace','abstract'].includes(raw.tvChannel)?raw.tvChannel:'nature';
@@ -163,7 +190,7 @@ export function normalizeRoomPlan(raw){
 }
 export function sizedRoomPlan(plan,w,d){
  const next={...plan,w:cm(number(w)),d:cm(number(d)),elements:[]};
- if(!Number.isFinite(next.w)||!Number.isFinite(next.d)||next.w<3.5||next.d<3.5||next.w>14||next.d>14)return null;
+ if(!Number.isFinite(next.w)||!Number.isFinite(next.d)||next.w<.5||next.d<.5||next.w>14||next.d>14)return null;
  if(plan.outline)next.outline=plan.outline.map(p=>({...p,x:cm(p.x*next.w/plan.w),z:cm(p.z*next.d/plan.d)}));
  for(const item of plan.elements){
   const previous=wallLength(plan,item.wall),current=wallLength(next,item.wall);

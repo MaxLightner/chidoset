@@ -1181,3 +1181,15 @@ body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 
  #overlay #arMaterialRail.quick-material-popover:has(.chido-kalite-preview):not([hidden]){max-width:50vw!important}
  #overlay[data-ui-orientation="landscape"] .quick-material-popover .chido-kalite-preview{width:min(calc(50vw - 14px),var(--kalite-width,650px))!important;max-width:100%!important}
 }
+
+/* Drawing actions stay at the bottom, independently of the architecture rail. */
+#overlay.cad-active #arMiniMap #planDrawActions:not([hidden]){
+ position:absolute;bottom:calc(68px + env(safe-area-inset-bottom,0px));left:calc((100% - var(--cad-arch-width))/2);transform:translateX(-50%);
+ display:flex;gap:8px;z-index:320;pointer-events:auto;padding:7px;background:#f8f7f1;border:1px solid #b7c6bb;border-radius:12px;
+}
+#overlay.cad-active #arMiniMap #planDrawActions[hidden]{display:none!important}
+#overlay.cad-active #arMiniMap #planDrawActions button{min-width:78px;min-height:42px;font-size:16px;padding:6px 12px;border-radius:8px}
+#overlay.cad-active #arMiniMap #planDrawActions [data-plan-finish-drawing]{background:#315b46;color:white}
+#overlay .room-number-preview{height:40px;line-height:32px;box-sizing:border-box;overflow:hidden;white-space:nowrap}
+#overlay .room-number-buttons{grid-auto-rows:44px}
+#overlay .room-number-buttons button{height:44px!important;max-height:44px!important}

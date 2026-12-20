@@ -1,4 +1,4 @@
-import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=20261220cad4';
+import {mountMaterialPalette,buildMaterialPalettes,materialResetButton} from './fabric-palette-preview.js?v=20261220cad5';
 import {refreshCloudMaterialsV3} from './chido-cloud.js';
 import {listCloudMaterialFamilies} from './cloud-product-registry.js';
 import {modelMaterialSlots,materialPresets,ROLE_LABELS} from './material-roles.js?v=20261217pick3';

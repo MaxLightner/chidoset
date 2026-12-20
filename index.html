@@ -8,7 +8,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
   location.replace('/website/' + location.search + location.hash);
 }
 </script>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f2eb"><meta name="description" content="چیدو؛ مبلمان را پیش از انتخاب، در خانهٔ خود ببینید."><title>چیدو — خانه، به سلیقهٔ تو</title><link rel="manifest" href="./chido.webmanifest"><link rel="apple-touch-icon" href="./chido-icon-192.png"><link rel="stylesheet" href="style.css?v=20261219live6"><link rel="stylesheet" href="cloud.css?v=20261212font14"><link rel="stylesheet" href="material-panel.css?v=20261212font14"><link rel="stylesheet" href="room-designer.css?v=20261220cad4"></head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f2eb"><meta name="description" content="چیدو؛ مبلمان را پیش از انتخاب، در خانهٔ خود ببینید."><title>چیدو — خانه، به سلیقهٔ تو</title><link rel="manifest" href="./chido.webmanifest"><link rel="apple-touch-icon" href="./chido-icon-192.png"><link rel="stylesheet" href="style.css?v=20261219live6"><link rel="stylesheet" href="cloud.css?v=20261212font14"><link rel="stylesheet" href="material-panel.css?v=20261212font14"><link rel="stylesheet" href="room-designer.css?v=20261220cad5"></head>
 <body><script type="module" src="runtime-init.js?v=0.16.1"></script>
 
 <header><a class="brand" href="#welcome" aria-label="خانه چیدو">CHIDO</a><nav><a href="#gallery">گالری من <span id="galleryCount">۰</span></a><a id="companyLink" href="company.html" hidden>داشبورد مجموعه</a><a href="website/">سایت چیدو</a></nav><div class="app-account-bar"><span id="appIdentity" hidden></span><button id="appSignOut" type="button" hidden>خروج از حساب</button></div></header>
@@ -120,8 +120,8 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
     <div class="map-title"><strong>طراحی اتاق · چیدو</strong><button type="button" data-plan-templates title="فهرست تمپلیت‌های چیدمان">▤ تمپلیت‌ها</button><div class="plan-view-actions"><button type="button" data-plan-undo aria-label="واگرد" title="Undo">↶</button><button type="button" data-plan-redo aria-label="ازنو" title="Redo">↷</button><button type="button" data-plan-3d class="plan-to-3d" title="بازگشت به AR با جانمایی قبلی" aria-label="بازگشت به سه‌بعدی بدون جایگذاری مجدد">3D · نمایش سه‌بعدی</button><button type="button" data-map-expand aria-label="بستن نقشه دوبعدی">×</button></div></div>
      <div class="room-design-toolbar" role="toolbar" aria-label="ابزار طراحی اتاق">
       <div class="room-design-row room-design-row-main">
-       <label title="طول اتاق به متر"><span>طول</span><input data-room-width type="text" inputmode="none" readonly min="3.5" max="14" step="0.1" value="6.8"></label>
-       <label title="عرض اتاق به متر"><span>عرض</span><input data-room-depth type="text" inputmode="none" readonly min="3.5" max="14" step="0.1" value="5.8"></label>
+       <label title="طول اتاق به متر"><span>طول</span><input data-room-width type="text" inputmode="none" readonly min="0.5" max="14" step="0.1" value="6.8"></label>
+       <label title="عرض اتاق به متر"><span>عرض</span><input data-room-depth type="text" inputmode="none" readonly min="0.5" max="14" step="0.1" value="5.8"></label>
        <label data-scan-height-field hidden title="ارتفاع اتاق به متر"><span>ارتفاع</span><input data-room-height type="text" inputmode="none" readonly value="2.8"></label>
        <button type="button" data-plan-create class="primary" title="اعمال ابعاد اتاق">ثبت ابعاد</button>
        <button type="button" data-plan-fit title="نمایش کل نقشه">⊡</button>
@@ -130,7 +130,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
        <button type="button" data-room-mode="room" hidden class="active">اتاق کامل</button>
        <button type="button" data-room-mode="floor" hidden>فقط کف</button>
        <button type="button" data-room-mode="walls" hidden>فقط دیوار</button>
-       <button type="button" data-plan-finish-drawing hidden>اتمام ترسیم</button>
+       
       </div>
       <div class="room-design-row room-design-row-actions">
        <select hidden data-plan-model aria-label="مدل مبلمان برای افزودن"><option value="0">مبل سه‌نفره</option></select>
@@ -140,7 +140,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
        <button type="button" data-plan-wall title="رنگ و متریال دیوار">دیوار</button>
        
       </div>
-      <select hidden data-plan-tool-select aria-label="ابزار معماری"><option value="select">انتخاب</option><option value="boundary">دیوار</option><option value="window">پنجره</option><option value="door">در ورودی</option><option value="hallway">راهرو ۱٫۳م</option><option value="kitchen">اپن آشپزخانه</option><option value="tv">پنل TV</option><option value="column">ستون</option></select>
+      <select hidden data-plan-tool-select aria-label="ابزار معماری"><option value="select">انتخاب</option><option value="move">جابجایی</option><option value="boundary">دیوار</option><option value="window">پنجره</option><option value="door">در ورودی</option><option value="hallway">راهرو ۱٫۳م</option><option value="kitchen">اپن آشپزخانه</option><option value="tv">پنل TV</option><option value="column">ستون</option></select>
       <button type="button" hidden data-plan-start-ar>اسکن AR</button>
       <button type="button" hidden data-plan-zoom-in>زوم +</button>
       <button type="button" hidden data-plan-zoom-out>زوم −</button>
@@ -153,13 +153,14 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
 <button type="button" data-plan-tool="kitchen" title="اپن آشپزخانه" aria-label="اپن آشپزخانه"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 55h70M13 29h70M17 36v19M79 36v19"/><path d="M13 29h70M23 33v22M48 33v22M70 33v22"/><path d="M23 20h50"/></svg><span>اپن آشپزخانه</span></button>
 <button type="button" data-plan-tool="hallway" title="راهرو" aria-label="راهرو"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 55h18M69 55h18"/><path d="M27 55V10M69 55V10"/><path d="M27 10l10 15v30M69 10L59 25v30"/><path d="M37 25h22M37 55h22"/></svg><span>راهرو</span></button>
 <button type="button" data-plan-tool="tv" title="تلویزیون" aria-label="تلویزیون"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="10" width="68" height="40" rx="2"/><path d="M23 42l18-19 12 14 9-10 12 15M48 50v10M31 60h34"/></svg><span>تلویزیون</span></button>
+<button type="button" data-plan-tool="move" aria-label="جابجایی" title="جابجایی و تغییر پهنا"><svg class="plan-tool-thumb" viewBox="0 0 96 65" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M48 7v51M12 32h72M40 15l8-8 8 8M40 50l8 8 8-8M20 24l-8 8 8 8M76 24l8 8-8 8"/></svg><span>جابجایی</span></button>
 <button type="button" data-plan-tool="select" title="انتخاب" aria-label="انتخاب" class="active"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M28 12L36 48L45 37L56 36Z"/><path d="M55 14h16M63 6v16"/></svg><span>انتخاب</span></button>
 <button type="button" data-plan-delete title="حذف انتخاب">× حذف</button>
       </div>
-      <aside id="planElementSettings" hidden aria-label="تنظیمات عنصر انتخاب‌شده">
+      <div id="planDrawActions" hidden><button type="button" data-plan-cancel-drawing>برگشت</button><button type="button" data-plan-finish-drawing>✓ تأیید</button></div><aside id="planElementSettings" hidden aria-label="تنظیمات عنصر انتخاب‌شده">
        <strong data-element-title></strong>
        <label data-element-model-label hidden>مدل<select data-element-model><option value="win_tall_1">پنجره قدی ۱</option><option value="win_tall_25">پنجره قدی ۲٫۵</option><option value="win_std_2">پنجره معمولی</option></select></label>
-       <label data-element-width-label>پهنا (متر)<input data-element-width type="number" min="0.30" max="14" step="0.01" inputmode="decimal"></label>
+       <label data-element-width-label>پهنا (متر)<input data-element-width type="text" inputmode="none" readonly></label>
        <button type="button" data-element-apply class="primary">ثبت</button><button type="button" data-element-delete>حذف</button>
       </aside>
      <div id="roomNumberPad" class="room-number-pad" hidden aria-label="کیپد اندازه‌های پلان"><strong>عدد جدید (متر)</strong><div class="room-number-preview"></div><div class="room-number-buttons"><button type="button" data-room-num="1">1</button><button type="button" data-room-num="2">2</button><button type="button" data-room-num="3">3</button><button type="button" data-room-num="4">4</button><button type="button" data-room-num="5">5</button><button type="button" data-room-num="6">6</button><button type="button" data-room-num="7">7</button><button type="button" data-room-num="8">8</button><button type="button" data-room-num="9">9</button><button type="button" data-room-num="⌫">⌫</button><button type="button" data-room-num="0">0</button><button type="button" data-room-num=".">.</button><button type="button" data-room-num="پاک">پاک</button><button type="button" data-room-num="ثبت">ثبت</button></div></div>
@@ -220,7 +221,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
 <section id="whiteFloorDialog" class="white-floor-prompt" role="dialog" aria-label="تأیید کف سفید" hidden><h2>کف سفید اضافه شود؟</h2><p>می‌خواهی پس از تثبیت کف، یک سطح سفید با شفافیت ۷۰٪ روی آن قرار بگیرد؟</p><div class="floor-dialog-actions"><button type="button" id="whiteFloorNo">خیر، بدون کف</button><button type="button" id="whiteFloorYes" class="primary">بله، کف سفید</button></div></section>
 <dialog id="modeSheet"><button id="closeMode" class="sheet-close" aria-label="بستن">×</button><h2>چطور می‌خواهید ادامه دهید؟</h2><button class="mode-option" id="chooseAR"><span>واقعیت افزوده (AR)<small>قرار دادن باکس‌ها در فضای واقعی خانه</small></span><span class="mode-icon">♧</span></button><button class="mode-option" id="chooseSimple"><span>مدل ساده<small>بدون دوربین، روی پیش‌زمینهٔ ساده</small></span><span class="mode-icon">◇</span></button><p id="modeSupport">در حال بررسی سازگاری…</p></dialog>
 <dialog id="arError"><button id="closeARError" class="sheet-close" aria-label="بستن خطای AR">×</button><h2>چرا AR شروع نشد؟</h2><p id="arErrorMessage"></p><ol><li>لینک را از منوی سه‌نقطه با «باز کردن در Chrome» در تب اصلی مرورگر باز کن.</li><li>Chrome و Google Play Services for AR را از فروشگاه رسمی به‌روز کن و مجوز دوربین سایت را بررسی کن.</li></ol><details open><summary>جزئیات خطا برای بررسی</summary><pre id="arErrorDetails" dir="ltr"></pre></details><button id="continueVirtualError" class="primary">ادامه در نمایش سه‌بعدی</button><button id="basicAR" class="primary">تلاش مجدد با تنظیمات سبک‌تر</button><p>برای نمایش ابزارهای اسکن و تأیید کف، مرورگر باید از DOM Overlay پشتیبانی کند. حالت سبک‌تر هم این قابلیت را نیاز دارد.</p><button id="copyARError">کپی گزارش خطا</button></dialog>
-<script src="app-bootstrap.js?v=20261220cad4" defer></script></body></html>
+<script src="app-bootstrap.js?v=20261220cad5" defer></script></body></html>
 
 
 
