@@ -10,15 +10,21 @@ const point=(x,z)=>new THREE.Vector3(x,.012,z);
 
 export function projectedRoomData(raw){
  if(!raw||raw.version!==1)return null;
- const {width:w,depth:d,height:h,atlas,atlasSize,camera,fov,quaternion,aspect}=raw;
+ const {width:w,depth:d,height:h,atlas,atlasSize,supplementAtlas,supplementSize,camera,fov,quaternion,aspect}=raw;
  if(![w,d,h,fov,atlasSize].every(Number.isFinite)||[w,d,h].some(v=>v<.1||v>30)||fov<25||fov>130||atlasSize<1||atlasSize>4096||
     typeof atlas!=='string'||atlas.length>2200000||!/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(atlas)||
     !Array.isArray(camera)||camera.length!==3||!camera.every(Number.isFinite)||camera.some(v=>Math.abs(v)>60))return null;
  const x=w/2,z=d/2;
  const floor=[{x:-x,z:-z},{x:x,z:-z},{x:x,z:z},{x:-x,z:z}];
  const walls=scanWalls(w,d,h);
+ // A missing or invalid optional atlas must never invalidate the original three scanned surfaces.
+ const supplement=validSupplementAtlas(supplementAtlas,supplementSize)?{supplementAtlas,supplementSize}:{};
  return {floor,walls,windows:[],floorMaterial:'ceramic-cream',wallMaterial:'wall-ivory',
-  scanProjection:{version:1,width:w,depth:d,height:h,atlas,atlasSize,view:{position:[camera[0]-x,camera[1],camera[2]-z],target:[-x,h*.45,-z],fov,...(Array.isArray(quaternion)&&quaternion.length===4&&quaternion.every(Number.isFinite)&&Math.hypot(...quaternion)>.5?{quaternion}:{}),...(Number.isFinite(aspect)&&aspect>.1&&aspect<10?{aspect}:{})}}};
+  scanProjection:{version:1,width:w,depth:d,height:h,atlas,atlasSize,...supplement,view:{position:[camera[0]-x,camera[1],camera[2]-z],target:[-x,h*.45,-z],fov,...(Array.isArray(quaternion)&&quaternion.length===4&&quaternion.every(Number.isFinite)&&Math.hypot(...quaternion)>.5?{quaternion}:{}),...(Number.isFinite(aspect)&&aspect>.1&&aspect<10?{aspect}:{})}}};
+}
+
+function validSupplementAtlas(src,size){
+ return Number.isInteger(size)&&size>0&&size<=2048&&typeof src==='string'&&src.length<=850000&&/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src);
 }
 
 function scanWalls(w,d,h){
@@ -376,20 +382,22 @@ export class ArchitectureLayer {
   group.userData.archKind='tv';group.userData.archId=feature.id;
   container.add(group);
  }
-  scanAtlas(){
-   const p=this.data.scanProjection,src=p?.atlas;
-   const valid=!!p&&p.version===1&&[p.width,p.depth,p.height,p.atlasSize].every(Number.isFinite)&&[p.width,p.depth,p.height].every(v=>v>=.1&&v<=30)&&p.atlasSize>0&&p.atlasSize<=4096&&typeof src==='string'&&src.length<=2200000&&/^data:image\/(?:webp|jpeg|png);base64,/.test(src);
-   if(!valid||src!==this.scanAtlasSrc){
-    this.scanAtlasTexture?.dispose();this.scanAtlasTexture=null;this.scanAtlasSrc=null;
-    if(valid){this.scanAtlasSrc=src;const tex=new THREE.TextureLoader().load(src,undefined,undefined,()=>{console.warn('Scanned room texture decode failed');});tex.colorSpace=THREE.SRGBColorSpace;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;this.scanAtlasTexture=tex;}
+  scanAtlas(complement=false){
+   const p=this.data.scanProjection,src=complement?p?.supplementAtlas:p?.atlas;
+   const sourceKey=complement?'scanSupplementSrc':'scanAtlasSrc',textureKey=complement?'scanSupplementTexture':'scanAtlasTexture';
+   const validRoom=!!p&&p.version===1&&[p.width,p.depth,p.height].every(v=>Number.isFinite(v)&&v>=.1&&v<=30);
+   const valid=validRoom&&(complement?validSupplementAtlas(src,p.supplementSize):Number.isFinite(p.atlasSize)&&p.atlasSize>0&&p.atlasSize<=4096&&typeof src==='string'&&src.length<=2200000&&/^data:image\/(?:webp|jpeg|png);base64,/.test(src));
+   if(!valid||src!==this[sourceKey]){
+    this[textureKey]?.dispose();this[textureKey]=null;this[sourceKey]=null;
+    if(valid){this[sourceKey]=src;const tex=new THREE.TextureLoader().load(src,undefined,undefined,()=>{console.warn('Scanned room texture decode failed');});tex.colorSpace=THREE.SRGBColorSpace;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;this[textureKey]=tex;}
    }
-   return this.scanAtlasTexture;
+   return this[textureKey];
   }
-  scanSurface(quad,tx,ty,kind,id,uvRange=[0,0,1,1]){
+  scanSurface(quad,tx,ty,kind,id,uvRange=[0,0,1,1],texture=this.scanAtlasTexture){
    const [a,b,c,d]=quad,geo=new THREE.BufferGeometry(),lo=tx+.008+.484*uvRange[0],hi=tx+.008+.484*uvRange[2],bot=ty+.008+.484*uvRange[1],top=ty+.008+.484*uvRange[3];
    geo.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));
    geo.setAttribute('uv',new THREE.Float32BufferAttribute([lo,bot,hi,bot,hi,top,lo,bot,hi,top,lo,top],2));geo.computeVertexNormals();
-   const mat=new THREE.MeshBasicMaterial({map:tx===null?null:this.scanAtlasTexture,color:tx===null?0xc9c9c5:0xffffff,side:THREE.DoubleSide,toneMapped:false});
+   const mat=new THREE.MeshBasicMaterial({map:tx===null?null:texture,color:tx===null?0xc9c9c5:0xffffff,side:THREE.DoubleSide,toneMapped:false});
    const mesh=new THREE.Mesh(geo,mat);mesh.userData.archKind=kind;mesh.userData.archId=id;mesh.userData.scanProjection=true;mesh.castShadow=false;mesh.receiveShadow=false;return mesh;
   }
   refresh(){
@@ -399,7 +407,7 @@ export class ArchitectureLayer {
    object.traverse(n=>{n.geometry?.dispose();const m=n.material;if(m)for(const a of Array.isArray(m)?m:[m])a.dispose();});
   }
   this.handles=[];
-   const floor=this.data.floor,scan=this.data.scanProjection,atlas=this.scanAtlas();
+   const floor=this.data.floor,scan=this.data.scanProjection,atlas=this.scanAtlas(),supplement=this.scanAtlas(true);
    const sx=scan?.width/2,sz=scan?.depth/2,sh=scan?.height,eq=(a,b)=>Math.abs(a-b)<.002;
    const scanFloor=atlas&&!scan.floorDisabled&&floor.length===4&&floor.every((p,i)=>eq(p.x,[-sx,sx,sx,-sx][i])&&eq(p.z,[-sz,-sz,sz,sz][i]));
    if(scanFloor){
@@ -430,7 +438,7 @@ export class ArchitectureLayer {
   }
   if(!floor.length)this.floorMesh=null;
   if(scan&&atlas&&floor.length===4){
-   const roof=this.scanSurface([[-sx,sh,-sz],[sx,sh,-sz],[sx,sh,sz],[-sx,sh,sz]],null,0,'ceiling','scan-ceiling');
+   const roof=this.scanSurface([[-sx,sh,-sz],[sx,sh,-sz],[sx,sh,sz],[-sx,sh,sz]],supplement?0:null,0,'ceiling','scan-ceiling',[0,0,1,1],supplement);
    roof.userData.roomCeiling=true;this.group.add(roof);
   }
   if(this.data.designedRoom&&!this.data.customOutline&&floor.length===4){
@@ -460,7 +468,10 @@ export class ArchitectureLayer {
   for(const w of this.data.walls){
     const len=wallLength(w);if(len<.1)continue;
     const isScanWall=!!(atlas&&!w.material&&w.id.startsWith('scan-')&&eq(w.height,sh));
-    const tile=w.id==='scan-right'?0:w.id==='scan-left'?.5:null;
+    // The opposite walls use the independent atlas, never the main atlas's tiles.
+    const extraWall=w.id==='scan-back'||w.id==='scan-end';
+    const texture=extraWall?supplement:atlas;
+    const tile=w.id==='scan-right'?0:w.id==='scan-left'?.5:extraWall&&supplement?(w.id==='scan-back'?0:.5):null;
     const wallMat=finishMaterial(w.material||this.data.wallMaterial);
    if(this.data.designedRoom){
     // Keep Gemini's procedural plaster normal/roughness. Opposing walls
@@ -477,7 +488,7 @@ export class ArchitectureLayer {
     if(b-a<.002||y1-y0<.002)return;
     if(!isScanWall){this.makeBox(container,w,a,b,y0,y1,w.thickness,wallMat);return;}
     const coord=(u,y)=>[w.x1+(w.x2-w.x1)*u/len,y,w.z1+(w.z2-w.z1)*u/len];
-    container.add(this.scanSurface([coord(a,y0),coord(b,y0),coord(b,y1),coord(a,y1)],tile,.5,'wall',w.id,[a/len,y0/w.height,b/len,y1/w.height]));
+    container.add(this.scanSurface([coord(a,y0),coord(b,y0),coord(b,y1),coord(a,y1)],tile,.5,'wall',w.id,[a/len,y0/w.height,b/len,y1/w.height],texture));
    };
    let before=0;
    for(const o of openings){
@@ -624,5 +635,5 @@ export class ArchitectureLayer {
   if(next===win)return false;
   Object.assign(win,next);this.refresh();this.changed?.();return true;
  }
- dispose(){this.scanAtlasTexture?.dispose();this.scanAtlasTexture=null;this.scanAtlasSrc=null;this.reflection?.dispose();this.reflection=null;this.root.remove(this.group);this.root.remove(this.previewGroup);this.data={floor:[],walls:[],windows:[]};}
+ dispose(){this.scanAtlasTexture?.dispose();this.scanAtlasTexture=null;this.scanAtlasSrc=null;this.scanSupplementTexture?.dispose();this.scanSupplementTexture=null;this.scanSupplementSrc=null;this.reflection?.dispose();this.reflection=null;this.root.remove(this.group);this.root.remove(this.previewGroup);this.data={floor:[],walls:[],windows:[]};}
 }
