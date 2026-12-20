@@ -153,7 +153,7 @@ async function startCamera(){
  const wantGyro=requestGyro();
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('دسترسی به دوربین نیازمند HTTPS است.');
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:24,max:30}},audio:false});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:false});
   const track=stream.getVideoTracks()[0],cap=track?.getCapabilities?.()||{},advanced={};
    try{photoEngine=typeof window.ImageCapture==='function'?new window.ImageCapture(track):null;}catch{photoEngine=null;}
   for(const key of ['focusMode','exposureMode','whiteBalanceMode'])if(cap[key]?.includes('continuous'))advanced[key]='continuous';
@@ -303,19 +303,21 @@ function bakeFrame(texture,aspect,quality,shotCamera){
   const angle=Math.atan2(dy,dx),x=visible?p[0]:clamp(cx+Math.cos(angle)*w*.36,30,w-30),y=visible?p[1]:clamp(cy+Math.sin(angle)*h*.27,top,bottom);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.beginPath();ctx.moveTo(-8,-5);ctx.lineTo(9,0);ctx.lineTo(-8,5);ctx.lineTo(-3,0);ctx.closePath();ctx.fill();ctx.restore();
  }
- function copyStill(source,aspect,maxSize=1920){
+ function copyStill(source,aspect){
   const sw=source.videoWidth||source.width,sh=source.videoHeight||source.height;
   if(!sw||!sh)throw Error('فریم دوربین در دسترس نیست.');
   let x=0,y=0,w=sw,h=sh;
   // Match the video preview's centred image aspect, for consistent projection.
   if(sw/sh>aspect){w=sh*aspect;x=(sw-w)/2;}else{h=sw/aspect;y=(sh-h)/2;}
-  const scale=Math.min(1,maxSize/Math.max(w,h)),out=document.createElement('canvas');
+  const maxW=aspect>=1?1280:720,maxH=aspect>=1?720:1280;
+  const scale=Math.min(1,maxW/w,maxH/h),out=document.createElement('canvas');
   out.width=Math.max(1,Math.round(w*scale));out.height=Math.max(1,Math.round(h*scale));
   const g=out.getContext('2d');g.drawImage(source,x,y,w,h,0,0,out.width,out.height);return out;
  }
  async function nativeStill(engine,aspect){
   let timer;
-  const width=Math.round(aspect>=1?1920:1920*aspect),height=Math.round(aspect>=1?1920/aspect:1920);
+  const maxW=aspect>=1?1280:720,maxH=aspect>=1?720:1280;
+  const height=Math.round(Math.min(maxH,maxW/aspect)),width=Math.round(height*aspect);
   try{return await Promise.race([engine.takePhoto({imageWidth:width,imageHeight:height}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('ثبت عکس طول کشید')),650);})]);}
   finally{clearTimeout(timer);}
  }
