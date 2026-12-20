@@ -9,8 +9,8 @@
 </head>
 <body>
 <div id="viewport"><video id="video" autoplay muted playsinline hidden></video><canvas id="scene"></canvas><canvas id="diagram"></canvas><div id="cross" hidden></div></div>
-<header><span class="brand" dir="ltr">CHIDO / SCAN</span><div class="row"><button id="settings" hidden>تنظیمات</button><a class="btn" href="../website/">بازگشت</a></div></header>
-<div class="overlay" id="start"><section class="panel dialog"><h1>تست برداشت سه‌کنج</h1><p>در یک نقطه ثابت بایستید و گوشی را عمودی نگه دارید. کنج روبرو، انتهای دیوار راست و انتهای دیوار چپ را با چرخاندن گوشی نشانه بگیرید. پس از تعیین اندازه‌ها تصویر روی کف و دیوارها پروجکت می‌شود.</p><div class="row"><button id="openCamera" class="primary">شروع با دوربین</button><button id="demo">تست شبیه‌ساز</button></div><p id="startError" role="alert" hidden></p></section></div>
+<header><span class="brand" dir="ltr">CHIDO / SCAN</span><div class="row"><button id="settings" hidden>تنظیمات</button><a class="btn" id="backScanner" href="../website/">بازگشت</a></div></header>
+<div class="overlay" id="start"><section class="panel dialog"><h1>تست برداشت سه‌کنج</h1><p>در یک نقطه ثابت بایستید و گوشی را عمودی نگه دارید. کنج روبرو، انتهای دیوار راست و انتهای دیوار چپ را با چرخاندن گوشی نشانه بگیرید. پس از تعیین اندازه‌ها تصویر روی کف و دیوارها پروجکت می‌شود.</p><div class="row"><button id="openCamera" class="primary">شروع با دوربین</button></div><p id="startError" role="alert" hidden></p></section></div>
 <div id="bottom" hidden>
   <div class="panel" id="advanced" hidden>
     <div class="row"><strong>اصلاح دستی کالیبراسیون</strong><button id="closeSettings" class="small">بستن</button></div>
@@ -37,7 +37,8 @@
 <script type="module">
 import * as THREE from '../vendor/three.module.js';
 const $=id=>document.getElementById(id), rad=THREE.MathUtils.degToRad, deg=THREE.MathUtils.radToDeg, clamp=THREE.MathUtils.clamp;
-const state={source:'demo',mode:'mark',step:0,manual:false,gyro:false,roomH:2.8,roomW:4,roomL:5,known:{h:false,r:false,l:false},rays:[],yawOffset:0,yawTrim:0,pitchTrim:0,projecting:false,painted:false,fov:65,lensCalibrated:false};
+const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window;
+const state={source:'camera',mode:'mark',step:0,manual:false,gyro:false,roomH:2.8,roomW:4,roomL:5,known:{h:false,r:false,l:false},rays:[],yawOffset:0,yawTrim:0,pitchTrim:0,projecting:false,painted:false,fov:65,lensCalibrated:false};
 const marks=[{text:'نشانه را روی کنج روبرو، محل اتصال کف و دو دیوار بگذارید.',button:'ثبت کنج کف'},{text:'گوشی را بالا ببرید و همان خط عمودی را در محل اتصال به سقف نشانه بگیرید. جای گوشی را تغییر ندهید.',button:'↑ ثبت کنج سقف',key:'h'},{text:'گوشی را به سمت راست بچرخانید و انتهای پایینی دیوار راست را نشانه بگیرید.',button:'→ ثبت انتهای راست',key:'r'},{text:'گوشی را به سمت چپ بچرخانید و انتهای پایینی دیوار چپ را نشانه بگیرید.',button:'← ثبت انتهای چپ',key:'l'}];
 const dimKeys={h:{prop:'roomH',title:'↑ ارتفاع کنج روبرو',id:'dimH'},r:{prop:'roomW',title:'→ طول دیوار راست',id:'dimR'},l:{prop:'roomL',title:'← طول دیوار چپ',id:'dimL'}};
 const video=$('video'), canvas=$('scene'), diagram=$('diagram'),ctx=diagram.getContext('2d');
@@ -46,8 +47,10 @@ try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});}catch(
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(state.fov,1,.03,100), previewCamera=new THREE.PerspectiveCamera(state.fov,1,.03,100);
 const light=new THREE.HemisphereLight(0xffffff,0x738078,2);scene.add(light);const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(3,6,4);scene.add(sun);
 const furnitureGroup=new THREE.Group();scene.add(furnitureGroup);furnitureGroup.visible=false;
-const bakeScene=new THREE.Scene(), bakeCam=new THREE.Camera(), bakeTarget=new THREE.WebGLRenderTarget(2048,2048,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false});
+const atlasSize=Math.min(renderer.capabilities.maxTextureSize, navigator.deviceMemory&&navigator.deviceMemory<=4?3072:4096);
+const bakeScene=new THREE.Scene(), bakeCam=new THREE.Camera(), bakeTarget=new THREE.WebGLRenderTarget(atlasSize,atlasSize,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false});
 bakeTarget.texture.generateMipmaps=false;
+let lastMarkFrame=null,exporting=false;
 let roomMesh,bakeMesh,bakeMaterial,sourceTex,stream,sourceAspect=1,roomBasis=new THREE.Quaternion(),rawPose=new THREE.Quaternion(),lastPose=new THREE.Quaternion(),gyroSeen=false,lastEvent=0,gyroSpeed=0,manualYaw=0,manualPitch=0,measureResolve=null,measureKey=null,editDim=false,samplePending=null,previewYaw=0,previewPitch=0,selected=null,selectionBox=null,touch=null;
 const viewProjection=new THREE.Matrix4(),worldY=new THREE.Vector3(0,1,0),worldX=new THREE.Vector3(1,0,0),worldZ=new THREE.Vector3(0,0,1),qDevice=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),qScreen=new THREE.Quaternion(),euler=new THREE.Euler();
 const vec=(a)=>new THREE.Vector3(...a);
@@ -78,7 +81,7 @@ function rebuild(){
  uniform sampler2D image;uniform mat4 pv;uniform vec3 cam;uniform float screenAspect;uniform float sourceAspect;varying vec3 world;varying vec3 norm;
  void main(){float facing=dot(normalize(norm),normalize(cam-world));if(facing<.12)discard;vec4 clip=pv*vec4(world,1.);if(clip.w<=0.)discard;vec3 ndc=clip.xyz/clip.w;if(any(greaterThan(abs(ndc),vec3(1.))))discard;vec2 v=ndc.xy*.5+.5;
  if(sourceAspect>screenAspect)v.x=(v.x-.5)*screenAspect/sourceAspect+.5;else v.y=(v.y-.5)*sourceAspect/screenAspect+.5;
- float w=smoothstep(0.,.14,1.-abs(ndc.x))*smoothstep(0.,.14,1.-abs(ndc.y))*smoothstep(.12,.7,facing)*.42;
+ float w=smoothstep(0.,.14,1.-abs(ndc.x))*smoothstep(0.,.14,1.-abs(ndc.y))*smoothstep(.12,.7,facing)*.86;
  if(w<.008)discard;gl_FragColor=vec4(texture2D(image,v).rgb,w);}
  `,transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide});
  bakeMesh=new THREE.Mesh(g.clone(),bakeMaterial);bakeMesh.frustumCulled=false;bakeScene.add(bakeMesh);erase();
@@ -120,43 +123,42 @@ function showStep(){
  if(state.mode==='lens')$('instruction').textContent='کنج پایینی روبرو را از مرکز تصویر دور کنید (حدود یک‌سوم تصویر) و روی همان کنج واقعی لمس کنید.';
  if(state.mode==='preview')$('instruction').textContent='نتیجه از موقعیت برداشت. با کشیدن فضای خالی، جهت دید را بچرخانید؛ حرکت آزاد دوربین فعال نیست.';
  $('calibrateRow').hidden=state.mode!=='ready'||state.projecting||state.lensCalibrated||state.source!=='camera';$('project').textContent=state.projecting?'پایان برداشت':'شروع پروجکشن';$('project').disabled=state.source==='camera'&&(!sourceTex||!video.videoWidth);$('preview').disabled=!roomMesh;
- flag(state.source==='demo'?'شبیه‌ساز — برداشت واقعی نیست':state.gyro?'سنسور جهت گوشی · یک موقعیت ثابت':'کالیبراسیون دستی · بدون ردیابی حرکت');
+ flag(state.gyro?'سنسور جهت گوشی · یک موقعیت ثابت':'کالیبراسیون دستی · بدون ردیابی حرکت');
  syncControls();
 }
 async function startCamera(){
- $('openCamera').disabled=true;$('startError').hidden=true;
+ $('openCamera').disabled=true;$('openCamera').textContent='در حال باز کردن دوربین…';$('startError').hidden=true;
  // Permission requests are initiated in the gesture handler.
  const wantGyro=requestGyro();
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('دسترسی به دوربین نیازمند HTTPS است.');
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  const track=stream.getVideoTracks()[0];if(track?.getCapabilities?.().focusMode?.includes('continuous'))void track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
   video.srcObject=stream;await video.play();video.hidden=false;sourceTex=new THREE.VideoTexture(video);sourceTex.minFilter=sourceTex.magFilter=THREE.LinearFilter;sourceAspect=video.videoWidth/video.videoHeight;
   state.source='camera';state.gyro=await wantGyro;
   if(state.gyro&&!gyroSeen)await new Promise(r=>setTimeout(r,1100));
   state.gyro=state.gyro&&gyroSeen;state.manual=!state.gyro;state.step=0;state.mode='mark';showStep();
   if(state.manual)say('سنسور جهت گوشی در دسترس نیست؛ فعلاً اندازه‌ها را دستی وارد کنید. پروجکشن با چرخش واقعی گوشی همگام نخواهد شد.');
  }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());video.hidden=true;video.srcObject=null;$('startError').hidden=false;$('startError').textContent='باز کردن دوربین ناموفق بود: '+e.message;}
- finally{$('openCamera').disabled=false;}
-}
-function demoSource(){
- const c=document.createElement('canvas');c.width=1280;c.height=720;const p=c.getContext('2d');
- p.fillStyle='#ded9cf';p.fillRect(0,0,640,540);p.fillStyle='#b7c2bf';p.fillRect(640,0,640,540);p.fillStyle='#9e876c';p.fillRect(0,540,1280,180);
- p.strokeStyle='#675d51';p.lineWidth=5;p.beginPath();p.moveTo(640,0);p.lineTo(640,540);p.lineTo(0,650);p.moveTo(640,540);p.lineTo(1280,650);p.stroke();
- p.fillStyle='#edf4f7';p.fillRect(880,120,240,280);p.strokeRect(880,120,240,280);
- sourceTex=new THREE.CanvasTexture(c);sourceAspect=c.width/c.height;canvas.style.backgroundImage='url('+c.toDataURL()+')';canvas.style.backgroundSize='cover';canvas.style.backgroundPosition='center';state.source='demo';state.manual=true;state.gyro=false;state.mode='mark';state.step=0;showStep();
+ finally{$('openCamera').disabled=false;$('openCamera').textContent='شروع با دوربین';}
 }
 function measurement(key,editing=false){measureKey=key;editDim=editing;const d=dimKeys[key];$('measureTitle').textContent=d.title;$('measureHelp').textContent='اندازه واقعی همین خط را به متر وارد کنید.';$('measureValue').value=state[d.prop];$('measure').hidden=false;$('measureValue').focus();$('measureValue').select();}
 $('measureForm').addEventListener('submit',e=>{e.preventDefault();const value=Number($('measureValue').value);if(!Number.isFinite(value)||value<.1||value>30)return;const key=measureKey;state[dimKeys[key].prop]=value;state.known[key]=true;$('measure').hidden=true;measureKey=null;
- if(editDim){finishGeometry();return;}
+ if(editDim){finishGeometry(false);return;}
  if(!state.manual&&samplePending)state.rays[state.step]=samplePending;samplePending=null;
- if(state.step===(state.manual?2:3))finishGeometry();else{state.step++;showStep();}
+ if(state.step===(state.manual?2:3))finishGeometry(true);else{state.step++;showStep();}
 });
-$('cancelMeasure').onclick=()=>{$('measure').hidden=true;measureKey=null;samplePending=null;};
+$('cancelMeasure').onclick=()=>{$('measure').hidden=true;measureKey=null;samplePending=null;lastMarkFrame=null;};
 function currentRay(){return new THREE.Vector3(0,0,-1).applyQuaternion(rawPose).normalize().toArray();}
 $('mark').onclick=()=>{say();if(state.manual){measurement(['h','r','l'][state.step]);return;}if(!gyroSeen||performance.now()-lastEvent>10000){say('داده سنسور جهت قطع شده است. دوباره گوشی را حرکت دهید یا حالت دستی را انتخاب کنید.');return;}if(gyroSpeed*Math.exp(-Math.max(0,performance.now()-lastEvent)/250)>35){say('گوشی را لحظه‌ای ثابت نگه دارید.');return;}
- const ray=currentRay();if(state.step===0){state.rays[0]=ray;state.step=1;showStep();}else{samplePending=ray;measurement(marks[state.step].key);}
+ const ray=currentRay();
+ if(state.step===3&&video.readyState>=2&&video.videoWidth){
+  const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);
+  lastMarkFrame={canvas:c,pose:rawPose.clone()};
+ }
+ if(state.step===0){state.rays[0]=ray;state.step=1;showStep();}else{samplePending=ray;measurement(marks[state.step].key);}
 };
-$('backStep').onclick=()=>{if(state.step>0){state.step--;if(!state.manual)state.rays.length=state.step;showStep();say();}};
+$('backStep').onclick=()=>{lastMarkFrame=null;if(state.step>0){state.step--;if(!state.manual)state.rays.length=state.step;showStep();say();}};
 $('manual').onclick=()=>{state.manual=true;state.step=0;state.rays=[];say('اندازه‌ها را وارد کنید؛ سپس خطوط را دستی تراز کنید.');showStep();};
 for(const [key,d] of Object.entries(dimKeys))$(d.id).onclick=()=>{if(state.mode==='ready'&&!state.projecting){if(state.painted&&!confirm('با تغییر اندازه، تکسچر قبلی پاک می‌شود. ادامه می‌دهید؟'))return;measurement(key,true);}};
 // Fixed optical centre, gravity-aligned directional rays; solve translation and yaw
@@ -179,7 +181,7 @@ function solveRoomPose(rays,W,L,H){
  for(const step of [.2,.02]){const centre=best.theta;for(let i=-12;i<=12;i++)check(centre+i*step*Math.PI/180);}
  return best;
 }
-function finishGeometry(){
+function finishGeometry(autoStart=false){
  state.projecting=false;state.lensCalibrated=false;rebuild();
  let solved=null;if(!state.manual)solved=solveRoomPose(state.rays,state.roomW,state.roomL,state.roomH);
  state.yawTrim=state.pitchTrim=0;setFov(state.fov);
@@ -189,7 +191,18 @@ function finishGeometry(){
  }else{
   manualPose();say(state.manual?'ابعاد ثبت شد. خطوط را با تصویر تطبیق دهید.':'نشانه‌ها با ابعاد واردشده سازگار نبودند؛ موقعیت تقریبی است. از تنظیمات اصلاح کنید یا برداشت را از نو شروع کنید.');
  }
- state.mode='ready';showStep();$('advanced').hidden=!state.manual; 
+ state.mode='ready';
+ if(autoStart&&solved&&deg(solved.maxError)<12&&state.source==='camera'&&state.gyro){
+  // First bake the exact camera frame/orientation sampled when the final point was marked.
+  if(lastMarkFrame&&bakeMaterial){
+   const tex=new THREE.CanvasTexture(lastMarkFrame.canvas);const saved=camera.quaternion.clone();
+   camera.quaternion.copy(roomBasis).multiply(lastMarkFrame.pose);camera.updateMatrixWorld();
+   bakeFrame(tex,lastMarkFrame.canvas.width/lastMarkFrame.canvas.height);
+   camera.quaternion.copy(saved);camera.updateMatrixWorld();tex.dispose();lastMarkFrame=null;
+  }
+  state.projecting=true;say('برداشت از آخرین نشانه آغاز شد. گوشی را در همان موقعیت آرام بچرخانید.');
+ }else{lastMarkFrame=null;}
+ showStep();$('advanced').hidden=!state.manual; 
 }
 function projected(point,activeCamera,directionOnly=false){
  const p=point.clone();if(directionOnly)p.add(activeCamera.position);
@@ -247,16 +260,53 @@ $('project').onclick=()=>{
  if(state.source==='camera'&&state.gyro&&performance.now()-lastEvent>10000){say('داده سنسور جهت در دسترس نیست. پروجکشن شروع نشد.');return;}
  state.projecting=!state.projecting;$('advanced').hidden=true;say(state.projecting&&!state.gyro&&state.source==='camera'?'حالت دستی است؛ جهت مجازی با کشیدن صفحه تنظیم می‌شود.':'');showStep();
 };
-$('restart').onclick=()=>{if(state.painted&&!confirm('برداشت و تکسچر فعلی پاک می‌شوند. ادامه می‌دهید؟'))return;state.projecting=false;erase();state.mode='mark';state.step=0;state.rays=[];state.known={h:false,r:false,l:false};state.manual=!state.gyro;state.yawTrim=state.pitchTrim=0;roomBasis.identity();$('advanced').hidden=true;showStep();say();};
+$('restart').onclick=()=>{if(state.painted&&!confirm('برداشت و تکسچر فعلی پاک می‌شوند. ادامه می‌دهید؟'))return;state.projecting=false;erase();state.mode='mark';state.step=0;state.rays=[];lastMarkFrame=null;state.known={h:false,r:false,l:false};state.manual=!state.gyro;state.yawTrim=state.pitchTrim=0;roomBasis.identity();$('advanced').hidden=true;showStep();say();};
 $('clear').onclick=()=>{state.projecting=false;erase();showStep();say('تکسچر پاک شد.');};
+function bakeFrame(texture,aspect){
+ camera.updateMatrixWorld();viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+ const u=bakeMaterial.uniforms;u.image.value=texture;u.pv.value.copy(viewProjection);u.cam.value.copy(camera.position);u.screenAspect.value=camera.aspect;u.sourceAspect.value=aspect;
+ const prev=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(bakeTarget);renderer.render(bakeScene,bakeCam);renderer.setRenderTarget(null);renderer.autoClear=prev;state.painted=true;
+}
+async function exportProjection(){
+ if(exporting)return;
+ if(!state.painted){say('برای نمایش نتیجه ابتدا بخشی از کف یا دیوار را برداشت کنید.');return;}
+ exporting=true;state.projecting=false;$('preview').disabled=true;$('project').disabled=true;showStep();$('preview').disabled=true;$('project').disabled=true;
+ say('در حال آماده‌سازی تکسچر برای محیط اصلی چیدو…');
+ try{
+  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  const n=atlasSize,raw=new Uint8Array(n*n*4),out=document.createElement('canvas');out.width=out.height=n;
+  renderer.readRenderTargetPixels(bakeTarget,0,0,n,n,raw);
+  const ctx=out.getContext('2d'),im=ctx.createImageData(n,n),d=im.data;
+  for(let y=0;y<n;y++){let a=(n-1-y)*n*4,b=y*n*4;for(let x=0;x<n;x++,a+=4,b+=4){
+   const missing=1-raw[a+3]/255;
+   d[b]=raw[a]+54*missing;d[b+1]=raw[a+1]+64*missing;d[b+2]=raw[a+2]+59*missing;d[b+3]=255;
+  }}ctx.putImageData(im,0,0);
+  let atlas=out.toDataURL('image/webp',.92),size=n;
+  for(let tries=0;atlas.length>1800000&&tries<4;tries++){
+   if(tries===0)atlas=out.toDataURL('image/webp',.80);
+   else{size=Math.max(1536,Math.round(size*.8));const resized=document.createElement('canvas');resized.width=resized.height=size;resized.getContext('2d').drawImage(out,0,0,size,size);atlas=resized.toDataURL('image/jpeg',.86);}
+  }
+  if(atlas.length>2200000||!/^data:image\/(?:webp|jpeg|png);base64,/.test(atlas))throw Error('حجم تکسچر بیش از حد است؛ دوباره برداشت کنید.');
+  window.parent.postMessage({type:'CHIDO_PROJECTION_RESULT',payload:{version:1,width:state.roomW,depth:state.roomL,height:state.roomH,atlas,atlasSize:size,camera:camera.position.toArray(),fov:state.fov}},location.origin);
+  if(stream)stream.getTracks().forEach(t=>t.stop());renderer.setAnimationLoop?.(null);
+ }catch(e){exporting=false;showStep();say('انتقال نتیجه انجام نشد: '+e.message);}
+}
 $('preview').onclick=()=>{
+ if(embedded){void exportProjection();return;}
+ if(!state.painted){say('ابتدا برداشت را شروع کنید.');return;}
  state.projecting=false;state.mode='preview';previewCamera.position.copy(camera.position);
  // Inspect the same optical centre; default view faces the measured corner.
  previewCamera.lookAt(0,state.roomH*.45,0);const e=new THREE.Euler().setFromQuaternion(previewCamera.quaternion,'YXZ');previewYaw=e.y;previewPitch=e.x;
  roomMesh.material.uniforms.preview.value=1;furnitureGroup.visible=true;video.hidden=true;canvas.style.backgroundImage='none';scene.background=new THREE.Color(0x29352f);$('advanced').hidden=true;showStep();say();
 };
-$('returnScan').onclick=()=>{state.mode='ready';roomMesh.material.uniforms.preview.value=0;furnitureGroup.visible=false;if(selectionBox)selectionBox.visible=false;video.hidden=state.source!=='camera';if(state.source==='demo'&&sourceTex?.image?.toDataURL)canvas.style.backgroundImage='url('+sourceTex.image.toDataURL()+')';scene.background=null;showStep();say();};
-$('openCamera').onclick=startCamera;$('demo').onclick=demoSource;
+$('returnScan').onclick=()=>{state.mode='ready';roomMesh.material.uniforms.preview.value=0;furnitureGroup.visible=false;if(selectionBox)selectionBox.visible=false;video.hidden=state.source!=='camera';scene.background=null;showStep();say();};
+$('openCamera').onclick=startCamera;
+ if(embedded)$('backScanner').hidden=true;
+$('backScanner').onclick=e=>{if(embedded){e.preventDefault();if(stream)stream.getTracks().forEach(t=>t.stop());window.parent.postMessage({type:'CHIDO_PROJECTION_CLOSE'},location.origin);}};
+ // On browsers that do not require a fresh user gesture, request the camera straight away.
+ // iOS may require a tap to authorize DeviceOrientation, so retain only the permission fallback.
+ if(typeof window.DeviceOrientationEvent?.requestPermission!=='function')void startCamera();
+ 
 window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());window.removeEventListener('deviceorientation',orientation);});
     const FURNITURE_META = {
       sofa:    { name: 'مبل ۳ نفره',   w: 2.2,  d: 0.9,  h: 0.85 },
@@ -355,12 +405,10 @@ let lastBake=0,lastVideoTime=-1;
 function animate(t){
  requestAnimationFrame(animate);
  if(state.mode!=='preview')updatePose();
- if(state.projecting&&state.mode==='ready'&&bakeMaterial&&sourceTex&&t-lastBake>=100){
-  const still=!state.gyro||(performance.now()-lastEvent<10000&&gyroSpeed*Math.exp(-Math.max(0,performance.now()-lastEvent)/250)<30);
-  const fresh=state.source==='demo'||(video.readyState>=2&&video.currentTime!==lastVideoTime);
-  if(still&&fresh){lastBake=t;lastVideoTime=video.currentTime;camera.updateMatrixWorld();viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-   const u=bakeMaterial.uniforms;u.image.value=sourceTex;u.pv.value.copy(viewProjection);u.cam.value.copy(camera.position);u.screenAspect.value=camera.aspect;u.sourceAspect.value=state.source==='camera'&&video.videoHeight?video.videoWidth/video.videoHeight:sourceAspect;
-   const prev=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(bakeTarget);renderer.render(bakeScene,bakeCam);renderer.setRenderTarget(null);renderer.autoClear=prev;state.painted=true;
+ if(state.projecting&&state.mode==='ready'&&bakeMaterial&&sourceTex&&t-lastBake>=175){
+  const still=!state.gyro||(performance.now()-lastEvent<10000&&gyroSpeed*Math.exp(-Math.max(0,performance.now()-lastEvent)/250)<15);
+  const fresh=video.readyState>=2&&video.currentTime!==lastVideoTime;
+  if(still&&fresh){lastBake=t;lastVideoTime=video.currentTime;bakeFrame(sourceTex,state.source==='camera'&&video.videoHeight?video.videoWidth/video.videoHeight:sourceAspect);
   }
  }
  renderer.setClearColor(0,0);if(state.mode==='preview'){previewCamera.updateMatrixWorld();if(selectionBox)selectionBox.visible=true;renderer.render(scene,previewCamera);}else renderer.render(scene,camera);guides();

@@ -3,7 +3,7 @@ import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneController
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261217pick3';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer} from './architecture.js?v=20261211showroom2';
+import {ArchitectureLayer,projectedRoomData} from './architecture.js?v=20261220scan1';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261211showroom2';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
@@ -247,8 +247,19 @@ void main(){
   this.flushRoomGeometry();this.syncSpatial();this.cancelGesture();this.setGuides();this.floorNet.visible=false;
   this.resize();this.fitVirtual();this.renderer.setAnimationLoop((time,frame)=>this.frame(time,frame));this.drawVirtualFrame();return true;
  }
+ applyProjectedRoom(raw){
+  const data=projectedRoomData(raw);if(!data||this.session||this.renderer.xr.isPresenting)return false;
+  if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;
+  this.model.origin.set(0,0,0);this.model.heightOffset=0;this.model.anchorYaw=0;this.model.layoutOffset.set(0,0,0);this.model.layoutYaw=0;this.model.correction=1;this.model.actualLength=null;this.model.a.set(0,0,0);this.model.b.set(2,0,0);this.model.locked=true;
+  this.measureTool.setCorrection(1);this.syncSpatial();this.effects?.setRoomSun(null,null);this.architecture.restore(data);this.roomVisible=true;this.architecture.group.visible=true;this.whiteFloor.visible=false;this.virtualGrid.visible=false;this.floorNet.visible=false;this.changed();return true;
+ }
  fitVirtual(){
   if(!this.virtualMode)return;
+  const scanView=this.architecture?.data?.scanProjection?.view;
+  if(scanView&&Array.isArray(scanView.position)&&scanView.position.length===3&&Array.isArray(scanView.target)&&scanView.target.length===3&&[...scanView.position,...scanView.target,scanView.fov].every(Number.isFinite)&&scanView.fov>=25&&scanView.fov<=130){
+   this.root.updateWorldMatrix(true,true);this.camera.position.copy(this.root.localToWorld(new THREE.Vector3().fromArray(scanView.position)));this.virtualTarget.copy(this.root.localToWorld(new THREE.Vector3().fromArray(scanView.target)));
+   this.camera.fov=scanView.fov;this.camera.far=150;this.camera.updateProjectionMatrix();this.camera.lookAt(this.virtualTarget);this.camera.updateMatrixWorld(true);this.drawVirtualFrame();return;
+  }
   this.root.updateWorldMatrix(true,true);
   const bounds=new THREE.Box3();for(const item of this.items)if(item.visible)bounds.expandByObject(item);
   if(this.roomVisible&&this.architecture?.group&&this.architecture.data.floor.length)bounds.expandByObject(this.architecture.group);

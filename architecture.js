@@ -6,6 +6,20 @@ import {geminiFloorMaterial,geminiConsoleMaterial,makeGeminiTVScreenMaterial,set
 
 const axis=new THREE.Vector3(0,1,0);
 const point=(x,z)=>new THREE.Vector3(x,.012,z);
+
+export function projectedRoomData(raw){
+ if(!raw||raw.version!==1)return null;
+ const {width:w,depth:d,height:h,atlas,atlasSize,camera,fov}=raw;
+ if(![w,d,h,fov,atlasSize].every(Number.isFinite)||[w,d,h].some(v=>v<.1||v>30)||fov<25||fov>130||atlasSize<1||atlasSize>4096||
+    typeof atlas!=='string'||atlas.length>2200000||!/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(atlas)||
+    !Array.isArray(camera)||camera.length!==3||!camera.every(Number.isFinite)||camera.some(v=>Math.abs(v)>60))return null;
+ const x=w/2,z=d/2;
+ const floor=[{x:-x,z:-z},{x:x,z:-z},{x:x,z:z},{x:-x,z:z}];
+ const walls=[{id:'scan-right',x1:-x,z1:-z,x2:x,z2:-z,height:h,thickness:.02},{id:'scan-left',x1:-x,z1:z,x2:-x,z2:-z,height:h,thickness:.02}];
+ return {floor,walls,windows:[],floorMaterial:'ceramic-cream',wallMaterial:'wall-ivory',
+  scanProjection:{version:1,width:w,depth:d,height:h,atlas,atlasSize,view:{position:[camera[0]-x,camera[1],camera[2]-z],target:[-x,h*.45,-z],fov}}};
+}
+
 export class ArchitectureLayer {
  constructor(root,changed){
   this.root=root;this.changed=changed;this.group=new THREE.Group();this.group.name='Chido architecture';root.add(this.group);
@@ -15,7 +29,7 @@ export class ArchitectureLayer {
   this.handles=[];this.serial=0;this.reflectionAllowed=true;this.refresh();
  }
  attachRenderer(renderer,scene){this.reflection=new FloorReflection(renderer,scene);this.refresh();}
- setReflectionAllowed(value){const enabled=!!value;if(this.reflectionAllowed===enabled)return;this.reflectionAllowed=enabled;this.reflection?.detach();if(enabled&&this.floorMesh&&floorFinish(this.data.floorMaterial).kind==='ceramic')this.reflection?.attach(this.floorMesh,this.group);}
+ setReflectionAllowed(value){const enabled=!!value;if(this.reflectionAllowed===enabled)return;this.reflectionAllowed=enabled;this.reflection?.detach();if(enabled&&this.floorMesh&&!this.floorMesh.userData.scanProjection&&floorFinish(this.data.floorMaterial).kind==='ceramic')this.reflection?.attach(this.floorMesh,this.group);}
  snapshot(){return structuredClone(this.data);}
  restore(data){
   if(!validArchitecture(data))return;
@@ -102,7 +116,7 @@ export class ArchitectureLayer {
  }
  setSelectedFinish(id){
   const selected=this.selectedRef;if(!selected)return false;
-  if(selected.kind==='floor'&&FLOOR_FINISHES.some(x=>x.id===id))this.data.floorMaterial=id;
+  if(selected.kind==='floor'&&FLOOR_FINISHES.some(x=>x.id===id)){this.data.floorMaterial=id;if(this.data.scanProjection)this.data.scanProjection.floorDisabled=true;}
   else if(selected.kind==='wall'&&WALL_FINISHES.some(x=>x.id===id)){
    const w=this.data.walls.find(w=>w.id===selected.id);if(!w)return false;w.material=id;
   }else return false;
@@ -320,15 +334,39 @@ export class ArchitectureLayer {
   group.userData.archKind='tv';group.userData.archId=feature.id;
   container.add(group);
  }
- refresh(){
+  scanAtlas(){
+   const p=this.data.scanProjection,src=p?.atlas;
+   const valid=!!p&&p.version===1&&[p.width,p.depth,p.height,p.atlasSize].every(Number.isFinite)&&[p.width,p.depth,p.height].every(v=>v>=.1&&v<=30)&&p.atlasSize>0&&p.atlasSize<=4096&&typeof src==='string'&&src.length<=2200000&&/^data:image\/(?:webp|jpeg|png);base64,/.test(src);
+   if(!valid||src!==this.scanAtlasSrc){
+    this.scanAtlasTexture?.dispose();this.scanAtlasTexture=null;this.scanAtlasSrc=null;
+    if(valid){this.scanAtlasSrc=src;const tex=new THREE.TextureLoader().load(src,undefined,undefined,()=>{console.warn('Scanned room texture decode failed');});tex.colorSpace=THREE.SRGBColorSpace;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;this.scanAtlasTexture=tex;}
+   }
+   return this.scanAtlasTexture;
+  }
+  scanSurface(quad,tx,ty,kind,id){
+   const [a,b,c,d]=quad,geo=new THREE.BufferGeometry(),lo=tx+.008,hi=tx+.492,bot=ty+.008,top=ty+.492;
+   geo.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));
+   geo.setAttribute('uv',new THREE.Float32BufferAttribute([lo,bot,hi,bot,hi,top,lo,bot,hi,top,lo,top],2));geo.computeVertexNormals();
+   const mat=new THREE.MeshBasicMaterial({map:this.scanAtlasTexture,side:THREE.DoubleSide,toneMapped:false});
+   const mesh=new THREE.Mesh(geo,mat);mesh.userData.archKind=kind;mesh.userData.archId=id;mesh.userData.scanProjection=true;return mesh;
+  }
+  refresh(){
   this.reflection?.detach();this.floorMesh=null;
   while(this.group.children.length){
    const object=this.group.children[0];this.group.remove(object);
    object.traverse(n=>{n.geometry?.dispose();const m=n.material;if(m)for(const a of Array.isArray(m)?m:[m])a.dispose();});
   }
   this.handles=[];
-  const floor=this.data.floor;
-  if(floor.length>=3&&validPolygon(floor)){
+   const floor=this.data.floor,scan=this.data.scanProjection,atlas=this.scanAtlas();
+   const sx=scan?.width/2,sz=scan?.depth/2,sh=scan?.height,eq=(a,b)=>Math.abs(a-b)<.002;
+   const scanFloor=atlas&&!scan.floorDisabled&&floor.length===4&&floor.every((p,i)=>eq(p.x,[-sx,sx,sx,-sx][i])&&eq(p.z,[-sz,-sz,sz,sz][i]));
+   if(scanFloor){
+    const surface=this.scanSurface([[-sx,-.008,sz],[sx,-.008,sz],[sx,-.008,-sz],[-sx,-.008,-sz]],0,0,'floor','floor');
+    surface.renderOrder=-2;this.group.add(surface);this.floorMesh=surface;
+    // Separate subtle shadow receiver, keeping photograph colours unlit.
+    const shadow=new THREE.Mesh(new THREE.PlaneGeometry(scan.width,scan.depth).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:.18,depthWrite:false}));
+    shadow.position.y=-.006;shadow.receiveShadow=true;shadow.renderOrder=-1;this.group.add(shadow);
+   }else if(floor.length>=3&&validPolygon(floor)){
    let geo,surface;
    if(this.data.designedRoom&&floor.length===4&&this.data.walls.length){
     // Gemini uses a solid 14cm floor slab with its texture over 0..1 UVs.
@@ -369,8 +407,14 @@ export class ArchitectureLayer {
   if(this.data.tvSettings){setGeminiTVChannel(this.data.tvSettings.channel||'nature');setGeminiTVOn(this.data.tvSettings.on!==false);}
   const frameMat=new THREE.MeshStandardMaterial({color:0x8d9799,roughness:.54,metalness:.32});
   for(const w of this.data.walls){
-   const len=wallLength(w);if(len<.1)continue;
-   const wallMat=finishMaterial(w.material||this.data.wallMaterial);
+    const len=wallLength(w);if(len<.1)continue;
+    if(atlas&&!w.material&&!this.data.windows.some(o=>o.hostId===w.id)&&eq(w.height,sh)){
+     let quad=null,tx=0;
+     if(w.id==='scan-right'&&eq(w.x1,-sx)&&eq(w.x2,sx)&&eq(w.z1,-sz)&&eq(w.z2,-sz))quad=[[-sx,0,-sz],[sx,0,-sz],[sx,sh,-sz],[-sx,sh,-sz]];
+     if(w.id==='scan-left'&&eq(w.x1,-sx)&&eq(w.x2,-sx)&&eq(w.z1,sz)&&eq(w.z2,-sz)){tx=.5;quad=[[-sx,0,sz],[-sx,0,-sz],[-sx,sh,-sz],[-sx,sh,sz]];}
+     if(quad){const group=new THREE.Group();group.userData.wallId=w.id;group.add(this.scanSurface(quad,tx,.5,'wall',w.id));this.group.add(group);continue;}
+    }
+    const wallMat=finishMaterial(w.material||this.data.wallMaterial);
    if(this.data.designedRoom){
     // Keep Gemini's procedural plaster normal/roughness. Opposing walls
     // have slightly different reflectance, as a real daylight interior does.
@@ -492,7 +536,7 @@ export class ArchitectureLayer {
    }
   }
   this.drawPreview();
-  if(this.reflectionAllowed&&this.floorMesh&&floorFinish(this.data.floorMaterial).kind==='ceramic')this.reflection?.attach(this.floorMesh,this.group);
+  if(this.reflectionAllowed&&this.floorMesh&&!this.floorMesh.userData.scanProjection&&floorFinish(this.data.floorMaterial).kind==='ceramic')this.reflection?.attach(this.floorMesh,this.group);
  }
  pickHandle(e,target,camera){
   if(!this.handles.length)return null;
@@ -526,5 +570,5 @@ export class ArchitectureLayer {
   if(next===win)return false;
   Object.assign(win,next);this.refresh();this.changed?.();return true;
  }
- dispose(){this.reflection?.dispose();this.reflection=null;this.root.remove(this.group);this.root.remove(this.previewGroup);this.data={floor:[],walls:[],windows:[]};}
+ dispose(){this.scanAtlasTexture?.dispose();this.scanAtlasTexture=null;this.scanAtlasSrc=null;this.reflection?.dispose();this.reflection=null;this.root.remove(this.group);this.root.remove(this.previewGroup);this.data={floor:[],walls:[],windows:[]};}
 }

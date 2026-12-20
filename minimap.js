@@ -126,6 +126,7 @@ export class LiveMiniMap{
  }
  syncRoomFields(){
   const s=this.getStudio(),p=s?.roomPlan;
+  const scan=s?.architecture?.data?.scanProjection;if(!p&&scan){this.panel.querySelector('[data-room-width]').value=num(scan.width);this.panel.querySelector('[data-room-depth]').value=num(scan.depth);}
   if(p){
    this.panel.querySelectorAll('[data-room-mode]').forEach(b=>b.classList.toggle('active',b.dataset.roomMode===(p.structureMode||'room')));
    this.panel.querySelector('[data-room-width]').value=num(p.w);
@@ -172,6 +173,7 @@ export class LiveMiniMap{
  }
  applyDimensions(){
   const s=this.getStudio();if(!s)return;
+  if(!s.roomPlan&&s.architecture?.data?.scanProjection&&!confirm('تغییر ابعاد، اتاق اسکن‌شده را به اتاق طراحی دستی تبدیل می‌کند. ادامه می‌دهید؟')){this.syncRoomFields();return;}
   const w=Number(this.panel.querySelector('[data-room-width]').value);
   const d=Number(this.panel.querySelector('[data-room-depth]').value);
   const next=s.roomPlan?sizedRoomPlan(s.roomPlan,w,d):sizedRoomPlan(defaultRoomPlan(),w,d);
@@ -433,7 +435,7 @@ export class LiveMiniMap{
  }
  render(){
   const studio=this.getStudio();if(!studio||!this.svg)return;
-  const state=studio.model,plan=studio.roomPlan;
+  const state=studio.model,plan=studio.roomPlan,scan=!plan&&studio.architecture?.data?.scanProjection?studio.architecture.data:null;
   const items=studio.items.filter(mesh=>mesh.visible!==false&&!mesh.userData.hidden).map(mesh=>{
    const pos=plan?{x:mesh.position.x,z:mesh.position.z}:studio.planPosition(mesh),k=plan?1:state.correction;
    const {index,product,asset,seats}=mesh.userData;
@@ -449,7 +451,7 @@ export class LiveMiniMap{
   this.planItems=items;
   const a=state.a,b=state.b;
   const lim=plan?[{x:-plan.w/2,z:-plan.d/2,w:0,d:0},{x:plan.w/2,z:plan.d/2,w:0,d:0}]:
-   [{x:a.x,z:a.z,w:0,d:0},{x:b.x,z:b.z,w:0,d:0},...items];
+   [...(!scan?[{x:a.x,z:a.z,w:0,d:0},{x:b.x,z:b.z,w:0,d:0}]:scan.floor.map(p=>({...p,w:0,d:0}))),...items];
   const minX=Math.min(...lim.map(v=>v.x-Math.max(v.w,v.d)*.7))-.75;
   const maxX=Math.max(...lim.map(v=>v.x+Math.max(v.w,v.d)*.7))+.75;
   const minZ=Math.min(...lim.map(v=>v.z-Math.max(v.w,v.d)*.7))-.75;
@@ -511,12 +513,19 @@ export class LiveMiniMap{
       '<text x="'+x0+'" y="'+(y0+(vertical?-length/2-20:-22))+'" font-size="15" fill="#3a4c48" text-anchor="middle" pointer-events="none">'+esc(spec.label)+'</text></g>';
    }
   }
+  if(scan){
+   const p=scan.scanProjection,x=-p.width*50,z=-p.depth*50;
+   architecture='<polygon points="'+scan.floor.map(p=>p.x*100+','+p.z*100).join(' ')+'" fill="url(#chido-plan-grid)" stroke="#a8b2a9" stroke-width="3"/>'+
+    scan.walls.map(w=>'<path d="M'+(w.x1*100)+' '+(w.z1*100)+'L'+(w.x2*100)+' '+(w.z2*100)+'" fill="none" stroke="#697477" stroke-width="20"/>').join('')+
+    '<text x="0" y="'+(z-36)+'" font-size="19" text-anchor="middle" fill="#495b55">'+num(p.width)+' m</text>'+
+    '<text x="'+(x-40)+'" y="0" font-size="19" text-anchor="middle" fill="#495b55" transform="rotate(-90 '+(x-40)+' 0)">'+num(p.depth)+' m</text>';
+  }
   if(this.drawingPoints.length){
    architecture+='<polyline points="'+this.drawingPoints.map(p=>p.x*100+','+p.z*100).join(' ')+'" fill="none" stroke="#0b9878" stroke-width="8" stroke-dasharray="10 4"/>'+
     this.drawingPoints.map(p=>'<circle cx="'+p.x*100+'" cy="'+p.z*100+'" r="12" fill="#0b9878"/>').join('');
   }
   const lengthAB=Math.hypot(a.x-b.x,a.z-b.z)/Math.max(.001,state.correction);
-  const marks=plan?'':'<path d="M'+a.x*100+' '+a.z*100+'L'+b.x*100+' '+b.z*100+'" stroke="#4b827c" stroke-width="2.5" stroke-dasharray="8 5"/>'+
+  const marks=plan||scan?'':'<path d="M'+a.x*100+' '+a.z*100+'L'+b.x*100+' '+b.z*100+'" stroke="#4b827c" stroke-width="2.5" stroke-dasharray="8 5"/>'+
     '<circle cx="'+a.x*100+'" cy="'+a.z*100+'" r="5" fill="#4b827c"/><circle cx="'+b.x*100+'" cy="'+b.z*100+'" r="5" fill="#4b827c"/>';
   const focus='<defs><filter id="plan-focus" x="-25%" y="-25%" width="150%" height="150%">'+
    '<feMorphology operator="dilate" radius="3" in="SourceAlpha" result="mask"/>'+
@@ -529,7 +538,7 @@ export class LiveMiniMap{
   }).join('');
   this.svg.innerHTML=gridPattern+'<rect x="'+left*100+'" y="'+top*100+'" width="'+width*100+'" height="'+height*100+'" fill="url(#chido-plan-grid)"/>'+grid+architecture+marks+objects;
   const measure=this.panel.querySelector('[data-map-measure]');
-  if(measure)measure.textContent=(plan?num(plan.w)+' × '+num(plan.d)+' متر · ':'A—B '+num(lengthAB)+' متر · ')+items.length.toLocaleString('fa-IR')+' مدل · '+Math.round(this.zoom*100)+'٪';
+  if(measure)measure.textContent=(plan?num(plan.w)+' × '+num(plan.d)+' متر · ':scan?num(scan.scanProjection.width)+' × '+num(scan.scanProjection.depth)+' متر · ':'A—B '+num(lengthAB)+' متر · ')+items.length.toLocaleString('fa-IR')+' مدل · '+Math.round(this.zoom*100)+'٪';
   const selected=studio.selected;
   const angle=selected?Math.round(Math.atan2(Math.sin(selected.rotation.y),Math.cos(selected.rotation.y))*180/Math.PI):0;
   this.angleInput.value=String(angle);this.angleInput.disabled=!selected;
