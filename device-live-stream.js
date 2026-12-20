@@ -1,6 +1,6 @@
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 export class DeviceLiveStream{
- constructor(getMember){this.getMember=getMember;this.socket=null;this.ready=false;this.epoch=0;this.retryAt=0;}
+ constructor(getMember,{onReady=()=>{},onSync=()=>{}}={}){this.getMember=getMember;this.onReady=onReady;this.onSync=onSync;this.socket=null;this.ready=false;this.epoch=0;this.retryAt=0;}
  async connect(client,request){
   if(this.socket||this.connecting||performance.now()<this.retryAt)return;
   this.connecting=true;const epoch=this.epoch,member=this.getMember();
@@ -13,7 +13,7 @@ export class DeviceLiveStream{
    const socket=new WebSocket(url);this.socket=socket;
    const timer=setTimeout(()=>{if(this.socket===socket&&!this.ready)socket.close();},10000);
    socket.onopen=()=>{if(epoch!==this.epoch){socket.close();return;}socket.send(JSON.stringify({client,request,device:record.device,payload:record.grant.payload,signature:record.grant.signature}));};
-   socket.onmessage=event=>{if(this.socket!==socket)return;try{if(JSON.parse(event.data).ready===true){this.ready=true;clearTimeout(timer);}}catch{}};
+   socket.onmessage=event=>{if(this.socket!==socket)return;try{const message=JSON.parse(event.data);if(message.ready===true){this.ready=true;clearTimeout(timer);this.onReady();}else if(message.event==='sync'&&this.ready)this.onSync(message.payload);}catch{}};
    socket.onerror=()=>socket.close();
    socket.onclose=()=>{clearTimeout(timer);if(this.socket===socket){this.socket=null;this.ready=false;this.retryAt=performance.now()+1000;}};
   }catch(error){this.retryAt=performance.now()+3000;console.warn('Device stream reconnecting',error);}

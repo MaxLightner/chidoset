@@ -1,7 +1,8 @@
-import {DirectLiveWatch} from './live-watch.js?v=20261219live9';
-import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261219live5';
-import {Studio} from './scene.js?v=20261219live9';
+import {DirectLiveWatch} from './live-watch.js?v=20261220live10';
+import {watchMarkup,renderWatchState} from './live-watch-ui.js?v=20261220live10';
+import {Studio} from './scene.js?v=20261220live10';
 import {supabase,getMembership} from './chido-cloud.js';
+import {setViewerCacheOwner} from './model-asset-cache.js?v=20261220live10';
 const $=selector=>document.querySelector(selector);
 const managerEmbed=new URLSearchParams(location.search).get('embed')==='company'&&window.parent!==window;
 if(managerEmbed){document.body.classList.add('manager-embedded');$('.viewer-header').hidden=true;$('#authStatus').textContent='در حال بررسی دسترسی مدیر مجموعه…';}
@@ -14,7 +15,7 @@ $('#viewerFov').oninput=event=>{
 $('#showHere').onclick=async()=>{if(!watch)return;const dialog=$('#watchDialog');dialog.append(watchStage);if(!dialog.open)dialog.showModal();studio.resize();await watch.start(member.user.id);};
 $('#closeWatch').onclick=()=>$('#watchDialog').close();
 $('#watchDialog').addEventListener('close',()=>{void watch?.stop();watchParent.insertBefore(watchStage,watchNext);studio?.resize();});
-$('#signOut').onclick=async()=>{await watch?.leave();watch?.destroy();studio?.destroy();await supabase.auth.signOut({scope:'local'});localStorage.removeItem('chido-site-role');sessionStorage.removeItem('chido-site-role');location.replace('login.html?retry=1');};
+$('#signOut').onclick=async()=>{await watch?.leave();watch?.destroy();studio?.destroy();setViewerCacheOwner(null);await supabase.auth.signOut({scope:'local'});localStorage.removeItem('chido-site-role');sessionStorage.removeItem('chido-site-role');location.replace('login.html?retry=1');};
 window.addEventListener('pagehide',event=>{if(event.persisted)return;watch?.destroy();studio?.destroy();});
 window.addEventListener('pageshow',event=>{if(event.persisted)void watch?.refresh();});
 try{
@@ -29,10 +30,11 @@ try{
   $('#viewerRoleLabel').textContent='پنل '+roleName;
   if(isManager)$('#watchRoleLabel').lastChild.textContent=' مانیتور مدیر مجموعه';
   $('#viewerShell').hidden=false;$('#authStatus').textContent='';
-  studio=new Studio($('#viewport'),()=>{});studio.events?.abort();studio.setPhotoMode(true);
+  setViewerCacheOwner(member);
+   studio=new Studio($('#viewport'),()=>{});studio.events?.abort();studio.setPhotoMode(true);
   $('#waitingOverlay').innerHTML=watchMarkup;
-  watch=new DirectLiveWatch(studio,{onState:state=>{renderWatchState($('#waitingOverlay'),state);$('#watchStatus').textContent=state.label;}});
-  $('#waitingOverlay [data-watch-retry]').onclick=()=>void watch.retry();
+  watch=new DirectLiveWatch(studio,{onState:state=>{renderWatchState($('#waitingOverlay'),state);if(watch?.sceneState&&watch.wanted&&['loading','model-error','camera','scanning','stale'].includes(state.phase))$('#waitingOverlay').hidden=true;$('#watchStatus').textContent=state.label;$('#retryModels').hidden=state.phase!=='model-error';}});
+  $('#waitingOverlay [data-watch-retry]').onclick=()=>void watch.retry();$('#retryModels').onclick=()=>void watch.retry();
   $('#showHere').disabled=false;
   await watch.register(member.user.id);
  }

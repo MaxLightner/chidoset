@@ -2,13 +2,13 @@ import {supabase,withLiveTimeout} from './chido-cloud.js';
 import {recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
 import {LiveViewCamera} from './live-view-camera.js?v=20261219live7';
-import {directAccountTopic} from './live-broadcast.js?v=20261219live5';
+import {directAccountTopic,mergeScenePacket} from './live-broadcast.js?v=20261220live10';
 const command=(client,action,request=null)=>withLiveTimeout(supabase.rpc('chido_direct_live',{p_role:'site',p_client:client,p_action:action,p_request:request,p_scene:null,p_camera:null})).then(({data,error})=>{if(error)throw error;return data;});
 export class DirectLiveWatch{
  constructor(studio,{onState=()=>{},onCamera=()=>{}}={}){
   Object.assign(this,{studio,onState,onCamera,clientId:crypto.randomUUID(),userId:null,registered:false,sessionId:null,fastChannel:null,busy:false,epoch:0,lastKey:null,camera:null,wanted:false,desiredRequest:null,stopId:null,snapshotSeq:-1});
   studio.scene.background?.set('#ffffff');studio.renderer.setClearColor('#ffffff',1);studio.setPhotoMode(true);
-  this.motion=new Map();
+  this.motion=new Map();this.transformSamples=new Map();this.sceneState=null;this.sceneParts=null;this.awaitingScene=true;this.lastSyncAt=0;
   this.viewerCamera=new LiveViewCamera(studio);
   this.cameraFrame=studio.onBeforeRender;
   this.motionFrame=(time,frame)=>{this.smoothTransforms(time);this.cameraFrame?.(time,frame);};
@@ -24,7 +24,7 @@ export class DirectLiveWatch{
  async register(userId){this.userId=userId;await this.refresh();}
  async start(userId){
   this.userId=userId;this.wanted=true;this.ended=false;this.desiredRequest=crypto.randomUUID();++this.epoch;
-  this.disconnect();this.sessionId=null;this.snapshotSeq=-1;
+  this.disconnect();this.sessionId=null;this.snapshotSeq=-1;this.sceneState=null;this.sceneParts=null;this.awaitingScene=true;this.transformSamples.clear();this.lastSyncAt=0;
   this.emit('approval','در حال ارسال درخواست نمایش','منتظر تأیید روی تبلت بمان.');
   await this.refresh();
  }
@@ -35,7 +35,7 @@ export class DirectLiveWatch{
  disconnect(){this.retireChannel();this.approvedHost=null;}
  connectApproved(host,request){
   if(this.approvedHost!==host||this.sessionId!==request){
-   this.disconnect();this.motion.clear();this.viewerCamera.reset();this.sessionId=request;this.approvedHost=host;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.camera=null;this.lastTransforms=null;this.snapshotSeq=-1;
+   this.disconnect();this.motion.clear();this.viewerCamera.reset();this.sessionId=request;this.approvedHost=host;this.lastSceneTimestamp=0;this.lastTransformTimestamp=0;this.lastLivePoseAt=0;this.camera=null;this.lastTransforms=null;this.snapshotSeq=-1;this.sceneState=null;this.sceneParts=null;this.transformSamples.clear();this.awaitingScene=true;this.lastSyncAt=0;
   }
   if(this.fastChannel||this.retiringChannel)return;
   const epoch=this.epoch;
@@ -45,7 +45,12 @@ export class DirectLiveWatch{
   channel.on('broadcast',{event:'pose'},m=>{if(current())this.applyCamera(m.payload);})
    .on('broadcast',{event:'transforms'},m=>{if(current())this.applyTransforms(m.payload);})
    .on('broadcast',{event:'scene'},m=>{if(current())this.applyScene(m.payload);})
-   .subscribe((status,err)=>{ if(!current())return; if(status==='SUBSCRIBED'){this.subscribed=true;void this.refresh();return;} if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){console.warn('Direct watch channel error',status,err);this.retireChannel();} });
+   .subscribe((status,err)=>{ if(!current())return; if(status==='SUBSCRIBED'){this.subscribed=true;this.awaitingScene=true;this.requestScene(true);return;} if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){console.warn('Direct watch channel error',status,err);this.retireChannel();} });
+ }
+ requestScene(force=false){
+  if(!this.subscribed||!this.fastChannel||!this.wanted||!this.sessionId)return;
+  const now=performance.now();if(!force&&now-this.lastSyncAt<1000)return;this.lastSyncAt=now;
+  void this.fastChannel.send({type:'broadcast',event:'sync',payload:{liveRequestId:this.sessionId,siteClientId:this.clientId}}).catch(error=>console.warn('Display resync unavailable',error));
  }
  async refresh(){
   if(!this.userId||this.busy||this.destroyed||navigator.onLine===false)return;
@@ -69,10 +74,8 @@ export class DirectLiveWatch{
     this.emit('approval',row.device_client?'در انتظار تأیید تبلت':'در انتظار ورود دستگاه فرستنده','روی دستگاه فرستنده «شروع نمایش» را بزن.');return;
    }
    this.ended=false;this.connectApproved(row.device_client,row.request_id);
-   if(row.snapshot_seq!==this.snapshotSeq){
-    this.snapshotSeq=row.snapshot_seq;if(row.scene_state)this.applyScene(row.scene_state);
-    if(row.camera_state)this.applyCamera(row.camera_state,false);
-   }
+   // Status checks control approval; the scene itself only arrives by Realtime.
+   if(this.awaitingScene||!this.lastLivePoseAt||performance.now()-this.lastLivePoseAt>2500)this.requestScene();
    this.progress();
   }catch(error){if(epoch===this.epoch){recordRuntimeError('direct-watch-read',error);if(this.wanted)this.emit(this.lastKey?'stale':'error','در انتظار اتصال؛ آخرین صحنه حفظ شد','همگام‌سازی خودکار ادامه پیدا می‌کند.');}}
   finally{this.busy=false;if(!this.destroyed&&epoch!==this.epoch)void this.refresh();}
@@ -84,10 +87,26 @@ export class DirectLiveWatch{
  applyScene(state){
   if(!this.acceptPublisher(state))return;
   if(Number(state.timestamp||0)<this.lastSceneTimestamp)return;
+  if(Number.isInteger(state.partCount)){
+   const {partIndex,partCount,chunk}=state;if(partCount<1||partCount>512||partIndex<0||partIndex>=partCount||typeof chunk!=='string')return;
+   const key=state.sceneRevision+':'+state.timestamp;
+   if(this.sceneParts?.key!==key)this.sceneParts={key,parts:new Map(),count:partCount};
+   const buffer=this.sceneParts;if(buffer.count!==partCount)return;buffer.parts.set(partIndex,chunk);
+   if(buffer.parts.size!==partCount)return;
+   try{state=JSON.parse(Array.from({length:partCount},(_,i)=>buffer.parts.get(i)).join(''));}catch{this.sceneParts=null;this.awaitingScene=true;this.requestScene();return;}
+   this.sceneParts=null;if(!this.acceptPublisher(state))return;
+  }
+  const merged=mergeScenePacket(this.sceneState,state);
+  if(!merged){this.awaitingScene=true;this.requestScene();return;}
+  const isPatch=!!state.changes,containsItems=!isPatch||Object.hasOwn(state.changes,'items');state=merged;
+  // Structural packets may cross newer movement packets; preserve the latest instance poses.
+  state={...state,items:(state.items||[]).map(item=>{const sample=this.transformSamples.get(item.id);return sample&&sample.item.index===item.index&&sample.timestamp>Number(state.timestamp)?{...item,...sample.item}:item;})};
+  this.sceneState=state;if(!isPatch)this.awaitingScene=false;
+  if(containsItems){const ids=new Set(state.items.map(item=>item.id));for(const id of this.transformSamples.keys())if(!ids.has(id))this.transformSamples.delete(id);}
   // Floor tracking can move continuously; it must not destroy/reload the same models.
   const key=JSON.stringify({items:state.items?.map(({position,rotation,hidden,...item})=>item),cloudProducts:state.cloudProducts,liveMaterials:state.liveMaterials,architecture:state.architecture,whiteFloor:state.whiteFloor});
   if(key===this.lastKey){
-   this.applyTransforms(state);
+   if(containsItems)this.applyTransforms(state);
    this.lastSceneTimestamp=Math.max(this.lastSceneTimestamp||0,Number(state.timestamp||0));
    if(state.spatial){this.studio.model.restore(state.spatial);this.studio.syncSpatial();}
    if(Number(state.timestamp||0)>=Number(this.camera?.timestamp||0)&&Array.isArray(state.floorPose)&&state.floorPose.length===16&&state.floorPose.every(Number.isFinite)){const frame=this.studio.floorFrame;frame.matrix.fromArray(state.floorPose).decompose(frame.position,frame.quaternion,frame.scale);frame.updateMatrixWorld(true);}
@@ -96,7 +115,9 @@ export class DirectLiveWatch{
   }
   this.lastSceneTimestamp=Number(state.timestamp||0);this.lastKey=key;const revision=(this.sceneRevision||0)+1;this.sceneRevision=revision;
   this.studio.syncLiveState(Number(state.timestamp||0)<Number(this.camera?.timestamp||0)?{...state,floorPose:this.camera.floorPose}:state);this.studio.setPhotoMode(true);this.studio.scene.background?.set('#ffffff');this.loadStarted=Date.now();
-  if(this.lastTransforms&&Number(this.lastTransforms.timestamp)>=Number(state.timestamp||0))this.applyTransforms(this.lastTransforms,true);
+  if(containsItems)for(const item of state.items){const prior=this.transformSamples.get(item.id);if(!prior||prior.timestamp<=Number(state.timestamp))this.transformSamples.set(item.id,{item:{id:item.id,index:item.index,position:item.position,rotation:item.rotation,hidden:item.hidden},timestamp:Number(state.timestamp)});}
+  const newer=[...this.transformSamples.values()].filter(sample=>sample.timestamp>Number(state.timestamp||0)).map(sample=>sample.item);
+  if(newer.length)this.applyTransforms({...state,items:newer},true);
   void Promise.allSettled(this.studio.items.map(item=>item.userData.loadPromise).filter(Boolean)).then(()=>{if(this.sceneRevision===revision&&this.wanted)this.progress();});
   this.progress();
  }
@@ -108,9 +129,12 @@ export class DirectLiveWatch{
  }
  applyTransforms(state,replay=false){
   if(!this.acceptPublisher(state)||!Array.isArray(state.items))return;
-  if(!replay&&Number(state.timestamp||0)<(this.lastSceneTimestamp||0))return;
-  if(!replay&&Number(state.timestamp||0)<this.lastTransformTimestamp)return;
-  if(!replay){this.lastTransformTimestamp=Number(state.timestamp||0);this.lastTransforms=state;}
+  if(!replay){
+   state={...state,items:state.items.filter(item=>Number(state.timestamp)>=(this.transformSamples.get(item.id)?.timestamp||0))};
+   this.lastTransformTimestamp=Math.max(this.lastTransformTimestamp,Number(state.timestamp||0));this.lastTransforms=state;
+   for(const item of state.items)this.transformSamples.set(item.id,{item,timestamp:Number(state.timestamp)});
+   if(this.sceneState){const latest=new Map(state.items.map(item=>[item.id,item]));this.sceneState={...this.sceneState,items:this.sceneState.items.map(item=>{const next=latest.get(item.id);return next&&next.index===item.index?{...item,...next}:item;})};}
+  }
   const byId=new Map(this.studio.items.map(item=>[item.userData.id,item]));
   for(const item of state.items){
    const mesh=byId.get(item.id);
@@ -142,10 +166,10 @@ export class DirectLiveWatch{
   if(this.camera.tracking===false||this.camera.placed===false){this.emit('scanning','اتصال برقرار است؛ مدل‌ها آماده‌اند','فرستنده در حال اسکن یا بازیابی ردیابی محیط است.',{loaded,total});return;}
   this.emit('connected','نمایش زنده برقرار است',total?'همهٔ مدل‌ها بارگذاری شدند.':'اتصال برقرار است؛ صحنهٔ فرستنده خالی است.',{loaded,total});
  }
- async retry(){if(this.ended&&this.registered){this.ended=false;return this.start(this.userId);}await this.refresh();}
+ async retry(){if(this.ended&&this.registered){this.ended=false;return this.start(this.userId);}this.studio.retryMissingMaterials?.();this.awaitingScene=true;this.requestScene(true);await this.refresh();}
  stop(keep=false){
   const id=this.desiredRequest||this.sessionId;if(id)this.stopId=id;
-  this.desiredRequest=null;this.wanted=false;this.ended=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;this.sessionId=null;this.disconnect();this.lastTransforms=null;this.motion.clear();
+  this.desiredRequest=null;this.wanted=false;this.ended=false;++this.epoch;this.sceneRevision=(this.sceneRevision||0)+1;this.sessionId=null;this.disconnect();this.lastTransforms=null;this.motion.clear();this.transformSamples.clear();this.sceneState=null;this.sceneParts=null;this.awaitingScene=true;
   if(!keep){this.lastKey=null;this.camera=null;this.studio.clear();this.standby();this.emit('idle','محیط سه‌بعدی آماده است','برای نمایش، «نمایش همین‌جا» را بزن.');}
   return this.refresh();
  }

@@ -24,8 +24,8 @@ Deno.serve(req=>{
  if(req.headers.get("upgrade")?.toLowerCase()!=="websocket")return json({error:"WebSocket required"},426);
  const {socket,response}=Deno.upgradeWebSocket(req);
  let channel:any=null,client:any=null,authenticated=false,initializing=false,closed=false,busy=false,checking=false,lastValid=0,lastMessage=Date.now();
- let identity:any=null,pending=new Map<string,any>();
- const cleanup=()=>{if(closed)return;closed=true;clearInterval(tick);clearTimeout(deadline);clearTimeout(lifetime);pending.clear();if(channel&&client)void client.removeChannel(channel);try{socket.close();}catch{}};
+ let identity:any=null,pending=new Map<string,any>(),scenes:any[]=[];
+ const cleanup=()=>{if(closed)return;closed=true;clearInterval(tick);clearTimeout(deadline);clearTimeout(lifetime);pending.clear();scenes=[];if(channel&&client)void client.removeChannel(channel);try{socket.close();}catch{}};
  const deadline=setTimeout(()=>{if(!authenticated)cleanup();},10000);
  const lifetime=setTimeout(cleanup,110000);
  const status=async()=>{
@@ -35,14 +35,14 @@ Deno.serve(req=>{
    p_client:identity.client,p_action:"status",p_request:identity.request,p_scene:null,p_camera:null
   });
   if(error||!data?.active||data.status!=="approved"||data.request_id!==identity.request||data.device_client!==identity.client||Date.now()>=identity.expiresAt)throw Error("Display no longer approved");
-  lastValid=Date.now();
+  identity.siteClient=data.site_client;lastValid=Date.now();
  };
  const tick=setInterval(async()=>{
   if(closed||!authenticated)return;
   if(Date.now()-lastMessage>15000){cleanup();return;}
   if(Date.now()-lastValid>1000&&!checking){checking=true;void status().catch(cleanup).finally(()=>{checking=false;});}
-  if(Date.now()-lastValid>2500||busy||!pending.size)return;
-  busy=true;const batch=[...pending];pending.clear();
+  if(Date.now()-lastValid>2500||busy||(!pending.size&&!scenes.length))return;
+  busy=true;const batch=[...scenes.map(payload=>['scene',payload]),...pending];scenes=[];pending.clear();
   try{for(const [event,payload] of batch){if(closed)break;const result=await channel.send({type:"broadcast",event,payload});if(result!=="ok")throw Error("Relay unavailable");}}
   catch{cleanup();}finally{busy=false;}
  },20);
@@ -62,6 +62,10 @@ Deno.serve(req=>{
     if(closed)return;
     client=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
     channel=client.channel("chido-direct:"+identity.request,{config:{private:true}});
+    channel.on("broadcast",{event:"sync"},(message:any)=>{
+     const payload=message.payload;if(!authenticated||closed||payload?.liveRequestId!==identity.request||payload.siteClientId!==identity.siteClient||Date.now()-lastValid>2500)return;
+     try{socket.send(JSON.stringify({event:"sync",payload}));}catch{cleanup();}
+    });
     channel.subscribe((state:string)=>{
      if(closed)return;
      if(state==="SUBSCRIBED"){authenticated=true;clearTimeout(deadline);socket.send(JSON.stringify({ready:true}));}
@@ -70,7 +74,14 @@ Deno.serve(req=>{
     return;
    }
    if(!["pose","transforms","scene"].includes(body.event)||!body.payload||body.payload.publisherClientId!==identity.client||body.payload.liveRequestId!==identity.request||!Number.isFinite(body.payload.timestamp))throw Error("Invalid packet");
-   pending.set(body.event,body.payload);
+   if(body.event==="scene"){
+    // Structural patches are ordered, never coalesced. Pose data can use the newest sample.
+    if(scenes.length>=128){cleanup();return;}scenes.push(body.payload);
+   }else if(body.event==="transforms"){
+    const previous=pending.get("transforms"),items=new Map((previous?.items||[]).map((item:any)=>[item.id,item]));
+    for(const item of body.payload.items||[])items.set(item.id,item);
+    pending.set("transforms",{...body.payload,items:[...items.values()]});
+   }else pending.set(body.event,body.payload);
   }catch{cleanup();}
  };
  return response;

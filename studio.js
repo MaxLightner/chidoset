@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneControllers,tickSetMotion} from './set-instances.js?v=20261217pick1';
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
-import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261217pick3';
+import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261220live10';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
 import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220cad6';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad6';
@@ -9,7 +9,8 @@ import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
 import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261219live9';
 import {createDecor} from './decor.js?v=0.5.4';
-import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261217pick3';
+import {modelCacheKey} from './model-asset-cache.js?v=20261220live10';
+import {createImportedModel,isImportedModel,isImportedNoShadow,applySofaFabric} from './imported-models.js?v=20261220live10';
 import {applyRugStyle} from './rug-textures.js?v=0.5.4';
 import {MeasureTool} from './measure-tool.js?v=0.18.20';
 import {bindXRExit} from './xr-lifecycle.js?v=0.14.0';
@@ -733,7 +734,9 @@ void main(){
   const current=new Map(this.items.map(mesh=>[mesh.userData.id,mesh]));
   for(const mesh of [...this.items]){
    const incoming=state.items.find(item=>item.id===mesh.userData.id);
-   if(incoming&&!mesh.userData.loadError&&incoming.index===mesh.userData.index&&JSON.stringify(incoming.size)===JSON.stringify(mesh.userData.product.size))continue;
+   const source=getCloudProduct(incoming?.index)?.asset_url,old=mesh.userData.assetSource;
+    const sameVersion=!source||!old||modelCacheKey(source)===modelCacheKey(old);
+    if(incoming&&sameVersion&&!mesh.userData.loadError&&incoming.index===mesh.userData.index&&JSON.stringify(incoming.size)===JSON.stringify(mesh.userData.product.size))continue;
    this.root.remove(mesh);this.disposeObject(mesh);this.items.splice(this.items.indexOf(mesh),1);
    current.delete(mesh.userData.id);
   }
@@ -1260,6 +1263,5 @@ safeObjectMotion(mesh,desired){
  pause(){clearTimeout(this.sessionEndTimer);this.sessionEndTimer=null;this.suspended=true;this.renderer.setAnimationLoop(null);this.resizeObserver.disconnect();this.events.abort();this.xrExitBinding?.dispose();for(const item of this.items)item.traverse(node=>node.userData.disposed=true);this.renderer.domElement.remove();}
  destroy(){if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.pause();this.effects?.dispose();this.architecture?.dispose();this.wideView?.dispose();this.wideView=null;this.resizeObserver.disconnect();this.events.abort();this.renderer.setAnimationLoop(null);this.dropAnchor();this.clear();this.disposeObject(this.ruler);this.disposeObject(this.artFloorHandle);this.scanCrosses[0]?.geometry.dispose();for(const m of this.scanCrosses)m.material.dispose();this.debugView.dispose();this.measureTool?.dispose();this.placementMarker.geometry.dispose();this.placementMarker.material.dispose();this.floorNet.geometry.dispose();this.floorNet.material.dispose();this.virtualFloor.geometry.dispose();this.virtualFloor.material.dispose();this.virtualGrid.geometry.dispose();this.virtualGrid.material.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
-
 
 

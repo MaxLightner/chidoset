@@ -1,2 +1,2 @@
-export {Studio,palette} from './studio.js?v=20261220cad6';
+export {Studio,palette} from './studio.js?v=20261220live10';
 

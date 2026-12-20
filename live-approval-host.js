@@ -1,6 +1,6 @@
-import {DeviceLiveStream} from './device-live-stream.js?v=20261219live9';
+import {DeviceLiveStream} from './device-live-stream.js?v=20261220live10';
 import {supabase,withLiveTimeout,storedLiveSession,deviceLiveLeaseCommand} from './chido-cloud.js';
-import {directAccountTopic} from './live-broadcast.js?v=20261219live6';
+import {directAccountTopic,sceneChanges} from './live-broadcast.js?v=20261220live10';
 const isAuthError=(value,status=value?.status)=>status===401||value?.code==='42501'||value?.code==='PGRST301'||value?.code==='PGRST303';
 const expiredError=cause=>Object.assign(new Error(cause?.message||'Session expired'),{authExpired:true,cause});
 let authRefresh=null;
@@ -26,7 +26,8 @@ const command=async(client,action,request=null,scene=null,camera=null,retried=fa
 export class DirectLiveHost{
  constructor({getStudio,getMember,onRequest=()=>{},onConnection=()=>{}}){
   Object.assign(this,{getStudio,getMember,onRequest,onConnection,clientId:crypto.randomUUID(),nextPoll:0,busy:false,deciding:false,registered:false,sessionId:null,channel:null,connected:false,epoch:0,lastSnapshotAt:0,pending:null,active:false,stopId:null,authExpired:false,leaseMode:false,lastSendWarn:0,lastSceneKey:null,lastDbPublishAt:0,reconnectNeeded:false});
-  this.stream=new DeviceLiveStream(getMember);
+  this.stream=new DeviceLiveStream(getMember,{onReady:()=>this.transportReady(),onSync:payload=>this.requestSnapshot(payload)});
+  this.sceneRevision=0;this.lastSceneDocument=null;this.lastMotion=new Map();this.lastSyncAt=0;
   this.card=document.querySelector('#liveApprovalCard');
   this.message=this.card?.querySelector('[role=status]');
   this.start=this.card?.querySelector('[data-approve]');
@@ -58,9 +59,8 @@ export class DirectLiveHost{
   this.message.textContent=this.superseded?'نمایش زنده این دستگاه غیرفعال شد؛ دستگاه جدیدتری با همین حساب وارد شده است.':this.pending?'درخواست نمایش از داشبورد همین حساب دریافت شد.':this.active?(this.getStudio()?.interactive?'نمایش زنده فعال است':'نمایش تأیید شد؛ برای ارسال صحنه وارد محیط چیدمان شو.'):'';
  }
  connect(id){
-  if(this.sessionId!==id){this.disconnect();this.sessionId=id;this.lastSnapshotAt=0;this.lastSceneKey=null;this.lastDbPublishAt=0;}
-  // A lease authorizes only display RPCs, never a general-purpose JWT.
-  // Snapshots continue even when the private Realtime channel needs an online token.
+  if(this.sessionId!==id){this.disconnect();this.sessionId=id;this.resetPackets();}
+  // The verified device grant authorizes the same private live channel through the relay.
   if(this.leaseMode){if(this.channel)this.retireChannel();void this.stream.connect(this.clientId,id);return;}
   if(this.channel&&!this.reconnectNeeded)return;
   if(this.channel)this.retireChannel();
@@ -68,9 +68,10 @@ export class DirectLiveHost{
   this.reconnectNeeded=false;
   const channel=supabase.channel(directAccountTopic(id),{config:{private:true}});
   this.channel=channel;
+  channel.on('broadcast',{event:'sync'},message=>{if(this.channel===channel)this.requestSnapshot(message.payload);});
   channel.subscribe((status,err)=>{
    if(this.channel!==channel)return;
-   if(status==='SUBSCRIBED'){this.connected=true;this.reconnectNeeded=false;return;}
+   if(status==='SUBSCRIBED'){this.connected=true;this.reconnectNeeded=false;this.transportReady();return;}
    if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
     console.warn('Direct display channel error',status,err);
     this.connected=false;
@@ -83,9 +84,9 @@ export class DirectLiveHost{
  }
  disconnect(){this.stream.disconnect();this.retireChannel();this.sessionId=null;this.reconnectNeeded=false;}
  send(event,payload){
-  if(!this.isAllowed(this.sessionId))return;
-  if(this.stream.send(event,payload))return;
-  if(!this.connected||!this.channel)return;
+  if(!this.isAllowed(this.sessionId))return false;
+  if(this.stream.send(event,payload))return true;
+  if(!this.connected||!this.channel)return false;
   const channel=this.channel;
   void channel.send({type:'broadcast',event,payload}).then(result=>{if(result!=='ok'&&result!==undefined)throw Error('Broadcast '+result);}).catch(error=>{
    if(this.channel!==channel)return;
@@ -94,11 +95,43 @@ export class DirectLiveHost{
    this.connected=false;
    this.reconnectNeeded=true;
   });
+  return true;
  }
- broadcastPose(state){this.send('pose',state);}
- broadcastTransforms(state){this.send('transforms',state);}
- broadcastScene(state){if(JSON.stringify(state).length<180000)this.send('scene',state);}
+ resetPackets(){this.sceneRevision=0;this.lastSceneDocument=null;this.lastMotion.clear();this.lastSyncAt=0;this.sceneSendQueue=null;this.needsSnapshot=false;}
+ transportReady(){this.lastSceneDocument=null;this.lastMotion.clear();this.sceneSendQueue=null;this.needsSnapshot=false;this.publishCurrentScene(true);this.onConnection('connected');}
+ requestSnapshot(payload){if(payload?.liveRequestId!==this.sessionId||payload?.siteClientId!==this.siteClient||!this.isAllowed(this.sessionId))return;
+  const now=performance.now();if(now-this.lastSyncAt<250&&this.lastSyncAt)return;this.lastSyncAt=now;this.publishCurrentScene(true);
+ }
+ publishCurrentScene(force=false){if(!this.isAllowed(this.sessionId))return false;const studio=this.getStudio();return this.broadcastScene(this.packet(studio.exportLiveState()),force);}
+ broadcastPose(state){const sent=this.send('pose',state);if(this.sceneSendQueue)this.drainScene();else if(this.needsSnapshot){this.needsSnapshot=false;this.publishCurrentScene(true);}return sent;}
+ broadcastTransforms(state){
+  const items=state.items||[],changed=[],keys=new Set();for(const item of items){keys.add(item.id);const key=JSON.stringify([item.index,item.position,item.rotation,item.hidden]);if(this.lastMotion.get(item.id)!==key)changed.push([item,key]);}
+  for(const id of this.lastMotion.keys())if(!keys.has(id))this.lastMotion.delete(id);
+  if(!changed.length)return true;
+  if(!this.send('transforms',{...state,items:changed.map(([item])=>item)}))return false;
+  for(const [item,key] of changed)this.lastMotion.set(item.id,key);return true;
+ }
+ broadcastScene(state,force=false){
+  if(!state||!this.isAllowed(this.sessionId))return false;
+  if(this.sceneSendQueue){if(force)this.needsSnapshot=true;this.drainScene();return false;}
+  const previous=this.lastSceneDocument,changes=previous?sceneChanges(previous,state):null;
+  if(previous&&!force&&!Object.keys(changes).length)return true;
+  const sceneRevision=this.sceneRevision+1;
+  const payload=force||!previous?{...state,sceneRevision}:{timestamp:state.timestamp,publisherClientId:state.publisherClientId,liveRequestId:state.liveRequestId,baseRevision:this.sceneRevision,sceneRevision,changes};
+  const json=JSON.stringify(payload);
+  if(json.length<=40000){if(!this.send('scene',payload))return false;this.sceneRevision=sceneRevision;this.lastSceneDocument=state;return true;}
+  // Split large rooms into bounded Realtime messages, without writing a snapshot to the database.
+  const partCount=Math.ceil(json.length/40000),parts=[];
+  for(let partIndex=0;partIndex<partCount;partIndex++)parts.push({timestamp:state.timestamp,publisherClientId:state.publisherClientId,liveRequestId:state.liveRequestId,sceneRevision,partIndex,partCount,chunk:json.slice(partIndex*40000,(partIndex+1)*40000)});
+  this.sceneSendQueue={parts,offset:0,sceneRevision,state};return this.drainScene();
+ }
+ drainScene(){
+  const queue=this.sceneSendQueue;if(!queue)return true;
+  if(!this.send('scene',queue.parts[queue.offset]))return false;
+  if(++queue.offset<queue.parts.length)return false;
+  this.sceneRevision=queue.sceneRevision;this.lastSceneDocument=queue.state;this.sceneSendQueue=null;return true;}
  apply(row){
+  this.siteClient=row.site_client||null;
   this.superseded=!row.active;
   this.pending=row.active&&row.status==='requested'&&row.request_id!==this.stopId?row.request_id:null;
   this.active=!!(row.active&&row.status==='approved'&&row.request_id&&row.request_id!==this.stopId);
@@ -154,20 +187,9 @@ export class DirectLiveHost{
    }
    const studio=this.getStudio();
    if(!this.isAllowed(this.sessionId)){this.onConnection('idle');return;}
-   const id=this.sessionId,now=performance.now();
-   if(now-this.lastSnapshotAt<1200&&this.lastSnapshotAt)return;
-   this.lastSnapshotAt=now;
-   const scene=this.packet(studio.exportLiveState()),camera=this.packet(studio.cameraSnapshot());
-   const sceneKey=JSON.stringify({items:(scene.items||[]).map(({position,rotation,hidden,...item})=>item),cloudProducts:scene.cloudProducts,liveMaterials:scene.liveMaterials,architecture:scene.architecture,whiteFloor:scene.whiteFloor,spatial:scene.spatial});
-   const backupDue=!this.lastDbPublishAt||now-this.lastDbPublishAt>=9000;
-   const changed=sceneKey!==this.lastSceneKey;
-   if(changed||backupDue)this.broadcastScene(scene);
-   if((!this.connected&&!this.stream.ready)||changed||backupDue){
-    const result=await this.command(client,'publish',id,scene,camera);
-    if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){this.lastSceneKey=sceneKey;this.lastDbPublishAt=now;this.apply(result);this.onConnection(this.connected||this.stream.ready?'connected':'reconnecting');}
-   }else if(epoch===this.epoch&&this.owner===this.getMember()?.user?.id&&id===this.sessionId){
-    this.onConnection('connected');
-   }
+   // Only account/approval status is polled. No pose or scene is persisted in the database.
+   if(this.connected||this.stream.ready){this.publishCurrentScene();this.onConnection('connected');}
+   else this.onConnection('reconnecting');
   }catch(error){
    if(error?.authExpired||isAuthError(error)){
     this.authExpired=true;this.nextPoll=performance.now()+10000;
