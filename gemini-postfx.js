@@ -17,10 +17,9 @@ export function createGeminiPostFX(renderer,scene,camera,width,height,{scale=1}=
  composer.addPass(new OutputPass());
  let level=0,userBloom=true;
  return {
-  composer,bloomPass,gtaoPass:null,
+  composer,bloomPass,
   render(){composer.render();},
   setSize(w,h){composer.setSize(w,h);},
-  setAmbientOcclusion(){/* GTAO intentionally disabled everywhere */},
   setBloom(enabled){userBloom=!!enabled;bloomPass.enabled=userBloom&&level<2;},
   setAdaptiveLevel(value){
    level=THREE.MathUtils.clamp(Math.round(value)||0,0,3);

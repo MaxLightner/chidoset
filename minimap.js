@@ -266,7 +266,8 @@ export class LiveMiniMap{
  }
  collapse(){this.setExpanded(false);}
  fit(){this.zoom=1;this.panX=0;this.panZ=0;this.viewportLock=null;this.render();}
- resetPointers(){const ids=[...this.pointers.keys()];this.pointers.clear();this.gesture=null;for(const id of ids){try{this.svg.releasePointerCapture(id);}catch{}}}
+ flushFurnitureMotion(){if(!this.furnitureMotionDirty)return;this.furnitureMotionDirty=false;this.getStudio()?.changed?.();}
+ resetPointers(){const ids=[...this.pointers.keys()];this.pointers.clear();this.gesture=null;this.flushFurnitureMotion();for(const id of ids){try{this.svg.releasePointerCapture(id);}catch{}}}
  requestRender(){if(!this.expanded||this.renderFrame)return;if(typeof requestAnimationFrame!=='function'){this.render();return;}this.renderFrame=requestAnimationFrame(()=>{this.renderFrame=0;this.render();});}
  applyViewport(view){
   if(!view)return;
@@ -473,7 +474,7 @@ export class LiveMiniMap{
    if(g.type==='twist'){
     const mesh=s.items.find(m=>m.userData.id===g.id);if(!mesh)return;
     let delta=Math.atan2(b.y-a.y,b.x-a.x)-g.startAngle;delta=Math.atan2(Math.sin(delta),Math.cos(delta));
-    this.beginMutation(g);if(s.selected!==mesh)s.select(mesh);s.rotate((g.rotation-delta)*180/Math.PI);
+    this.beginMutation(g);if(s.selected!==mesh)s.select(mesh);this.furnitureMotionDirty=true;s.rotate((g.rotation-delta)*180/Math.PI,{moving:true});this.requestRender();
    }else if(g.type==='pinch'){
     this.zoom=clamp(g.zoom*len(a,b)/g.distance,.35,12);
     const w=g.view.width*g.zoom/this.zoom,h=g.view.height*g.zoom/this.zoom;
@@ -527,8 +528,10 @@ export class LiveMiniMap{
     x=clamp(x,-s.roomPlan.w/2+halfX,s.roomPlan.w/2-halfX);
     z=clamp(z,-s.roomPlan.d/2+halfZ,s.roomPlan.d/2-halfZ);
    }
-   if(s.roomPlan)s.moveRoomFurniture(g.id,x,z);
-   else s.moveObjectFromPlan(g.id,x,z);
+   this.furnitureMotionDirty=true;
+   if(s.roomPlan)s.moveRoomFurniture(g.id,x,z,{moving:true});
+   else s.moveObjectFromPlan(g.id,x,z,{moving:true});
+   this.requestRender();
   }else if(g.type==='column'&&this.editorPlan()){const plan=this.editorPlan(),col=plan.columns?.find(c=>c.id===g.id);if(!col)return;const x=clamp(Math.round((p.x+g.dx)*100)/100,-plan.w/2+.2,plan.w/2-.2),z=clamp(Math.round((p.z+g.dz)*100)/100,-plan.d/2+.2,plan.d/2-.2);if((plan.columns||[]).some(c=>c.id!==col.id&&Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4)||Math.abs(x-col.x)+Math.abs(z-col.z)<.01)return;this.beginMutation(g);this.commitPlan({...plan,columns:plan.columns.map(c=>c.id===col.id?{...c,x,z}:c)});this.requestRender();
   }else if(g.type==='architecture'&&this.editorPlan()){
    if(Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>8)g.moved=true;
@@ -556,6 +559,7 @@ export class LiveMiniMap{
   }
   if(this.pointers.size===1){const p=[...this.pointers.values()][0];this.gesture=this.panGesture({clientX:p.x,clientY:p.y});}
   else this.gesture=null;
+  this.flushFurnitureMotion();
  }
  renderFeatures(plan){let architecture='';if(!plan)return architecture;
    for(const column of plan.columns||[]){const selected=this.selectedArch===column.id;architecture+='<g data-plan-el="'+esc(column.id)+'" style="cursor:grab"><rect x="'+(column.x*100-20)+'" y="'+(column.z*100-20)+'" width="40" height="40" fill="#b3b3ac" stroke="'+(selected?'#24886b':'#59635e')+'" stroke-width="'+(selected?5:3)+'"/><text x="'+column.x*100+'" y="'+(column.z*100+5)+'" text-anchor="middle" font-size="12" pointer-events="none">ستون</text></g>';}

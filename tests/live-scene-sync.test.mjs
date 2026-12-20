@@ -65,3 +65,39 @@ test('live slot changes and reset update existing model without replacement',()=
  studio.syncLiveState(state([{...item(7),materialSlotStyles:{}}]));
  assert.equal(studio.items[0],mesh);assert.equal(adds.length,1);assert.deepEqual(styles.map(s=>s.style?.source||null),['wood:walnut',null]);
 });
+
+test('a position or architecture update keeps the same mesh, even after a failed model load or sub-micron size roundoff',()=>{
+ const {studio,adds,removes}=monitorFixture();
+ studio.syncLiveState(state([item(7)]));
+ const mesh=studio.items[0];mesh.userData.loadError=true;
+ studio.syncLiveState({...state([{...item(7,3),rotation:.5,size:[1.00000001,1,1]}]),whiteFloor:true});
+ assert.equal(studio.items[0],mesh);assert.equal(mesh.position.x,3);assert.equal(mesh.rotation.y,.5);
+ assert.equal(adds.length,1);assert.equal(removes.length,0);
+ studio.syncLiveState(state([{...item(7,3),size:[2,1,1]}]));
+ assert.equal(adds.length,2);assert.equal(removes.length,1);
+});
+
+test('camera-side exterior walls and ceiling hide and restore using the shared room polygon',()=>{
+ const {studio}=monitorFixture(),group=new THREE.Group();
+ studio.root.add(group);studio.camera=new THREE.PerspectiveCamera();
+ const floor=[{x:-2,z:-2},{x:2,z:-2},{x:2,z:2},{x:-2,z:2}];
+ const walls=floor.map((a,i)=>{const b=floor[(i+1)%floor.length];return {id:'wall'+i,x1:a.x,z1:a.z,x2:b.x,z2:b.z,height:3,thickness:.24};});
+ const containers=walls.map(w=>{const g=new THREE.Group();g.userData.wallId=w.id;group.add(g);return g;});
+ const roof=new THREE.Group();roof.userData.roomCeiling=true;group.add(roof);
+ studio.architecture={group,data:{floor,walls}};
+ studio.camera.position.set(0,1,-4);studio.updateRoomCutaway(false,studio.camera);
+ assert.equal(containers[0].visible,false);assert.equal(containers[2].visible,true);assert.equal(roof.visible,false);
+ studio.lastCutawayAt=-Infinity;studio.camera.position.set(0,1,0);studio.updateRoomCutaway(false,studio.camera);
+ assert.ok(containers.every(w=>w.visible));assert.equal(roof.visible,true);
+});
+
+test('moving or rotating furniture in the editor emits a pose update instead of rebuilding panels',()=>{
+ const {studio}=monitorFixture();studio.roomPlan={};studio.model.locked=true;
+ const mesh=studio.add(4,new THREE.Vector3(0,.5,0),{size:[1,1,1]});studio.selected=mesh;
+ studio.safeObjectMotion=(_m,p)=>p;studio.safeObjectRotation=(_m,r)=>r;
+ studio.keepOnFloor=()=>{};studio.refreshAttachments=()=>{};studio.updateArtFloorHandle=()=>{};studio.snapToSupport=()=>{};
+ let panels=0,motions=0;studio.changed=()=>panels++;studio.onLiveChange=reason=>{assert.equal(reason,'drag');motions++;};
+ studio.moveRoomFurniture(mesh.userData.id,1,2,{moving:true});studio.rotate(45,{moving:true});
+ assert.equal(mesh.position.x,1);assert.equal(mesh.rotation.y,Math.PI/4);assert.equal(panels,0);assert.equal(motions,2);
+ studio.rotate(90);assert.equal(panels,1);
+});

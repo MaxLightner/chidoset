@@ -222,7 +222,6 @@ export class ArchitectureLayer {
    }
    uv.needsUpdate=true;
   }
-  if(!owner)mesh.layers.enable(2); // visible in normal scene and in the wall-only GTAO mask
   mesh.castShadow=!!this.data.designedRoom&&!owner;
   mesh.receiveShadow=!!this.data.designedRoom;
   group.add(mesh);return mesh;

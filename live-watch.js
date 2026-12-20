@@ -1,7 +1,7 @@
 import {supabase,withLiveTimeout} from './chido-cloud.js';
 import {recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import * as THREE from './vendor/three.module.js';
-import {LiveViewCamera} from './live-view-camera.js?v=20261219live7';
+import {LiveViewCamera} from './live-view-camera.js?v=20261220motion1';
 import {directAccountTopic,mergeScenePacket} from './live-broadcast.js?v=20261220live10';
 const command=(client,action,request=null)=>withLiveTimeout(supabase.rpc('chido_direct_live',{p_role:'site',p_client:client,p_action:action,p_request:request,p_scene:null,p_camera:null})).then(({data,error})=>{if(error)throw error;return data;});
 export class DirectLiveWatch{
@@ -11,7 +11,7 @@ export class DirectLiveWatch{
   this.motion=new Map();this.transformSamples=new Map();this.sceneState=null;this.sceneParts=null;this.awaitingScene=true;this.lastSyncAt=0;
   this.viewerCamera=new LiveViewCamera(studio);
   this.cameraFrame=studio.onBeforeRender;
-  this.motionFrame=(time,frame)=>{this.smoothTransforms(time);this.cameraFrame?.(time,frame);};
+  this.motionFrame=(time,frame)=>{this.smoothTransforms(time);this.cameraFrame?.(time,frame);if(this.viewerCamera.hasPose)studio.updateRoomCutaway(false,studio.camera);};
   studio.onBeforeRender=this.motionFrame;
   this.grid=new THREE.GridHelper(10,20,0xdce4df,0xeaf0ec);studio.scene.add(this.grid);
   this.timer=setInterval(()=>{this.progress();void this.refresh();},1500);
@@ -125,7 +125,8 @@ export class DirectLiveWatch{
   if(!this.acceptPublisher(state))return;
   if(this.camera&&Number(state.timestamp)<Number(this.camera.timestamp))return;
   if(!this.viewerCamera.setPose(state))return;
-  this.camera=state;if(live)this.lastLivePoseAt=performance.now();this.onCamera(state);this.progress();
+  const prior=this.camera;this.camera=state;if(live)this.lastLivePoseAt=performance.now();this.onCamera(state);
+   if(!prior||prior.tracking!==state.tracking||prior.placed!==state.placed||['stale','camera','scanning'].includes(this.phase))this.progress();
  }
  applyTransforms(state,replay=false){
   if(!this.acceptPublisher(state)||!Array.isArray(state.items))return;

@@ -18,12 +18,12 @@ function fixture(){
  return {studio,add};
 }
 
-test('browser camera preserves tracked direction and fits products with a more natural lens',()=>{
+test('browser camera preserves the exact tracked tablet position and direction without fitting products',()=>{
  const {studio,add}=fixture();add(1,-4,-3);add(2,5,2);
  const controller=new LiveViewCamera(studio);
  const pose={position:[0,1.55,0],quaternion:[0,1,0,0],sceneVisible:false,aspect:.52,projectionMatrix:new Array(16).fill(0)};
  assert.equal(controller.setPose(pose),true);
- assert.ok(studio.camera.position.distanceTo(new THREE.Vector3(...pose.position))>0);
+ assert.deepEqual(studio.camera.position.toArray(),pose.position);
  assert.deepEqual(studio.camera.quaternion.toArray(),pose.quaternion);
  assert.equal(studio.camera.fov,60);
  assert.equal(studio.root.visible,true);
@@ -31,7 +31,7 @@ test('browser camera preserves tracked direction and fits products with a more n
  assert.equal(controller.setFov(85),85);
  assert.equal(studio.camera.fov,85);
  controller.tick(performance.now());
- for(const mesh of studio.items){mesh.updateWorldMatrix(true,false);for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5]){const p=new THREE.Vector3(x,y,z).applyMatrix4(mesh.matrixWorld).project(studio.camera);assert.ok(Math.abs(p.x)<=1&&Math.abs(p.y)<=1);}}
+ assert.deepEqual(studio.camera.position.toArray(),pose.position);
  controller.dispose();
 });
 

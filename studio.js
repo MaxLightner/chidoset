@@ -3,7 +3,7 @@ import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneController
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261220live10';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220cad6';
+import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220motion1';
 import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad6';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
@@ -16,7 +16,7 @@ import {MeasureTool} from './measure-tool.js?v=0.18.20';
 import {bindXRExit} from './xr-lifecycle.js?v=0.14.0';
 import {endXRSession} from './xr-end.js';
 import {requestARSession,xrError} from './xr.js?v=0.18.12';
-import {WideViewRenderer,WIDE_VIEW_FOV} from './wide-view.js?v=0.18.21';
+import {WideViewRenderer,WIDE_VIEW_FOV} from './wide-view.js?v=20261220motion1';
 import {SpatialState,CATALOG,pairAngle,wrappedAngle} from './spatial.js?v=0.16.16';
 import {FloorScanner,floorCandidates} from './surfaces.js?v=0.19.5';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.15.0';
@@ -236,13 +236,13 @@ void main(){
   // Same A/B scale, rotation, floor anchor and furniture-relative positions.
   this.syncSpatial();this.changed();return true;
  }
- moveRoomFurniture(id,x,z){
+ moveRoomFurniture(id,x,z,{moving=false}={}){
   if(!this.roomPlan||!Number.isFinite(x)||!Number.isFinite(z))return false;
   const mesh=this.items.find(m=>m.userData.id===id);if(!mesh)return false;
   const safe=this.safeObjectMotion(mesh,{x,z});
   mesh.position.x=safe.x;mesh.position.z=safe.z;
   if([4,14,28].includes(mesh.userData.index))this.snapToSupport(mesh);else this.keepOnFloor(mesh);
-  this.refreshAttachments();this.updateArtFloorHandle();this.changed();return true;
+  this.refreshAttachments();this.updateArtFloorHandle();if(moving)this.onLiveChange?.('drag');else this.changed();return true;
  }
   get placed(){return this.model.locked;}
  get interactive(){return !!(this.session||this.virtualMode);}
@@ -292,28 +292,48 @@ void main(){
   this.cancelGesture();this.camera.up.set(0,1,0);this.camera.zoom=1;
   this.camera.fov=55;this.wideMode='ar';this.resize();this.fitVirtual();return true;
  }
- updateRoomCutaway(reset=false){
-  const group=this.architecture?.group;if(!group)return;
-  const now=performance.now();if(!reset&&now-(this.lastCutawayAt??-Infinity)<100)return;this.lastCutawayAt=now;
-  const plan=this.roomPlan,scan=this.architecture?.data?.scanProjection,p=this.root.worldToLocal(this.camera.position.clone()),w=plan?.w??scan?.width,d=plan?.d??scan?.depth,h=scan?.height??3,outside=Number.isFinite(w)&&Number.isFinite(d)&&(Math.abs(p.x)>w/2||Math.abs(p.z)>d/2||p.y>h);
+ updateRoomCutaway(reset=false,camera=this.activeCamera()){
+  const group=this.architecture?.group,data=this.architecture?.data;
+  if(!group||!data||(!reset&&(!group.visible||!data.walls?.length)))return;
+  const now=performance.now();if(!reset&&now-(this.lastCutawayAt??-Infinity)<100)return;this.lastCutawayAt=reset?-Infinity:now;
+  const eye=camera.getWorldPosition(new THREE.Vector3()),p=this.root.worldToLocal(eye.clone());
+  const floor=data.floor||[],walls=data.walls||[],byId=new Map(walls.map(w=>[w.id,w]));
+  // Use the actual floor polygon, not scan-specific wall IDs or fixed dimensions.
+  const inside=(x,z)=>{
+   let hit=false;
+   for(let i=0,j=floor.length-1;i<floor.length;j=i++){
+    const a=floor[i],b=floor[j];
+    if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)hit=!hit;
+   }
+   return hit;
+  };
+  const closed=floor.length>=3,exterior=closed&&!inside(p.x,p.z),height=Math.max(0,...walls.map(w=>Number(w.height)||0));
   group.updateWorldMatrix(true,true);
-  const camera=this.camera.getWorldPosition(new THREE.Vector3()),points=reset?[]:this.items.filter(m=>m.visible).map(m=>m.getWorldPosition(new THREE.Vector3()));
-  const ray=new THREE.Ray(),hit=new THREE.Vector3(),direction=new THREE.Vector3();
+  const points=reset?[]:this.items.filter(m=>m.visible).map(m=>m.getWorldPosition(new THREE.Vector3()));
+  const ray=new THREE.Ray(),hit=new THREE.Vector3(),direction=new THREE.Vector3(),bounds=new THREE.Box3();
   for(const obj of group.children){
-   if(obj.userData.roomCeiling){obj.visible=reset||!outside;continue;}
+   if(obj.userData.roomCeiling){obj.visible=reset||!(exterior||(height>0&&p.y>height+.03));continue;}
    if(!obj.userData.wallId)continue;
    obj.visible=true;
-   if(scan&&!reset&&outside){const id=obj.userData.wallId;
-    if((id==='scan-right'&&p.z<-d/2)||(id==='scan-left'&&p.x<-w/2)||(id==='scan-back'&&p.z>d/2)||(id==='scan-end'&&p.x>w/2)){obj.visible=false;continue;}
+   const wall=byId.get(obj.userData.wallId);
+   if(!reset&&exterior&&wall){
+    const dx=wall.x2-wall.x1,dz=wall.z2-wall.z1,len=Math.hypot(dx,dz);
+    if(len>.001){
+     const nx=-dz/len,nz=dx/len,mx=(wall.x1+wall.x2)/2,mz=(wall.z1+wall.z2)/2,step=Math.max(.03,(wall.thickness||0)/2+.025);
+     const plus=inside(mx+nx*step,mz+nz*step),minus=inside(mx-nx*step,mz-nz*step);
+     const side=(p.x-mx)*nx+(p.z-mz)*nz;
+     if(plus!==minus&&(plus?side<-.03:side>.03)){obj.visible=false;continue;}
+    }
    }
    obj.traverse(mesh=>{
     if(!mesh.isMesh||mesh.userData.archKind!=='wall')return;
     const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
-    const bounds=new THREE.Box3().setFromObject(mesh);
+    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+    bounds.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
     const faded=!reset&&points.some(point=>{
-     direction.subVectors(point,camera);const distance=direction.length();if(distance<.001)return false;
-     ray.set(camera,direction.multiplyScalar(1/distance));const intersection=ray.intersectBox(bounds,hit);
-     return !!intersection&&camera.distanceTo(intersection)<distance-.025;
+     direction.subVectors(point,eye);const distance=direction.length();if(distance<.001)return false;
+     ray.set(eye,direction.multiplyScalar(1/distance));const intersection=ray.intersectBox(bounds,hit);
+     return !!intersection&&eye.distanceTo(intersection)<distance-.025;
     });
     for(const m of materials){
      if(!m)continue;
@@ -340,7 +360,7 @@ void main(){
  hitArtHandle(e,target){if(!this.artFloorHandle.visible)return false;const rect=target.getBoundingClientRect(),point=this.artFloorHandle.getWorldPosition(new THREE.Vector3()).project(this.activeCamera());if(point.z< -1||point.z>1)return false;return Math.hypot(rect.left+(point.x+1)*rect.width/2-e.clientX,rect.top+(1-point.y)*rect.height/2-e.clientY)<52;}
  rulerScreenPosition(){if(!this.model.locked||!this.tracking)return null;const p=this.rulerLabel.getWorldPosition(new THREE.Vector3()).project(this.activeCamera());if(p.z< -1||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1)return null;const rect=document.querySelector('#arSurface')?.getBoundingClientRect();return rect?{x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2}:null;}
  planPosition(mesh){const k=this.model.correction,yaw=this.model.layoutYaw,c=Math.cos(yaw),s=Math.sin(yaw),o=this.model.layoutOffset;return {x:o.x+(mesh.position.x*c+mesh.position.z*s)*k,z:o.z+(-mesh.position.x*s+mesh.position.z*c)*k};}
- moveObjectFromPlan(id,x,z){if(!this.model.locked||!Number.isFinite(x)||!Number.isFinite(z))return false;const mesh=this.items.find(m=>m.userData.id===id);if(!mesh)return false;const k=Math.max(.001,this.model.correction),yaw=this.model.layoutYaw,c=Math.cos(yaw),s=Math.sin(yaw),dx=(x-this.model.layoutOffset.x)/k,dz=(z-this.model.layoutOffset.z)/k;const safe=this.safeObjectMotion(mesh,{x:dx*c-dz*s,z:dx*s+dz*c});mesh.position.x=safe.x;mesh.position.z=safe.z;if([4,14,28].includes(mesh.userData.index))this.snapToSupport(mesh);else this.keepOnFloor(mesh);this.refreshAttachments();this.updateArtFloorHandle();this.changed();return true;}
+ moveObjectFromPlan(id,x,z,{moving=false}={}){if(!this.model.locked||!Number.isFinite(x)||!Number.isFinite(z))return false;const mesh=this.items.find(m=>m.userData.id===id);if(!mesh)return false;const k=Math.max(.001,this.model.correction),yaw=this.model.layoutYaw,c=Math.cos(yaw),s=Math.sin(yaw),dx=(x-this.model.layoutOffset.x)/k,dz=(z-this.model.layoutOffset.z)/k;const safe=this.safeObjectMotion(mesh,{x:dx*c-dz*s,z:dx*s+dz*c});mesh.position.x=safe.x;mesh.position.z=safe.z;if([4,14,28].includes(mesh.userData.index))this.snapToSupport(mesh);else this.keepOnFloor(mesh);this.refreshAttachments();this.updateArtFloorHandle();if(moving)this.onLiveChange?.('drag');else this.changed();return true;}
 
  setMoveLayoutMode(value){this.moveLayoutMode=!!value;this.cancelGesture();this.onHint?.(this.moveLayoutMode?'برای حرکت کل چیدمان، نقطه‌ای از زمین را لمس کن و بکش.':'حالت جابه‌جایی چیدمان بسته شد.');return this.moveLayoutMode;}
  rotateLayout(degrees=45){this.model.layoutYaw+=degrees*Math.PI/180;this.syncSpatial();this.changed();}
@@ -363,7 +383,7 @@ void main(){
    const steps=Math.min(100,Math.floor(this.model.length/(.1*this.model.correction))),direction=this.model.b.clone().sub(this.model.a).normalize(),side=new THREE.Vector3(-direction.z,0,direction.x),pts=[];
    for(let i=0;i<=steps;i++){const center=this.model.a.clone().addScaledVector(direction,i*.1*this.model.correction);center.y=.046;const extent=i%5===0?.065:.028;pts.push(center.clone().addScaledVector(side,-extent),center.clone().addScaledVector(side,extent));}
    this.rulerTicks.geometry.dispose();this.rulerTicks.geometry=new THREE.BufferGeometry().setFromPoints(pts);}
-   this.updateArtFloorHandle();this.floorFrame.updateMatrixWorld(true);if(!this.lastLiveMapUpdate||performance.now()-this.lastLiveMapUpdate>65){this.lastLiveMapUpdate=performance.now();this.onLiveChange?.();}
+   this.updateArtFloorHandle();this.floorFrame.updateMatrixWorld(true);if(!this.lastLiveMapUpdate||performance.now()-this.lastLiveMapUpdate>65){this.lastLiveMapUpdate=performance.now();this.onLiveChange?.('spatial');}
  }
  add(index=this.serial%4,position,options={}){
   const cloud=getCloudProduct(index),authoredCloud=!!cloud,sheenChair=index===1000;
@@ -645,11 +665,11 @@ void main(){
  }
 
  remove(){const m=this.selected;if(!m)return;this.items=this.items.filter(x=>x!==m);for(const child of this.items)if(child.userData.attachment?.id===m.userData.id){child.userData.attachment=null;this.keepOnFloor(child);}this.root.remove(m);this.disposeObject(m);this.select(null);this.changed();}
- clear(){this.lockedItem=null;this.contour?.release();this.contour=null;if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;this.effects?.setRoomSun(null,null);for(const m of this.items){this.root.remove(m);this.disposeObject(m);}this.items=[];this.setMotion=null;pruneControllers(this);this.selected=null;this.serial=0;this.architecture?.restore({floor:[],walls:[],windows:[]});this.changed();}
+ clear(){this.lockedItem=null;this.contour?.release();this.contour=null;if(this.roomGeometryTimer!==null)clearTimeout(this.roomGeometryTimer);this.roomGeometryTimer=null;this.roomGeometryDirty=false;this.roomPendingPlacement=false;this.roomPlan=null;this.effects?.setRoomSun(null,null);for(const m of this.items){this.root.remove(m);this.disposeObject(m);}this.items=[];this.setMotion=null;this.lastLiveArchitecture=null;pruneControllers(this);this.selected=null;this.serial=0;this.architecture?.restore({floor:[],walls:[],windows:[]});this.changed();}
  disposeObject(object){if(this.contour?.parent===object){this.contour.release();this.contour=null;}if(this.lockedItem===object)this.lockedItem=null;disposeRoleMaterials(object.getObjectByName('imported-visual'));const imported=!!object.userData.imported;object.userData.disposed=true;object.traverse(o=>{o.geometry?.dispose();if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(!imported)material.map?.dispose();material.dispose();}}});}
- rotate(degrees){if(!this.selected)return;const mesh=this.selected;const desired=degrees===undefined?mesh.rotation.y+Math.PI/4:degrees*Math.PI/180;
+ rotate(degrees,{moving=false}={}){if(!this.selected)return;const mesh=this.selected;const desired=degrees===undefined?mesh.rotation.y+Math.PI/4:degrees*Math.PI/180;
   mesh.rotation.y=this.safeObjectRotation(mesh,desired);
-  this.keepOnFloor(mesh);this.refreshAttachments();this.changed();}
+  this.keepOnFloor(mesh);this.refreshAttachments();if(moving)this.onLiveChange?.('drag');else this.changed();}
  tintItem(mesh,color){if(!mesh)return;mesh.userData.tint=color;mesh.traverse(node=>{if(!node.isMesh)return;for(const material of Array.isArray(node.material)?node.material:[node.material])if(material?.color)material.color.set(color);});}
  color(color){if(this.selected){this.tintItem(this.selected,color);this.changed();}}
  async setMaterialStyle(role,style,mesh=this.selected){
@@ -732,11 +752,18 @@ void main(){
   if(!state||!Array.isArray(state.items))return false;
   registerLiveMaterials(state.liveMaterials);registerCloudProducts(state.cloudProducts||[]);
   const current=new Map(this.items.map(mesh=>[mesh.userData.id,mesh]));
+  const incomingById=new Map(state.items.map((item,order)=>[item.id,{item,order}]));
   for(const mesh of [...this.items]){
-   const incoming=state.items.find(item=>item.id===mesh.userData.id);
-   const source=getCloudProduct(incoming?.index)?.asset_url,old=mesh.userData.assetSource;
-    const sameVersion=!source||!old||modelCacheKey(source)===modelCacheKey(old);
-    if(incoming&&sameVersion&&!mesh.userData.loadError&&incoming.index===mesh.userData.index&&JSON.stringify(incoming.size)===JSON.stringify(mesh.userData.product.size))continue;
+   const incoming=incomingById.get(mesh.userData.id)?.item;
+   if(incoming&&incoming.index===mesh.userData.index){
+    const cloud=getCloudProduct(incoming.index),source=cloud?.asset_url,old=mesh.userData.assetSource;
+    const sameVersion=!source||(!!old&&modelCacheKey(source)===modelCacheKey(old));
+    const size=cloud?.size_m||sizeForAsset(sourceSizeForAsset(incoming.size||CATALOG[incoming.index]?.size||[1,1,1],{storedScale:state.furnitureScaleFactor||1}));
+    const priorSize=mesh.userData.product.size;
+    const sameSize=size.length===priorSize.length&&size.every((n,i)=>Math.abs(n-priorSize[i])<1e-6);
+    // Keep even a failed placeholder until explicit retry, not on unrelated updates.
+    if(sameVersion&&sameSize)continue;
+   }
    this.root.remove(mesh);this.disposeObject(mesh);this.items.splice(this.items.indexOf(mesh),1);
    current.delete(mesh.userData.id);
   }
@@ -775,10 +802,10 @@ void main(){
    if(item.artImage&&item.artImage!==mesh.userData.artImage)this.setWallArtImage(item.artImage,mesh);
    if(isLamp(mesh.userData.index)&&!!item.lampOn!==!!mesh.userData.lampOn)this.initializeLamp(mesh,!!item.lampOn);
   }
-  this.items.sort((a,b)=>state.items.findIndex(item=>item.id===a.userData.id)-state.items.findIndex(item=>item.id===b.userData.id));
+  this.items.sort((a,b)=>incomingById.get(a.userData.id).order-incomingById.get(b.userData.id).order);
   this.serial=Math.max(0,...this.items.map(mesh=>mesh.userData.id));
   const architectureKey=JSON.stringify(state.architecture||{});
-  if(this.lastLiveArchitecture!==architectureKey){this.architecture?.restore(state.architecture||{floor:[],walls:[],windows:[]});this.lastLiveArchitecture=architectureKey;}
+  if(this.lastLiveArchitecture!==architectureKey){this.architecture?.restore(state.architecture||{floor:[],walls:[],windows:[]});this.lastLiveArchitecture=architectureKey;this.lastCutawayAt=-Infinity;}
   this.model.restore(state.spatial);
   this.measureTool.setCorrection(this.model.correction);
   this.syncSpatial();
@@ -865,7 +892,7 @@ void main(){
    }
    
    // Keep authored AO and baked shadow unchanged during interaction.
-   setDragOcclusion(_disabled){}
+   
    settleObjectsAfterDrag(){
     const solids=this.items.filter(item=>item.visible&&isFloorSolid(item.userData.index));
     if(solids.length<2)return;
@@ -996,8 +1023,8 @@ safeObjectMotion(mesh,desired){
     const localHit=hit.object.worldToLocal(hit.point.clone());
     if(localHit.y> -hit.object.userData.height/2+(hit.object.userData.index===29?.25:.34)){this.gesture=null;this.onHint?.('آباژور را از پایه بگیر و جابه‌جا کن.');return;}
    }
-   this.gesture=startDrag(e);this.setDragOcclusion(true);
-  }else if(this.points.size===2&&this.selected&&this.gesture?.kind==='object'){this.startTwist(target);}else if(this.virtualMode&&this.points.size===2){this.setDragOcclusion(false);this.gesture={kind:'camera-pinch'};}
+   this.gesture=startDrag(e);
+  }else if(this.points.size===2&&this.selected&&this.gesture?.kind==='object'){this.startTwist(target);}else if(this.virtualMode&&this.points.size===2){this.gesture={kind:'camera-pinch'};}
  }
  twistAngle(target){const [a,b]=[...this.points.values()];if(!a||!b)return null;const dx=b.clientX-a.clientX,dy=b.clientY-a.clientY;if(Math.hypot(dx,dy)<.5)return null;return Math.atan2(-dy,dx);}
  startTwist(target){const angle=this.twistAngle(target);if(angle!==null)this.gesture={kind:'twist',start:angle,rotation:this.selected.rotation.y};}
@@ -1018,6 +1045,7 @@ safeObjectMotion(mesh,desired){
     // Limit a single tracking update to prevent teleporting after XR tracking glitches.
     const dx=local.x-mesh.position.x,dz=local.z-mesh.position.z,dist=Math.hypot(dx,dz);
     if(!Number.isFinite(dist)||dist<1e-7)return;
+    g.moved=true;
     const step=this.session ? .28 : .65,factor=dist>step?step/dist:1;
     const desired={x:mesh.position.x+dx*factor,z:mesh.position.z+dz*factor};
     if(this.roomPlan){
@@ -1033,17 +1061,17 @@ safeObjectMotion(mesh,desired){
   else if(g.kind==='B'){this.model.moveB(this.floorLocal(p).add(g.offset));this.syncSpatial();}
   this.updateArtFloorHandle();this.onLiveChange?.('drag');
  }
- up(e,target){if(!this.points.has(e.pointerId))return;const wasMoving=!!this.gesture?.moved;this.points.delete(e.pointerId);if(this.virtualMode&&['camera','camera-pinch'].includes(this.gesture?.kind)){const g=this.gesture;if(!this.photoMode&&g.surfaceTap&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<7){this.setRay(e,target);const tvId=this.roomPlan&&this.architecture?.pickTelevision(this.ray);if(tvId){this.select(null);this.onTelevisionTap?.(tvId);}else{this.select(null);if(!this.architecture?.pickWindow(this.ray)&&!this.architecture?.pickSurface(this.ray))this.architecture?.clearSurface();}}this.gesture=this.points.size?{kind:'camera'}:null;return;}if(this.points.size===1&&this.selected&&!this.moveLayoutMode){const remaining=[...this.points.values()][0];this.gesture=(this.lockedItem||!isWallArt(this.selected.userData.index))?startDrag(remaining):null;}else if(!this.points.size){if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;this.changed();}}
+ up(e,target){if(!this.points.has(e.pointerId))return;const wasMoving=!!this.gesture?.moved;this.points.delete(e.pointerId);if(this.virtualMode&&['camera','camera-pinch'].includes(this.gesture?.kind)){const g=this.gesture;if(!this.photoMode&&g.surfaceTap&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<7){this.setRay(e,target);const tvId=this.roomPlan&&this.architecture?.pickTelevision(this.ray);if(tvId){this.select(null);this.onTelevisionTap?.(tvId);}else{this.select(null);if(!this.architecture?.pickWindow(this.ray)&&!this.architecture?.pickSurface(this.ray))this.architecture?.clearSurface();}}this.gesture=this.points.size?{kind:'camera'}:null;return;}if(this.points.size===1&&this.selected&&!this.moveLayoutMode){const remaining=[...this.points.values()][0];this.gesture=(this.lockedItem||!isWallArt(this.selected.userData.index))?startDrag(remaining):null;}else if(!this.points.size){if(wasMoving)this.settleObjectsAfterDrag();this.gesture=null;this.changed();}}
  onARViewportChange(){
   if(!this.session)return;
   this.arViewSettlesAt=performance.now()+280;
   this.anchorLastTime=0;
   this.points.clear();
   this.gesture=null;
-  this.setDragOcclusion(false);
+  
  }
  viewIsSettling(){return !!this.session&&performance.now()<(this.arViewSettlesAt||0);}
- cancelGesture(){const wasMoving=!!this.gesture?.moved;this.points.clear();if(wasMoving)this.settleObjectsAfterDrag();this.setDragOcclusion(false);this.gesture=null;}
+ cancelGesture(){const wasMoving=!!this.gesture?.moved;this.points.clear();if(wasMoving)this.settleObjectsAfterDrag();this.gesture=null;if(wasMoving)this.changed();}
  setRoomCalibrationGuides(enabled){this.roomCalibrationGuides=!!enabled;this.setGuides();}
  setGuides(){const show=!this.photoMode;if(this.placementMarker)this.placementMarker.visible=show&&this.model.locked&&this.placementEnabled;if(this.measureTool)this.measureTool.group.visible=show&&this.model.locked&&this.measureTool.active;this.updateArtFloorHandle();this.floorNet.visible=!this.virtualMode&&show&&(this.model.locked||this.scanner.ready)&&!(this.roomPlan&&this.model.locked);this.ruler.visible=show&&this.model.locked&&(!this.roomPlan||this.roomCalibrationGuides);if(this.virtualMode)this.ruler.visible=show&&this.model.locked&&this.roomCalibrationGuides;this.syncContour();}
  setPhotoMode(enabled){if(enabled&&!this.virtualMode&&this.wideMode!=='ar'){this.setWideView('ar');this.onWideViewReset?.();}this.cancelGesture();this.photoMode=enabled;this.setGuides();this.changed();}
@@ -1228,7 +1256,7 @@ safeObjectMotion(mesh,desired){
    const report={fps:this.fps,objects:this.items.length,visible:this.root.visible&&pose?this.items.length:0,placed:this.model.locked,hit:this.scanner.ready&&!viewSettling,scanHits:this.scanHits,validHits:this.scanner.validHits,inlierHits:this.scanner.inlierHits,scanDrop:this.scanDrop,scanDistance:this.scanDistance,tracking:!!pose,anchor:this.anchorState,light:this.effects.lightState,depth:this.effects.depthState,photo:this.photoMode,...this.measurement()};const state=JSON.stringify(report);if(state!==this.lastReportState){this.onReport?.(report);this.lastReportState=state;}
   }
   if(this.interactive&&this.model.locked){
-   if(this.virtualMode){this.updateRoomCutaway();this.root.visible=true;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
+   if(this.virtualMode){this.root.visible=true;this.virtualFloor.visible=!this.architecture?.data.floor.length||this.roomVisible===false;this.virtualGrid.visible=this.virtualFloor.visible&&!this.photoMode;}
    this.updatePlacementMarker(time);
    if(!this.planViewActive&&time-this.lastSelectionUI>65){this.onSelectionScreen?.(this.selectionScreenPosition());this.onABPosition?.(this.rulerScreenPosition());this.lastSelectionUI=time;}
   }
@@ -1239,6 +1267,7 @@ safeObjectMotion(mesh,desired){
    for(const eye of xrCamera?.cameras||[])eye.layers.enable(3);
   }
   this.onBeforeRender?.(time,frame);
+  if(this.placed&&(this.virtualMode||this.session&&this.tracking))this.updateRoomCutaway(false,this.activeCamera());
   this.effects.updateCameraLight?.(this.activeCamera(),this.root);this.renderer.render(this.scene,this.camera);
   try{this.onFrame?.(time,frame);}catch(error){console.warn('Chido live frame callback failed',error);}
   if(this.wideView?.active&&this.tracking){

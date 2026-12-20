@@ -65,7 +65,7 @@ export class WideViewRenderer{
   this.canvas.addEventListener('webglcontextrestored',()=>{this.lost=false;});
   this.mode='ar';this.natural=true;this.width=0;this.height=0;this.active=false;this.lost=false;
   this.horizontalFov=0;this.verticalFov=0;this.limited=false;
-  this.geminiQuality=null;this.geminiQualityPromise=null;this.geminiQualityFailed=false;this.disposed=false;this.aoEnabled=true;
+  this.geminiQuality=null;this.geminiQualityPromise=null;this.geminiQualityFailed=false;this.disposed=false;
   this.qualityGovernor=new RenderQualityGovernor();
   this.canvas.addEventListener('webglcontextlost',event=>{
    event.preventDefault();this.lost=true;this.disable();
@@ -78,7 +78,6 @@ export class WideViewRenderer{
   this.resize(true);
   this.ensureGeminiQuality();
  }
- setAmbientOcclusion(enabled){this.aoEnabled=!!enabled;this.geminiQuality?.setAmbientOcclusion(this.aoEnabled);}
  setAutoQuality(enabled){
   const reset=this.qualityGovernor.setEnabled(enabled);
   if(reset)this.geminiQuality?.setAdaptiveLevel(0);
@@ -107,10 +106,9 @@ export class WideViewRenderer{
  updatePose(pose){return this.active&&copyTrackedView(this.camera,pose);}
  ensureGeminiQuality(){
   if(this.geminiQuality||this.geminiQualityPromise||this.geminiQualityFailed)return;
-  this.geminiQualityPromise=import('./gemini-postfx.js?v=0.18.9').then(({createGeminiPostFX})=>{
+  this.geminiQualityPromise=import('./gemini-postfx.js?v=20261220motion1').then(({createGeminiPostFX})=>{
    if(this.disposed)return;
    this.geminiQuality=createGeminiPostFX(this.renderer,this.scene,this.camera,this.width,this.height);
-   this.geminiQuality.setAmbientOcclusion(this.aoEnabled);
    this.geminiQuality.setAdaptiveLevel(this.qualityGovernor.level);
   }).catch(error=>{
    this.geminiQualityFailed=true;
