@@ -3,8 +3,8 @@ import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneController
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261217pick3';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220cad3';
-import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad3';
+import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220cad4';
+import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad4';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
 import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261219live9';
@@ -20,7 +20,7 @@ import {SpatialState,CATALOG,pairAngle,wrappedAngle} from './spatial.js?v=0.16.1
 import {FloorScanner,floorCandidates} from './surfaces.js?v=0.19.5';
 import {recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.15.0';
 import {rendererPolicy} from './renderer-policy.js';
-import {EnvironmentEffects} from './effects.js?v=20261220cad3';
+import {EnvironmentEffects} from './effects.js?v=20261220cad4';
 import {AnchorStabilizer,transformPoint} from './anchor-rig.js?v=0.5.4';
 import {ARDebugView} from './ar-debug.js?v=0.5.4';
 import {buildLayout} from './layout-templates.js?v=0.5.4';

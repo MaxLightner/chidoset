@@ -11,7 +11,7 @@ test('open always requests the current catalogue with existing membership; publi
  assert.match(refresh,/registerCloudMaterials\(metadata/);
  assert.ok(refresh.indexOf('onCatalog?.();')<refresh.indexOf('const withJson='));
 });
-test('one continuous strip, six visible samples, exact first-to-last drag; tabs do not apply textures',async()=>{
+test('one continuous strip, ten visible samples, exact first-to-last drag; tabs do not apply textures',async()=>{
  class Node {
   constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.style={setProperty(k,v){this[k]=v;}};this.attrs={};this.events={};this.classList={toggle(){}};this.isConnected=true;this.scrollLeft=0;this.offsetWidth=1080;this.clientWidth=360;}
   append(...nodes){this.children.push(...nodes);}
@@ -37,7 +37,7 @@ test('one continuous strip, six visible samples, exact first-to-last drag; tabs 
   assert.equal(tabs.children.length,2);
   tabs.children[1].fire('click');
   assert.equal(rail.children.length,1);assert.equal(track.children[0].tagName,'canvas');
-  assert.equal(track.children.length,2);assert.equal(track.style.width,'300%');
+  assert.equal(track.children.length,2);assert.equal(track.style.width,'180%');
   assert.deepEqual(applied,[]);
   track.fire('pointerdown',{clientX:5});track.fire('pointermove',{clientX:1075});track.fire('pointerup',{clientX:1075});
   await new Promise(resolve=>setImmediate(resolve));
@@ -47,3 +47,4 @@ test('one continuous strip, six visible samples, exact first-to-last drag; tabs 
   for(let i=0;i<18;i++)assert.equal(paletteDisplayIndex(18,i*60+30,1080),i);
  }finally{Object.assign(globalThis,saved);}
 });
+

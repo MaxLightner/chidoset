@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {cm,distance,wallLength,nearestWall,snapPoint,closestFloorEdge,validPolygon,normalizedWindow,windowIntersects,updateWindow,validArchitecture} from './architecture-geometry.js?v=0.9.0';
 import {finishMaterial,applyMetricFloorUV,FLOOR_FINISHES,WALL_FINISHES,floorFinish} from './architecture-materials.js?v=0.18.9';
-import {defaultRoomPlan,canPlaceRoomElement,roomPlanToArchitecture} from './room-plan.js?v=20261220cad3';
+import {defaultRoomPlan,canPlaceRoomElement,roomPlanToArchitecture} from './room-plan.js?v=20261220cad4';
 import {FloorReflection} from './floor-reflection.js';
 import {geminiFloorMaterial,geminiConsoleMaterial,makeGeminiTVScreenMaterial,setGeminiTVChannel,setGeminiTVOn} from './gemini-room-materials.js?v=0.18.9';
 

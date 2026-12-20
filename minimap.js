@@ -1,7 +1,7 @@
 // Full-screen room editor built on Chido's existing Studio and live furniture scene.
 // The 2D canvas only edits spatial/architecture data. No second 3D engine.
 import * as THREE from './vendor/three.module.js';
-import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor,roomWalls,roomOutline,elementSpec,projectRoomWall,nearestRoomWall,replaceRoomWall} from './room-plan.js?v=20261220cad3';
+import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor,roomWalls,roomOutline,elementSpec,projectRoomWall,nearestRoomWall,replaceRoomWall} from './room-plan.js?v=20261220cad4';
 import {planKind,planShape,planHit,symbolFor,planFootprint} from './plan-symbol.js?v=20261217pick3';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toFixed(2);
@@ -393,10 +393,10 @@ export class LiveMiniMap{
    const check=canPlaceRoomElement(plan,candidate);
    if(!check.valid){this.options.onToast?.(check.reason);return;}
    if(!this.commitPlan({...plan,elements:[...plan.elements,candidate]})){this.options.onToast?.('قرار دادن آیتم ناموفق بود.');return;}
-   s.select(null);this.selectedArch=candidate.id;this.selectedWall=null;this.tool='select';this.updateTools();
+   s.select(null);this.selectedArch=candidate.id;this.selectedWall=null;this.updateTools();
    this.render();return;
   }
-  const directArch=e.target.closest('[data-plan-el]');
+  const directArch=e.target?.closest?.('[data-plan-el]');
   const candidates=directArch?[]:(this.planItems||[]).filter(v=>planHit(v,point)).reverse();
   if(candidates.length){
    const last=this.lastPlanTap;
@@ -410,7 +410,7 @@ export class LiveMiniMap{
    this.render();return;
   }
   this.lastPlanTap=null;
-  const arch=e.target.closest('[data-plan-el]');
+  const arch=e.target?.closest?.('[data-plan-el]');
   if(editPlan){const column=(editPlan.columns||[]).find(c=>c.id===arch?.dataset.planEl);if(column){s.select(null);this.selectedArch=column.id;this.selectedWall=null;this.gesture={type:'column',id:column.id,dx:column.x-point.x,dz:column.z-point.z};this.render();return;}
    const el=(arch?editPlan.elements.find(x=>x.id===arch.dataset.planEl):null)||this.roomElementAt(point,editPlan);
    if(el){s.select(null);this.selectedArch=el.id;this.selectedWall=null;this.gesture={type:'architecture',id:el.id,startX:e.clientX,startY:e.clientY,moved:false};this.render();return;}

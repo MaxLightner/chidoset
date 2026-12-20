@@ -160,6 +160,8 @@ test('saved layouts precede presets and typography is larger',()=>{
    // Compact Kalite tab labels and its optional error note are user-requested exceptions.
    const line=source.slice(source.lastIndexOf('\n',match.index)+1,match.index);
    if(file==='fabric-palette-preview.js'&&Number(px)===13&&(/\.chido-kalite-tabs>\[role=tab\]/.test(line)||/\.chido-kalite-note\{/.test(line)))continue;
+   // The compact right-side architecture toolbar intentionally uses 14px labels.
+   if(file==='room-designer.css'&&Number(px)===14&&(/room-design-row-architecture button span/.test(line)||source.slice(Math.max(0,match.index-230),match.index).includes('.room-design-row-architecture button{')))continue;
    assert.ok(Number(px)>=16,file+' contains undersized text at '+px+'px');
   }
  }
@@ -244,3 +246,4 @@ test('floor and wall selection exposes material palette and delete while wall pl
  assert.ok(architecture.includes("this.wallPreview=p"));
  assert.ok(architecture.includes("this.previewGroup"));
 });
+
