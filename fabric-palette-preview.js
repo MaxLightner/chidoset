@@ -75,7 +75,7 @@ function installCss(){
  `;
  document.head.append(style);
 }
-export function mountMaterialPalette(host,mesh,slotIndex,families,roleLabel,{chosen,onSelect=()=>{},onReset=()=>{}}={}){
+export function mountMaterialPalette(host,mesh,slotIndex,families,roleLabel,{chosen,onSelect=()=>{},onReset=()=>{},reselect=false}={}){
  installCss();
  let slots=selections.get(mesh);if(!slots){slots=new Map();selections.set(mesh,slots);}
  const key=roleLabel+':'+slotIndex;
@@ -98,10 +98,10 @@ export function mountMaterialPalette(host,mesh,slotIndex,families,roleLabel,{cho
   else delete track.dataset.swatchId;
   track.setAttribute('aria-valuemin','1');track.setAttribute('aria-valuemax',String(f.count));track.setAttribute('aria-valuenow',String(Math.max(0,i)+1));track.setAttribute('aria-valuetext',i>=0?f.samples[i].label:'انتخاب نشده');
  }
- async function choose(i){
+ async function choose(i,repeat=false){
   const f=family();if(!f)return;const sw=f.samples[Math.max(0,Math.min(f.count-1,i))];
   if(!sw?.source){status('تکسچر این رنگ در دسترس نیست');return;}
-  if(sw.source===target)return;
+  if(sw.source===target&&!(repeat&&(typeof reselect==='function'?reselect():reselect)&&target===current))return;
   const ticket=++request;target=sw.source;highlight();status('');
   try{const ok=await onSelect(sw.source);if(ticket!==request)return;
    if(ok===false){target=current;highlight();status('تکسچر اعمال نشد');return;}
@@ -110,7 +110,7 @@ export function mountMaterialPalette(host,mesh,slotIndex,families,roleLabel,{cho
  }
  function stopDrag(){drag=null;if(raf){cancelAnimationFrame(raf);raf=0;}}
  function pointerIndex(x){const r=track.getBoundingClientRect();return paletteDisplayIndex(family().count,x-r.left,r.width);}
- function moveSelection(x){if(family())void choose(pointerIndex(x));}
+ function moveSelection(x,repeat=false){if(family())void choose(pointerIndex(x),repeat);}
  function edgeScroll(){
   if(!drag||!panel.isConnected){stopDrag();return;}
   const r=rail.getBoundingClientRect(),band=22;
@@ -118,7 +118,7 @@ export function mountMaterialPalette(host,mesh,slotIndex,families,roleLabel,{cho
   if(speed){rail.scrollLeft+=speed;moveSelection(drag.x);}
   raf=requestAnimationFrame(edgeScroll);
  }
- track.addEventListener('pointerdown',e=>{if(!family()||e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();e.stopPropagation();drag={id:e.pointerId,x:e.clientX};track.setPointerCapture(e.pointerId);moveSelection(e.clientX);if(!raf)raf=requestAnimationFrame(edgeScroll);});
+ track.addEventListener('pointerdown',e=>{if(!family()||e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();e.stopPropagation();drag={id:e.pointerId,x:e.clientX};track.setPointerCapture(e.pointerId);moveSelection(e.clientX,true);if(!raf)raf=requestAnimationFrame(edgeScroll);});
  track.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){e.preventDefault();e.stopPropagation();drag.x=e.clientX;moveSelection(e.clientX);}});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])track.addEventListener(event,e=>{if(drag?.id===e.pointerId)stopDrag();});
  track.addEventListener('keydown',e=>{const f=family();if(!f)return;const i=Math.max(0,indexOf(target));const n={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:f.count-1}[e.key];if(n!==undefined){e.preventDefault();const next=Math.min(f.count-1,Math.max(0,n));void choose(next);const w=track.offsetWidth/f.count,x=next*w;if(x<rail.scrollLeft)rail.scrollLeft=x;else if(x+w>rail.scrollLeft+rail.clientWidth)rail.scrollLeft=x+w-rail.clientWidth;}});

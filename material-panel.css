@@ -31,3 +31,5 @@
   outline: 2px solid #39805f;
   outline-offset: 2px;
 }
+
+.material-set-option{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-height:26px;margin:0 0 3px;padding:0 2px;color:#415547;font-size:16px;line-height:1.25;direction:rtl;cursor:pointer;user-select:none}.material-set-option input[type=checkbox]{appearance:auto;width:17px;height:17px;min-width:17px;margin:0;accent-color:#39805f;cursor:pointer}

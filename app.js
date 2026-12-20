@@ -1,12 +1,12 @@
 import {libraryThumbnail,libraryHidden,libraryModel,publicLibraryCatalogIndexes} from './asset-library.js?v=0.18.23';
 import {DirectLiveHost} from './live-approval-host.js?v=20261220live10';
 import {bindAROrientation} from './ar-orientation.js?v=0.19.5';
-import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261220cad6';
+import {mountMaterialPanel,materialSlotDescriptors,renderMaterialSlotThumbnails} from './material-panel.js?v=20261220mat1';
 import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?v=20261220live10';
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220scan7';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220mat1';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -21,7 +21,7 @@ import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwr
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
 import {savedPlanSvg} from './saved-plan.js?v=20261217pick3';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=20261220motion2';
+import {LiveMiniMap} from './minimap.js?v=20261220mat1';
 import {defaultRoomPlan} from './room-plan.js?v=20261220cad6';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,productDisplayCategory,isSetMember,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
@@ -963,7 +963,7 @@ function showArSheet(mode){
    body.querySelectorAll('[data-rug]').forEach(btn=>btn.onclick=()=>{studio.setRugStyle(btn.dataset.rug);body.querySelectorAll('[data-rug]').forEach(b=>b.classList.toggle('selected',b===btn));});
   }else if(selected?.userData.imported){
    title.textContent='متریال · '+selected.userData.product.name;
-   mountMaterialPanel(body,studio,selected,{notify:toast,membership:cloudMembership});
+   mountMaterialPanel(body,studio,selected,{notify:toast,membership:cloudMembership,beforeChange:target=>{if(studio===target)minimap.checkpoint({outsidePlan:true});}});
   }else{
    title.textContent=selected?'رنگ و جنس · '+selected.userData.product.name:'ابتدا آبجکت را انتخاب کن';
    const colors=[...themes[themeIndex].colors,'#b6bca2','#70858b','#b79c85','#ae8574','#546356','#5f5753','#efe8df'];
@@ -1187,7 +1187,7 @@ function updateSelectedMaterialRail(force=false){
  if(!force&&host.dataset.itemKey===key&&!host.hidden)return;
  host.dataset.itemKey=key;host.hidden=false;
  if(mesh.userData.imported){
-  renderMaterialSlotThumbnails(body,studio,mesh,slot,{notify:toast,membership:cloudMembership});
+  renderMaterialSlotThumbnails(body,studio,mesh,slot,{notify:toast,membership:cloudMembership,beforeChange:target=>{if(studio===target)minimap.checkpoint({outsidePlan:true});}});
  }else{
   const colors=[...themes[themeIndex].colors,'#b6bca2','#70858b','#b79c85','#ae8574','#546356','#5f5753','#efe8df'];
   body.innerHTML='<div class="ar-color-grid">'+colors.map(color=>
@@ -1739,7 +1739,7 @@ async function openProjectionScanner(){
   if(!studio.virtualMode)return;
   closeRoomPlanner();closeChidoMenu();closeArSheet();studio.cancelGesture();
   const frame=document.createElement('iframe');frame.id='chidoProjectionScanner';frame.title='اسکنر محیط چیدو';frame.allow='camera; gyroscope; accelerometer';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#101917;pointer-events:auto';
-  frame.src='./scanner/index.html?embed=1&v=20261220scan7';
+  frame.src='./scanner/index.html?embed=1&v=20261220mat1';
   projectionFrame=frame;projectionStudio=studio;studio.renderer.setAnimationLoop(null);document.body.append(frame);
   const back=document.createElement('button');back.type='button';back.textContent='بازگشت';back.style.cssText='position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;z-index:2147483001;background:#243832;color:white;border:1px solid #597069;border-radius:10px;font-size:16px;min-height:44px;padding:8px 12px';back.onclick=()=>closeProjectionScanner();projectionCloseButton=back;document.body.append(back);
  }catch(error){closeProjectionScanner();toast('باز کردن اسکنر انجام نشد: '+(error?.message||'خطای نامشخص'));}
