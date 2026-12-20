@@ -8,7 +8,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
   location.replace('/website/' + location.search + location.hash);
 }
 </script>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f2eb"><meta name="description" content="چیدو؛ مبلمان را پیش از انتخاب، در خانهٔ خود ببینید."><title>چیدو — خانه، به سلیقهٔ تو</title><link rel="manifest" href="./chido.webmanifest"><link rel="apple-touch-icon" href="./chido-icon-192.png"><link rel="stylesheet" href="style.css?v=20261220cad6"><link rel="stylesheet" href="cloud.css?v=20261212font14"><link rel="stylesheet" href="material-panel.css?v=20261212font14"><link rel="stylesheet" href="room-designer.css?v=20261220scan5"></head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f2eb"><meta name="description" content="چیدو؛ مبلمان را پیش از انتخاب، در خانهٔ خود ببینید."><title>چیدو — خانه، به سلیقهٔ تو</title><link rel="manifest" href="./chido.webmanifest"><link rel="apple-touch-icon" href="./chido-icon-192.png"><link rel="stylesheet" href="style.css?v=20261220cad6"><link rel="stylesheet" href="cloud.css?v=20261212font14"><link rel="stylesheet" href="material-panel.css?v=20261212font14"><link rel="stylesheet" href="room-designer.css?v=20261220scan6"></head>
 <body><script type="module" src="runtime-init.js?v=0.16.1"></script>
 
 <header><a class="brand" href="#welcome" aria-label="خانه چیدو">CHIDO</a><nav><a href="#gallery">گالری من <span id="galleryCount">۰</span></a><a id="companyLink" href="company.html" hidden>داشبورد مجموعه</a><a href="website/">سایت چیدو</a></nav><div class="app-account-bar"><span id="appIdentity" hidden></span><button id="appSignOut" type="button" hidden>خروج از حساب</button></div></header>
@@ -117,7 +117,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
   <div id="arSheetContent"></div>
  </aside>
  <section id="arMiniMap" class="ar-minimap" hidden aria-label="پلان زنده دو بعدی چیدمان">
-    <div class="map-title"><strong>طراحی اتاق · چیدو</strong><button type="button" data-plan-templates title="فهرست تمپلیت‌های چیدمان">▤ تمپلیت‌ها</button><div class="plan-view-actions"><button type="button" data-plan-undo aria-label="واگرد" title="Undo">↶</button><button type="button" data-plan-redo aria-label="ازنو" title="Redo">↷</button><button type="button" data-map-expand aria-label="بستن نقشه دوبعدی">×</button></div></div><button type="button" data-plan-3d class="plan-to-3d plan3d-overlay" title="نمایش سه‌بعدی" aria-label="بازگشت به سه‌بعدی بدون جایگذاری مجدد">3D</button>
+    <div class="cad-header-strip"><div class="map-title"><strong>طراحی اتاق · چیدو</strong><div class="plan-view-actions"><button type="button" data-plan-undo aria-label="واگرد" title="Undo">↶</button><button type="button" data-plan-redo aria-label="ازنو" title="Redo">↷</button><button type="button" data-map-expand aria-label="بستن نقشه دوبعدی">×</button></div></div><button type="button" data-plan-3d class="plan-to-3d plan3d-overlay" title="نمایش سه‌بعدی" aria-label="بازگشت به سه‌بعدی بدون جایگذاری مجدد">3D</button>
      <div class="room-design-toolbar" role="toolbar" aria-label="ابزار طراحی اتاق">
       <div class="room-design-row room-design-row-main">
        <label title="طول اتاق به متر"><span>طول</span><input data-room-width type="text" inputmode="none" readonly min="0.5" max="14" step="0.1" value="6.8"></label>
@@ -145,7 +145,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
       <button type="button" hidden data-plan-zoom-in>زوم +</button>
       <button type="button" hidden data-plan-zoom-out>زوم −</button>
      </div>
-      <div class="room-design-row room-design-row-architecture" aria-label="ابزار معماری">
+      </div><div class="room-design-row room-design-row-architecture" aria-label="ابزار معماری"><button type="button" data-plan-templates title="فهرست تمپلیت‌های چیدمان" aria-label="تمپلیت‌ها"><span aria-hidden="true">▤</span><span>تمپلیت‌ها</span></button>
 <button type="button" data-plan-tool="boundary" aria-label="دیوار" title="ترسیم دیوار ۹۰ درجه"><svg class="plan-tool-thumb" viewBox="0 0 96 65" fill="none" stroke="currentColor" stroke-width="5"><path d="M14 54V12H50V34H82V54"/></svg><span>دیوار</span></button>
 <button type="button" data-plan-tool="column" title="ستون ۴۰×۴۰ سانتی‌متر" aria-label="ستون"><svg class="plan-tool-thumb" viewBox="0 0 96 65"><rect x="33" y="8" width="30" height="48" fill="none" stroke="currentColor" stroke-width="2"/><path d="M33 20l-8 5v31l8 1" fill="none" stroke="currentColor"/></svg><span>ستون</span></button>
 <button type="button" data-plan-tool="window" title="پنجره" aria-label="پنجره"><svg class="plan-tool-thumb" viewBox="0 0 96 65" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12h66M15 55h66"/><rect x="21" y="22" width="54" height="24"/><path d="M48 22v24"/></svg><span>پنجره</span></button>
@@ -221,7 +221,7 @@ if ((location.hostname === 'chidoset.ir' || location.hostname === 'www.chidoset.
 <section id="whiteFloorDialog" class="white-floor-prompt" role="dialog" aria-label="تأیید کف سفید" hidden><h2>کف سفید اضافه شود؟</h2><p>می‌خواهی پس از تثبیت کف، یک سطح سفید با شفافیت ۷۰٪ روی آن قرار بگیرد؟</p><div class="floor-dialog-actions"><button type="button" id="whiteFloorNo">خیر، بدون کف</button><button type="button" id="whiteFloorYes" class="primary">بله، کف سفید</button></div></section>
 <dialog id="modeSheet"><button id="closeMode" class="sheet-close" aria-label="بستن">×</button><h2>چطور می‌خواهید ادامه دهید؟</h2><button class="mode-option" id="chooseAR"><span>واقعیت افزوده (AR)<small>قرار دادن باکس‌ها در فضای واقعی خانه</small></span><span class="mode-icon">♧</span></button><button class="mode-option" id="chooseSimple"><span>مدل ساده<small>بدون دوربین، روی پیش‌زمینهٔ ساده</small></span><span class="mode-icon">◇</span></button><p id="modeSupport">در حال بررسی سازگاری…</p></dialog>
 <dialog id="arError"><button id="closeARError" class="sheet-close" aria-label="بستن خطای AR">×</button><h2>چرا AR شروع نشد؟</h2><p id="arErrorMessage"></p><ol><li>لینک را از منوی سه‌نقطه با «باز کردن در Chrome» در تب اصلی مرورگر باز کن.</li><li>Chrome و Google Play Services for AR را از فروشگاه رسمی به‌روز کن و مجوز دوربین سایت را بررسی کن.</li></ol><details open><summary>جزئیات خطا برای بررسی</summary><pre id="arErrorDetails" dir="ltr"></pre></details><button id="continueVirtualError" class="primary">ادامه در نمایش سه‌بعدی</button><button id="basicAR" class="primary">تلاش مجدد با تنظیمات سبک‌تر</button><p>برای نمایش ابزارهای اسکن و تأیید کف، مرورگر باید از DOM Overlay پشتیبانی کند. حالت سبک‌تر هم این قابلیت را نیاز دارد.</p><button id="copyARError">کپی گزارش خطا</button></dialog>
-<script src="app-bootstrap.js?v=20261220scan5" defer></script></body></html>
+<script src="app-bootstrap.js?v=20261220scan6" defer></script></body></html>
 
 
 

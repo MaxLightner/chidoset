@@ -1,4 +1,4 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261220scan5';
+import {STATIC_VERSION} from './offline-files.js?v=20261220scan6';
 import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261217pick2';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts,catalogAssetURL,getAssetSyncHash} from './cloud-product-registry.js';
@@ -210,18 +210,18 @@ export function prepareOffline(member,progress=()=>{}){
 }
 export function mountOfflineTools(host,member,{onReady=()=>{},onMessage=()=>{},onPrepare=null}={}){
  const panel=document.createElement('div');panel.className='chido-offline-tools';
- const update=document.createElement('button');update.type='button';update.className='offline-install chido-sync';update.textContent='↻ سینک';update.title='همگام‌سازی نسخه برنامه · '+STATIC_VERSION;update.setAttribute('aria-label','سینک برنامه');panel.append(update);
+ const update=document.createElement('button');update.type='button';update.className='offline-install chido-sync';update.textContent='↻ به‌روزرسانی برنامه';update.title='به‌روزرسانی نسخه نصب‌شده · '+STATIC_VERSION;update.setAttribute('aria-label','به‌روزرسانی برنامه');panel.append(update);
  const version=document.createElement('small');version.className='chido-release-label';version.textContent='نسخه '+STATIC_VERSION;panel.append(version);
  const check=document.createElement('small');check.className='offline-update-status';check.setAttribute('role','status');panel.append(check);
- const showUpdate=()=>{update.hidden=false;version.hidden=checkLabel.includes(STATIC_VERSION)&&checkLabel.includes('به‌روز است');check.textContent=checkLabel;check.hidden=!checkLabel;update.textContent=update.disabled?'بررسی…':'↻ سینک برنامه';};
+ const showUpdate=()=>{const pwa=installed();panel.hidden=!pwa&&!installPrompt;update.hidden=!pwa;version.hidden=!pwa||(checkLabel.includes(STATIC_VERSION)&&checkLabel.includes('به‌روز است'));check.textContent=checkLabel;check.hidden=!pwa||!checkLabel;update.textContent=update.disabled?'بررسی…':'↻ به‌روزرسانی برنامه';};
  const listeners=new AbortController();const observer=new MutationObserver(()=>{if(!panel.isConnected){listeners.abort();observer.disconnect();}});
  window.addEventListener('chido-check-status',showUpdate,{signal:listeners.signal});
  showUpdate();window.addEventListener('chido-worker-change',showUpdate,{signal:listeners.signal});window.addEventListener('chido-install-change',showUpdate,{signal:listeners.signal});
  update.onclick=async()=>{if(update.disabled)return;update.disabled=true;showUpdate();try{await updateChido({force:true});if(member)window.dispatchEvent(new Event('chido-catalog-sync'));}catch{onMessage(checkLabel);}finally{update.disabled=false;showUpdate();}};
  const install=document.createElement('button');install.type='button';install.className='offline-install';install.textContent='＋ نصب چیدو روی گوشی';panel.append(install);
- const updateInstall=()=>{install.hidden=installed()||!installPrompt;};updateInstall();window.addEventListener('chido-install-change',updateInstall,{signal:listeners.signal});install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
+ const updateInstall=()=>{install.hidden=installed()||!installPrompt;showUpdate();};updateInstall();window.addEventListener('chido-install-change',updateInstall,{signal:listeners.signal});install.onclick=async()=>{if(installPrompt)onMessage(await installChido());updateInstall();};
  if(member){
-  const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='فعال‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);
+  const prepare=document.createElement('button');prepare.type='button';prepare.className='offline-prepare';prepare.textContent='فعال‌سازی آفلاین';const status=document.createElement('small');status.textContent='در حال بررسی حافظه…';panel.append(prepare,status);const showOfflineControls=()=>{prepare.hidden=status.hidden=!installed();};showOfflineControls();window.addEventListener('chido-install-change',showOfflineControls,{signal:listeners.signal});
   const show=record=>{if(!panel.isConnected)return;status.textContent=record?'✓ استفاده آفلاین از فایل‌های دریافت‌شده تا '+new Date(record.lease.expiresAt).toLocaleDateString('fa-IR'):'هنوز برای کار آفلاین آماده نیست';prepare.textContent=record?'به‌روزرسانی آفلاین':'آماده‌سازی آفلاین';prepare.disabled=navigator.onLine===false;};
   void offlineStatus(member).then(show);
   prepare.onclick=async()=>{if(!panel.isConnected)return;prepare.disabled=true;try{const r=onPrepare?await onPrepare():await prepareOffline(member,message=>{if(panel.isConnected)status.textContent=message;});if(!r)throw Error('اطلاعات آفلاین هنوز ثبت نشده است.');show(r);onReady(r);onMessage('مجوز آفلاین فعال شد؛ فایل‌ها هنگام استفاده دریافت می‌شوند.');}catch(error){status.textContent=error.message||'آماده‌سازی انجام نشد.';prepare.disabled=false;}};

@@ -1266,3 +1266,21 @@ body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 
  #overlay:not(.cad-active):not(.photography) .ar-top #openPlanAR{min-height:36px!important;min-width:40px!important;padding:3px 6px!important}
  #overlay #chidoMenuSheet{top:calc(var(--chido-toolbar-inset) + 49px)!important;max-height:calc(100dvh - var(--chido-toolbar-inset) - 62px)!important;z-index:190!important}
 }
+
+/* One CAD header row; the dimension strip scrolls horizontally if needed, not vertically. */
+#overlay.cad-active #arMiniMap.expanded{--cad-arch-width:78px}
+#overlay .ar-minimap:not(.expanded) .cad-header-strip{display:contents}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip{display:flex!important;flex:0 0 42px!important;align-items:center!important;gap:4px!important;min-width:0!important;height:42px!important;max-height:42px!important;flex-wrap:nowrap!important;width:100%!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .map-title{flex:0 0 auto!important;min-height:40px!important;height:40px!important;max-height:40px!important;padding:2px!important;gap:3px!important;overflow:hidden!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .map-title strong{display:none!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .plan-view-actions{gap:2px!important;flex-wrap:nowrap!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .plan-view-actions button{width:32px!important;min-width:32px!important;height:35px!important;min-height:35px!important;padding:2px!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .room-design-toolbar{flex:1 1 0%!important;width:auto!important;min-width:0!important;height:40px!important;max-height:40px!important;min-height:40px!important;flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;gap:3px!important;padding:2px!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .room-design-row-main,#overlay.cad-active #arMiniMap.expanded .cad-header-strip .room-design-row-mode{flex:0 0 auto!important;flex-wrap:nowrap!important;white-space:nowrap!important;height:36px!important;min-height:36px!important;max-height:36px!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .room-design-row-main label{gap:2px!important;padding:0!important;white-space:nowrap!important}
+#overlay.cad-active #arMiniMap.expanded .cad-header-strip .room-design-row-main input{width:45px!important;min-width:45px!important;height:32px!important;padding:2px!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture{padding:3px!important;gap:3px!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button span{white-space:normal!important;text-align:center;line-height:1.12!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture .plan-tool-thumb{width:36px!important;height:22px!important;flex-basis:22px!important}
+#overlay.cad-active #arMiniMap.expanded .plan3d-overlay{top:calc(var(--chido-toolbar-inset) + 49px)!important}
+.chido-offline-tools[hidden]{display:none!important}
