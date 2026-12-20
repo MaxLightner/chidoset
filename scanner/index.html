@@ -39,6 +39,10 @@ const furnitureGroup=new THREE.Group();scene.add(furnitureGroup);furnitureGroup.
 const atlasSize=Math.min(renderer.capabilities.maxTextureSize, 4096);
 const bakeScene=new THREE.Scene(), bakeCam=new THREE.Camera(), bakeTarget=new THREE.WebGLRenderTarget(atlasSize,atlasSize,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false});
 bakeTarget.texture.generateMipmaps=false;
+// Keep the original three-surface atlas untouched; use a separate, smaller target for the complementary surfaces.
+const supplementSize=Math.min(renderer.capabilities.maxTextureSize,2048);
+const supplementBakeScene=new THREE.Scene(),supplementTarget=new THREE.WebGLRenderTarget(supplementSize,supplementSize,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false});
+supplementTarget.texture.generateMipmaps=false;
 let lastMarkFrame=null,exporting=false,scanView=null,captureCount=0,stillSince=0,lastQuality=0;
 const focusCanvas=document.createElement('canvas');focusCanvas.width=160;focusCanvas.height=120;
 const focusCtx=focusCanvas.getContext('2d',{willReadFrequently:true});
@@ -50,35 +54,46 @@ function frameQuality(image){
  const q=edge<800?.72:clamp(lap/Math.max(1,edge)*1.55,.15,1);return q;
  }catch{return .65;}
 }
-let neutralRoom=null,roomMesh,bakeMesh,bakeMaterial,sourceTex,stream,sourceAspect=1,roomBasis=new THREE.Quaternion(),rawPose=new THREE.Quaternion(),lastPose=new THREE.Quaternion(),gyroSeen=false,lastEvent=0,gyroSpeed=0,manualYaw=0,manualPitch=0,measureResolve=null,measureKey=null,editDim=false,samplePending=null,previewYaw=0,previewPitch=0,selected=null,selectionBox=null,touch=null;
+let supplementRoom=null,supplementBakeMesh=null,roomMesh,bakeMesh,bakeMaterial,sourceTex,stream,sourceAspect=1,roomBasis=new THREE.Quaternion(),rawPose=new THREE.Quaternion(),lastPose=new THREE.Quaternion(),gyroSeen=false,lastEvent=0,gyroSpeed=0,manualYaw=0,manualPitch=0,measureResolve=null,measureKey=null,editDim=false,samplePending=null,previewYaw=0,previewPitch=0,selected=null,selectionBox=null,touch=null;
 const viewProjection=new THREE.Matrix4(),worldY=new THREE.Vector3(0,1,0),worldX=new THREE.Vector3(1,0,0),worldZ=new THREE.Vector3(0,0,1),qDevice=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),qScreen=new THREE.Quaternion(),euler=new THREE.Euler();
 const vec=(a)=>new THREE.Vector3(...a);
 function say(s=''){ $('message').textContent=s;$('message').hidden=!s;}
 function flag(s=''){ $('testLabel').textContent=s;}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(w,h);diagram.width=w;diagram.height=h;camera.aspect=previewCamera.aspect=w/h;camera.updateProjectionMatrix();previewCamera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();
-function erase(){const prev=renderer.getRenderTarget(),old=renderer.getClearAlpha();renderer.setRenderTarget(bakeTarget);renderer.setClearColor(0,0);renderer.clear();renderer.setRenderTarget(prev);renderer.setClearColor(0,old);state.painted=false;captureCount=0;stillSince=0;lastQuality=0;}
+function erase(){const prev=renderer.getRenderTarget(),old=renderer.getClearAlpha();renderer.setClearColor(0,0);for(const target of [bakeTarget,supplementTarget]){renderer.setRenderTarget(target);renderer.clear();}renderer.setRenderTarget(prev);renderer.setClearColor(0,old);state.painted=false;captureCount=0;stillSince=0;lastQuality=0;}
 erase();
-function makeGeometry(W,L,H){
+function makeGeometry(W,L,H,complement=false){
  const p=[],n=[],u=[];
  function quad(a,b,c,d,normal,x,y){p.push(...a,...b,...c,...a,...c,...d);for(let i=0;i<6;i++)n.push(...normal);const l=x+.008,r=x+.492,bot=y+.008,t=y+.492;u.push(l,bot,r,bot,r,t,l,bot,r,t,l,t);}
- quad([0,0,0],[W,0,0],[W,H,0],[0,H,0],[0,0,1],0,.5);
- quad([0,0,L],[0,0,0],[0,H,0],[0,H,L],[1,0,0],.5,.5);
- quad([0,0,L],[W,0,L],[W,0,0],[0,0,0],[0,1,0],0,0);
+ if(!complement){
+  // Original primary atlas: left/right walls and floor. Do not change their geometry or UVs.
+  quad([0,0,0],[W,0,0],[W,H,0],[0,H,0],[0,0,1],0,.5);
+  quad([0,0,L],[0,0,0],[0,H,0],[0,H,L],[1,0,0],.5,.5);
+  quad([0,0,L],[W,0,L],[W,0,0],[0,0,0],[0,1,0],0,0);
+ }else{
+  // Independent UV atlas: back wall, end wall, ceiling (in that order).
+  quad([W,0,L],[0,0,L],[0,H,L],[W,H,L],[0,0,-1],0,.5);
+  quad([W,0,0],[W,0,L],[W,H,L],[W,H,0],[-1,0,0],.5,.5);
+  quad([0,H,0],[W,H,0],[W,H,L],[0,H,L],[0,-1,0],0,0);
+ }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));return g;
 }
 function rebuild(){
  if(roomMesh){scene.remove(roomMesh);roomMesh.geometry.dispose();roomMesh.material.dispose();bakeScene.remove(bakeMesh);bakeMesh.geometry.dispose();bakeMesh.material.dispose();}
  const g=makeGeometry(state.roomW,state.roomL,state.roomH);
- if(neutralRoom){scene.remove(neutralRoom);neutralRoom.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}
- neutralRoom=new THREE.Group();const W=state.roomW,L=state.roomL,H=state.roomH;
- for(const [a,b,c,d] of [[[W,0,0],[W,0,L],[W,H,L],[W,H,0]],[[W,0,L],[0,0,L],[0,H,L],[W,H,L]],[[0,H,0],[W,H,0],[W,H,L],[0,H,L]]]){
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xc9c9c5,side:THREE.DoubleSide,toneMapped:false}));neutralRoom.add(mesh);}
- neutralRoom.visible=false;scene.add(neutralRoom);
+ if(supplementRoom){scene.remove(supplementRoom);supplementRoom.geometry.dispose();supplementRoom.material.dispose();supplementBakeScene.remove(supplementBakeMesh);supplementBakeMesh.geometry.dispose();}
+ const supplementalGeometry=makeGeometry(state.roomW,state.roomL,state.roomH,true);
  roomMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{atlas:{value:bakeTarget.texture},preview:{value:0}},vertexShader:'varying vec2 tex;void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
  uniform sampler2D atlas;uniform float preview;varying vec2 tex;
  void main(){vec4 s=texture2D(atlas,tex);if(preview>.5){gl_FragColor=vec4(s.rgb+vec3(.21,.25,.23)*(1.-s.a),1.);}else{discard;}}
  `,side:THREE.DoubleSide}));scene.add(roomMesh);
+ supplementRoom=new THREE.Mesh(supplementalGeometry,new THREE.ShaderMaterial({
+  uniforms:{atlas:{value:supplementTarget.texture},preview:{value:0}},
+  vertexShader:roomMesh.material.vertexShader,
+  fragmentShader:roomMesh.material.fragmentShader.replace('vec3(.21,.25,.23)','vec3(.79,.79,.77)'),
+  side:THREE.DoubleSide
+ }));scene.add(supplementRoom);
  bakeMaterial=new THREE.ShaderMaterial({uniforms:{quality:{value:1},image:{value:sourceTex||null},pv:{value:new THREE.Matrix4()},cam:{value:new THREE.Vector3()},screenAspect:{value:1},sourceAspect:{value:1}},vertexShader:`
  varying vec3 world;varying vec3 norm;void main(){world=position;norm=normal;gl_Position=vec4(uv*2.-1.,0.,1.);}
  `,fragmentShader:`
@@ -90,7 +105,8 @@ function rebuild(){
  float score=clamp(.08+.55*centre+.17*facing+.20*quality,.01,.99);
  if(centre<.34)discard;gl_FragDepth=1.-score;gl_FragColor=vec4(texture2D(image,v).rgb,1.);}
  `,transparent:false,depthTest:true,depthWrite:true,depthFunc:THREE.LessDepth,blending:THREE.NoBlending,side:THREE.DoubleSide});
- bakeMesh=new THREE.Mesh(g.clone(),bakeMaterial);bakeMesh.frustumCulled=false;bakeScene.add(bakeMesh);erase();
+ bakeMesh=new THREE.Mesh(g.clone(),bakeMaterial);bakeMesh.frustumCulled=false;bakeScene.add(bakeMesh);
+ supplementBakeMesh=new THREE.Mesh(supplementalGeometry.clone(),bakeMaterial);supplementBakeMesh.frustumCulled=false;supplementBakeScene.add(supplementBakeMesh);erase();
 }
 function setFov(v){state.fov=clamp(v,25,130);camera.fov=previewCamera.fov=state.fov;camera.updateProjectionMatrix();previewCamera.updateProjectionMatrix();}
 function syncControls(){
@@ -244,13 +260,33 @@ function guides(){
 $('project').onclick=()=>{if(!state.projecting||!state.painted)return;state.projecting=false;say();showStep();};
 function restartScan(){
  if(exporting)return;
- state.projecting=false;erase();state.mode='mark';state.step=0;state.rays=[];lastMarkFrame=null;scanView=null;state.known={h:false,r:false,l:false};state.manual=!state.gyro;state.yawTrim=state.pitchTrim=0;roomBasis.identity();video.hidden=false;scene.background=null;furnitureGroup.visible=false;if(neutralRoom)neutralRoom.visible=false;if(roomMesh)roomMesh.material.uniforms.preview.value=0;if(selectionBox)selectionBox.visible=false;showStep();say();
+ state.projecting=false;erase();state.mode='mark';state.step=0;state.rays=[];lastMarkFrame=null;scanView=null;state.known={h:false,r:false,l:false};state.manual=!state.gyro;state.yawTrim=state.pitchTrim=0;roomBasis.identity();video.hidden=false;scene.background=null;furnitureGroup.visible=false;if(supplementRoom)supplementRoom.material.uniforms.preview.value=0;if(roomMesh)roomMesh.material.uniforms.preview.value=0;if(selectionBox)selectionBox.visible=false;showStep();say();
 }
 $('restart').onclick=restartScan;
 function bakeFrame(texture,aspect,quality=.72){
  camera.updateMatrixWorld();viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
  const u=bakeMaterial.uniforms;u.quality.value=quality;u.image.value=texture;u.pv.value.copy(viewProjection);u.cam.value.copy(camera.position);u.screenAspect.value=camera.aspect;u.sourceAspect.value=aspect;
- const prev=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(bakeTarget);renderer.render(bakeScene,bakeCam);renderer.setRenderTarget(null);renderer.autoClear=prev;state.painted=true;captureCount++;$('project').disabled=false;flag('عکس‌های ثبت‌شده: '+captureCount+' · '+atlasSize+' پیکسل');
+ const prev=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(bakeTarget);renderer.render(bakeScene,bakeCam);
+ // The two groups sample the same frame and pose, but never share render targets or UV tiles.
+ // Only bake complementary faces from inside the room, where a front-facing plane is visible.
+ const p=camera.position;
+ if(p.x>0&&p.x<state.roomW&&p.y>0&&p.y<state.roomH&&p.z>0&&p.z<state.roomL){renderer.setRenderTarget(supplementTarget);renderer.render(supplementBakeScene,bakeCam);}
+ renderer.setRenderTarget(null);renderer.autoClear=prev;state.painted=true;captureCount++;$('project').disabled=false;flag('عکس‌های ثبت‌شده: '+captureCount+' · '+atlasSize+' پیکسل');
+}
+function encodeProjectionAtlas(target,n,neutral,limit){
+ const raw=new Uint8Array(n*n*4),out=document.createElement('canvas');out.width=out.height=n;
+ renderer.readRenderTargetPixels(target,0,0,n,n,raw);
+ const ctx=out.getContext('2d'),im=ctx.createImageData(n,n),d=im.data;
+ for(let y=0;y<n;y++){let a=(n-1-y)*n*4,b=y*n*4;for(let x=0;x<n;x++,a+=4,b+=4){
+  const missing=1-raw[a+3]/255;
+  d[b]=raw[a]+neutral[0]*missing;d[b+1]=raw[a+1]+neutral[1]*missing;d[b+2]=raw[a+2]+neutral[2]*missing;d[b+3]=255;
+ }}ctx.putImageData(im,0,0);
+ let atlas=out.toDataURL('image/webp',.94);
+ for(const q of [.86,.76,.66,.56,.46,.36]){if(atlas.length<=(limit===2200000?2100000:800000))break;atlas=out.toDataURL('image/webp',q);}
+ if(atlas.length>limit){for(const q of [.84,.72,.60,.48,.36,.25]){atlas=out.toDataURL('image/jpeg',q);if(atlas.length<=(limit===2200000?2100000:800000))break;}}
+ out.width=out.height=1;
+ if(atlas.length>limit||!/^data:image\/(?:webp|jpeg|png);base64,/.test(atlas))throw Error('حجم تکسچر بیش از حد است؛ دوباره برداشت کنید.');
+ return atlas;
 }
 async function exportProjection(){
  if(exporting)return;
@@ -259,18 +295,9 @@ async function exportProjection(){
  say('در حال آماده‌سازی تکسچر برای محیط اصلی چیدو…');
  try{
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-  const n=atlasSize,raw=new Uint8Array(n*n*4),out=document.createElement('canvas');out.width=out.height=n;
-  renderer.readRenderTargetPixels(bakeTarget,0,0,n,n,raw);
-  const ctx=out.getContext('2d'),im=ctx.createImageData(n,n),d=im.data;
-  for(let y=0;y<n;y++){let a=(n-1-y)*n*4,b=y*n*4;for(let x=0;x<n;x++,a+=4,b+=4){
-   const missing=1-raw[a+3]/255;
-   d[b]=raw[a]+54*missing;d[b+1]=raw[a+1]+64*missing;d[b+2]=raw[a+2]+59*missing;d[b+3]=255;
-  }}ctx.putImageData(im,0,0);
-  let atlas=out.toDataURL('image/webp',.94),size=n;
-  for(const q of [.86,.76,.66,.56,.46,.36]){if(atlas.length<=2100000)break;atlas=out.toDataURL('image/webp',q);}
-  if(atlas.length>2200000){for(const q of [.84,.72,.60,.48,.36,.25]){atlas=out.toDataURL('image/jpeg',q);if(atlas.length<=2100000)break;}}
-  if(atlas.length>2200000||!/^data:image\/(?:webp|jpeg|png);base64,/.test(atlas))throw Error('حجم تکسچر بیش از حد است؛ دوباره برداشت کنید.');
-  window.parent.postMessage({type:'CHIDO_PROJECTION_RESULT',payload:{version:1,width:state.roomW,depth:state.roomL,height:state.roomH,atlas,atlasSize:size,...scanView}},location.origin);
+  const atlas=encodeProjectionAtlas(bakeTarget,atlasSize,[54,64,59],2200000);
+  const supplementAtlas=encodeProjectionAtlas(supplementTarget,supplementSize,[201,201,197],850000);
+  window.parent.postMessage({type:'CHIDO_PROJECTION_RESULT',payload:{version:1,width:state.roomW,depth:state.roomL,height:state.roomH,atlas,atlasSize,supplementAtlas,supplementSize,...scanView}},location.origin);
   if(stream)stream.getTracks().forEach(t=>t.stop());renderer.setAnimationLoop?.(null);
  }catch(e){exporting=false;showStep();say('انتقال نتیجه انجام نشد: '+e.message);}
 }
@@ -280,7 +307,7 @@ $('preview').onclick=()=>{
  state.projecting=false;state.mode='preview';previewCamera.position.copy(camera.position);
  // Inspect the same optical centre; default view faces the measured corner.
  if(scanView?.quaternion)previewCamera.quaternion.fromArray(scanView.quaternion);else previewCamera.lookAt(0,state.roomH*.45,0);const e=new THREE.Euler().setFromQuaternion(previewCamera.quaternion,'YXZ');previewYaw=e.y;previewPitch=e.x;
- roomMesh.material.uniforms.preview.value=1;if(neutralRoom)neutralRoom.visible=true;furnitureGroup.visible=true;video.hidden=true;canvas.style.backgroundImage='none';scene.background=new THREE.Color(0x29352f);showStep();say();
+ roomMesh.material.uniforms.preview.value=1;if(supplementRoom)supplementRoom.material.uniforms.preview.value=1;furnitureGroup.visible=true;video.hidden=true;canvas.style.backgroundImage='none';scene.background=new THREE.Color(0x29352f);showStep();say();
 };
 $('returnScan').onclick=restartScan;
 $('openCamera').onclick=startCamera;
