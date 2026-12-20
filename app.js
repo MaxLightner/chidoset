@@ -6,7 +6,7 @@ import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220scan1';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220scan2';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -21,7 +21,7 @@ import {readDraft,saveDraft,clearDraft,listCustomLayouts,saveCustomLayout,overwr
 import {ASSET_CATEGORIES,RUG_SIZE_PRESETS,isLamp,isSofa,isTable,isWallArt,variantsFor,categoryForIndex,SHEEN_CHAIR_SAMPLE} from './asset-metadata.js?v=0.16.16';
 import {savedPlanSvg} from './saved-plan.js?v=20261217pick3';
 import {FLOOR_FINISHES,WALL_FINISHES,finishPreviewDataUrl} from './architecture-materials.js?v=0.18.9';
-import {LiveMiniMap} from './minimap.js?v=20261220scan1';
+import {LiveMiniMap} from './minimap.js?v=20261220scan2';
 import {defaultRoomPlan} from './room-plan.js?v=20261211showroom2';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,productDisplayCategory,isSetMember,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
@@ -127,7 +127,7 @@ function heading(step,title,sub,back){return `<div class="page-heading"><div><sp
 async function full(){if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('مرورگر شما تمام‌صفحه را پشتیبانی نمی‌کند.');return;}try{await document.documentElement.requestFullscreen();}catch{toast('ورود به تمام‌صفحه ممکن نشد؛ می‌توانی ادامه بدهی.');}}
 
 async function support(){try{supported=!!(isSecureContext&&navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'));}catch{supported=false;}return supported;}
-async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261220scan1');Scene=m.Studio;palette=m.palette;}}
+async function loadScene(){if(!Scene){const m=await import('./scene.js?v=20261220scan2');Scene=m.Studio;palette=m.palette;}}
 let draftTimer=null;
 function currentSceneRecord(){
  if(!studio)return null;
@@ -483,7 +483,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
   studio.onSelectionScreen=()=>{
     const quick=$('#objectQuick'),selected=studio?.selected;
     if(!quick)return;
-    updateSetTools();const show=!!selected&&!!studio.interactive&&studio.placed&&!studio.photoMode&&!chidoMenuOpen&&!$('#chidoMenuHome').disabled&&$('#arToolSheet').hidden&&!studio.placementEnabled;
+    updateSetTools();const show=!!selected&&(minimap.expanded||!!studio.interactive&&studio.placed)&&!studio.photoMode&&!chidoMenuOpen&&!$('#chidoMenuHome').disabled&&$('#arToolSheet').hidden&&!studio.placementEnabled;
     quick.hidden=!show;
     if(!show){$('#arMaterialRail').hidden=true;return;}
     syncQuickMaterialButtons(selected);
@@ -533,7 +533,7 @@ function closeArSheet(){
  settings.open=false;settings.hidden=true;
  $('#arToolSheet').hidden=true;$('#arToolSheet').classList.remove('set-catalog-sheet','set-preset-sheet','accessory-catalog','scene-catalog');arSheetMode=null;
  if(studio?.architecture?.mode&&!studio?.photoMode)$('#arArchitectureActions').hidden=false;
- studio?.setPlacementEnabled(false);
+ studio?.setPlacementEnabled(false);if(minimap.expanded)studio?.onSelectionScreen?.();
 }
 // A preset set is an initial layout, never a permission boundary for the catalog.
 function publishedCatalogIndexes(){if(!cloudMembership)return new Set();return new Set([...showroomIndexes,...cloudSets.flatMap(set=>(set.products||[]).filter(isSetMember).map(p=>Number(p.catalog_index)))]);}
@@ -1159,7 +1159,7 @@ function updateSelectedMaterialRail(force=false){
  const quick=$('#objectQuick'),host=$('#arMaterialRail'),body=$('#arMaterialRailBody'),mesh=studio?.selected;
  if(!quick||!host||!body)return;
  const slot=activeQuickMaterialSlot;
- if(slot===null||!mesh||!studio.interactive||!studio.placed||studio.photoMode||minimap.expanded||quick.hidden){
+ if(slot===null||!mesh||(!minimap.expanded&&(!studio.interactive||!studio.placed))||studio.photoMode||quick.hidden){
   host.hidden=true;return;
  }
  const key=mesh.userData.id+':'+slot;
@@ -1344,7 +1344,7 @@ function handleARReport(report){
  $('#confirmFloor').textContent=report.hit?'تثبیت کف و ورود به چیدمان':'در حال شناسایی کف…';
  $('#arEditControls').hidden=true;
  $('#arSettings').hidden=!(report.placed&&arSheetMode==='settings');
- $('#arDock').hidden=!report.placed;$('#arMiniMap').hidden=!report.placed&&!minimap.expanded;$('#arBottomActions').hidden=!report.placed;updateCloudControls();if(report.placed){minimap.render();if(!calibrationPrompted&&!studio?.roomPendingPlacement&&!minimap.expanded){calibrationPrompted=true;$('#abCalibrationSheet').hidden=false;}}else $('#abInline').hidden=true;
+ $('#arDock').hidden=!report.placed&&!minimap.expanded;$('#arMiniMap').hidden=!report.placed&&!minimap.expanded;$('#arBottomActions').hidden=!report.placed&&!minimap.expanded;updateCloudControls();if(report.placed){minimap.render();if(!calibrationPrompted&&!studio?.roomPendingPlacement&&!minimap.expanded){calibrationPrompted=true;$('#abCalibrationSheet').hidden=false;}}else $('#abInline').hidden=true;
  if(studio?.session)void ensureLivePublisher();
  $('#arDock').classList.toggle('ready',report.placed);
  const wideSelect=$('#wideViewMode');wideSelect.options[0].textContent='AR واقعی';wideSelect.disabled=!report.placed||!studio?.hasOverlay;
@@ -1372,6 +1372,7 @@ function openRoomPlanner(){
  if(!studio.roomPlan&&!studio.architecture?.data?.scanProjection&&!studio.setRoomPlan(defaultRoomPlan())){
   toast('ساخت اتاق انجام نشد.');return;
  }
+ if(!studio.session&&!studio.virtualMode)enterVirtualMode();
  closeChidoMenu();closeArSheet();
  $('#abCalibrationSheet').hidden=true;
  $('#objectQuick').hidden=true;
@@ -1380,6 +1381,7 @@ function openRoomPlanner(){
  $('#overlay').hidden=false;$('#overlay').classList.toggle('room-design-offline',offline);
  $('#arMiniMap').hidden=false;$('#roomPlaceActions').hidden=true;
  minimap.setExpanded(true);
+ $('#arDock').hidden=false;$('#arBottomActions').hidden=false;studio.onSelectionScreen?.();
  if(!minimap.expanded||$('#arMiniMap').hidden)throw Error('پنجره پلان پس از باز کردن قابل نمایش نشد.');
  }catch(error){
   console.error('Chido 2D planner opening failed',error);
@@ -1716,7 +1718,7 @@ async function openProjectionScanner(){
   if(!studio.virtualMode)return;
   closeRoomPlanner();closeChidoMenu();closeArSheet();studio.cancelGesture();
   const frame=document.createElement('iframe');frame.id='chidoProjectionScanner';frame.title='اسکنر محیط چیدو';frame.allow='camera; gyroscope; accelerometer';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#101917;pointer-events:auto';
-  frame.src='./scanner/index.html?embed=1&v=20261220scan1';
+  frame.src='./scanner/index.html?embed=1&v=20261220scan2';
   projectionFrame=frame;projectionStudio=studio;studio.renderer.setAnimationLoop(null);document.body.append(frame);
   const back=document.createElement('button');back.type='button';back.textContent='بازگشت';back.style.cssText='position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;z-index:2147483001;background:#243832;color:white;border:1px solid #597069;border-radius:10px;font-size:16px;min-height:44px;padding:8px 12px';back.onclick=()=>closeProjectionScanner();projectionCloseButton=back;document.body.append(back);
  }catch(error){closeProjectionScanner();toast('باز کردن اسکنر انجام نشد: '+(error?.message||'خطای نامشخص'));}

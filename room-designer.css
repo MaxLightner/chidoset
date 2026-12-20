@@ -1018,7 +1018,7 @@
 
 #overlay[data-ui-orientation].floor-ready #arToolSheet.set-catalog-sheet,#overlay.floor-ready:not([data-ui-orientation=landscape]) #arToolSheet.set-catalog-sheet{height:auto!important;max-height:min(480px,72dvh)!important;z-index:250!important}#overlay.cad-active #arToolSheet.set-catalog-sheet{display:flex!important;z-index:300!important}#overlay #arToolSheet.set-catalog-sheet[hidden]{display:none!important}
 
-#overlay.cad-active #arMiniMap .room-design-row-actions{display:none!important}#overlay.cad-active #arMiniMap .room-design-row-mode button{font-size:16px!important;min-height:25px!important;padding:2px 4px!important;flex:1;min-width:0}#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-undo],#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-redo]{flex:0 0 28px;font-size:17px!important}#overlay.cad-active #cadAddCatalog{display:block!important;position:absolute;z-index:299;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);pointer-events:auto;padding:7px 16px;background:#315b46;color:white;border-radius:8px;font-size:16px}#overlay:not(.cad-active) #cadAddCatalog{display:none!important}#overlay.cad-active #arToolSheet.set-catalog-sheet{z-index:300!important;bottom:calc(48px + env(safe-area-inset-bottom,0px))!important;left:8px!important;right:8px!important;max-width:860px!important;width:auto!important;top:auto!important}#overlay.cad-active #arToolSheet.set-catalog-sheet[hidden]{display:none!important}#overlay.cad-active #arMiniMap [data-plan-3d]{font-size:16px!important;min-height:28px!important;display:inline-flex!important}#overlay.cad-active #arMiniMap .room-design-row-main{flex-wrap:nowrap!important}
+#overlay.cad-active #arMiniMap .room-design-row-actions{display:none!important}#overlay.cad-active #arMiniMap .room-design-row-mode button{font-size:16px!important;min-height:25px!important;padding:2px 4px!important;flex:1;min-width:0}#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-undo],#overlay.cad-active #arMiniMap .room-design-row-mode [data-plan-redo]{flex:0 0 28px;font-size:17px!important}#overlay.cad-active #cadAddCatalog{display:block!important;position:absolute;z-index:299;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);pointer-events:auto;padding:7px 16px;background:#315b46;color:white;border-radius:8px;font-size:16px}#overlay:not(.cad-active) #cadAddCatalog{display:none!important}#overlay.cad-active #arToolSheet.set-catalog-sheet[hidden]{display:none!important}#overlay.cad-active #arMiniMap [data-plan-3d]{font-size:16px!important;min-height:28px!important;display:inline-flex!important}#overlay.cad-active #arMiniMap .room-design-row-main{flex-wrap:nowrap!important}
 
 /* Compact CAD toolbar: content-sized controls, then one horizontal architecture strip. */
 #overlay.cad-active #arMiniMap .room-design-toolbar{max-height:min(42dvh,250px)!important;gap:4px!important;padding:4px!important;overflow-y:auto!important}
@@ -1100,3 +1100,55 @@ body[data-route=welcome] .welcome-bottom{bottom:calc(var(--chido-safe-bottom) + 
 #overlay #arToolSheet.set-catalog-sheet.scene-catalog .set-catalog-row{grid-template-columns:minmax(0,1fr)!important;display:grid!important}
 #overlay #arToolSheet.set-catalog-sheet.scene-catalog .set-product-strip{overflow-x:hidden!important}
 #overlay #arToolSheet.set-catalog-sheet.scene-catalog .set-product-tile.selected{outline:2px solid #315b46;outline-offset:-2px;background:#dce7d9!important}
+
+
+/* Scan & CAD share the real scene UI. Keep the architecture palette on the right,
+   while the same object rail, catalog, arrangement and bottom action DOM stay in place. */
+#overlay.cad-active #cadAddCatalog{display:none!important}
+#overlay.cad-active #arMiniMap.expanded{
+ --cad-arch-width:92px;
+ padding-bottom:calc(var(--chido-safe-bottom) + 105px)!important;
+}
+#overlay.cad-active #arMiniMap .room-design-toolbar{
+ display:flex!important;flex-direction:column!important;max-height:none!important;overflow:visible!important;
+}
+#overlay.cad-active #arMiniMap .room-design-toolbar .room-design-row-main{flex-wrap:wrap!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture{
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;
+ position:absolute!important;top:50%!important;transform:translateY(-50%)!important;
+ right:calc(env(safe-area-inset-right,0px) + 7px)!important;left:auto!important;
+ width:var(--cad-arch-width)!important;max-width:var(--cad-arch-width)!important;
+ max-height:calc(100% - 238px - var(--chido-safe-bottom))!important;
+ height:auto!important;min-height:0!important;overflow:auto!important;
+ padding:4px!important;box-sizing:border-box!important;z-index:6!important;
+ background:#f8f7f3e8!important;border:1px solid #d9d5ca;border-radius:12px;
+ pointer-events:auto!important;overscroll-behavior:contain;scrollbar-width:thin;
+}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button,
+#overlay.cad-active.floor-ready #arMiniMap.expanded .room-design-row-architecture button{
+ display:flex!important;flex:0 0 62px!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;height:62px!important;min-height:62px!important;max-height:62px!important;
+ gap:2px!important;padding:2px!important;line-height:1.1!important;white-space:normal!important;overflow:hidden!important;font-size:16px!important;
+}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture .plan-tool-thumb{height:28px!important;width:48px!important;flex:0 0 28px!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button span{font-size:16px!important}
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture button:disabled{opacity:.36!important}
+#overlay.cad-active #arMiniMap.expanded.scanned-plan .room-design-row-mode [data-room-mode]{display:none!important}
+#overlay.cad-active #arMiniMap.expanded.scanned-plan .room-design-row-architecture{display:none!important}
+#overlay.cad-active #arMiniMap.expanded #arMiniSvg{
+ width:calc(100% - var(--cad-arch-width) - 7px)!important;margin-right:calc(var(--cad-arch-width) + 7px)!important;
+}
+#overlay.cad-active #arMiniMap.expanded.scanned-plan #arMiniSvg{width:100%!important;margin-right:0!important}
+#overlay.cad-active #arMiniMap.expanded .map-meta{display:none!important}
+#overlay.cad-active #arDock:not([hidden]),#overlay.cad-active .ar-bottom.compact{pointer-events:auto!important;z-index:280!important}
+#overlay.cad-active #arDock:not([hidden]) button,#overlay.cad-active #arBottomActions:not([hidden]) button{pointer-events:auto!important}
+#overlay.cad-active #objectQuick:not([hidden]){z-index:310!important;pointer-events:auto!important}
+#overlay.cad-active #objectQuick:not([hidden]) button{pointer-events:auto!important}
+#overlay.cad-active #arMaterialRail:not([hidden]),#overlay.cad-active #arToolSheet:not([hidden]){z-index:350!important;pointer-events:auto!important}
+#overlay.cad-active.floor-ready #arToolSheet.set-catalog-sheet:not([hidden]){bottom:calc(62px + env(safe-area-inset-bottom,0px))!important;z-index:350!important}
+#overlay.cad-active #arMiniMap .room-number-pad:not([hidden]){z-index:500!important}
+@media(max-height:520px) and (orientation:landscape){
+ #overlay.cad-active #arMiniMap.expanded .room-design-row-architecture{top:94px!important;bottom:94px!important;transform:none!important;max-height:none!important}
+}
+
+#overlay.cad-active #arMiniMap.expanded .room-design-row-architecture[hidden],#overlay.cad-active #arMiniMap.expanded [data-scan-height-field][hidden]{display:none!important}

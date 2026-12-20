@@ -9,15 +9,35 @@ const point=(x,z)=>new THREE.Vector3(x,.012,z);
 
 export function projectedRoomData(raw){
  if(!raw||raw.version!==1)return null;
- const {width:w,depth:d,height:h,atlas,atlasSize,camera,fov}=raw;
+ const {width:w,depth:d,height:h,atlas,atlasSize,camera,fov,quaternion,aspect}=raw;
  if(![w,d,h,fov,atlasSize].every(Number.isFinite)||[w,d,h].some(v=>v<.1||v>30)||fov<25||fov>130||atlasSize<1||atlasSize>4096||
     typeof atlas!=='string'||atlas.length>2200000||!/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(atlas)||
     !Array.isArray(camera)||camera.length!==3||!camera.every(Number.isFinite)||camera.some(v=>Math.abs(v)>60))return null;
  const x=w/2,z=d/2;
  const floor=[{x:-x,z:-z},{x:x,z:-z},{x:x,z:z},{x:-x,z:z}];
- const walls=[{id:'scan-right',x1:-x,z1:-z,x2:x,z2:-z,height:h,thickness:.02},{id:'scan-left',x1:-x,z1:z,x2:-x,z2:-z,height:h,thickness:.02}];
+ const walls=scanWalls(w,d,h);
  return {floor,walls,windows:[],floorMaterial:'ceramic-cream',wallMaterial:'wall-ivory',
-  scanProjection:{version:1,width:w,depth:d,height:h,atlas,atlasSize,view:{position:[camera[0]-x,camera[1],camera[2]-z],target:[-x,h*.45,-z],fov}}};
+  scanProjection:{version:1,width:w,depth:d,height:h,atlas,atlasSize,view:{position:[camera[0]-x,camera[1],camera[2]-z],target:[-x,h*.45,-z],fov,...(Array.isArray(quaternion)&&quaternion.length===4&&quaternion.every(Number.isFinite)&&Math.hypot(...quaternion)>.5?{quaternion}:{}),...(Number.isFinite(aspect)&&aspect>.1&&aspect<10?{aspect}:{})}}};
+}
+
+function scanWalls(w,d,h){
+ const x=w/2,z=d/2;
+ return [
+ {id:'scan-right',x1:-x,z1:-z,x2:x,z2:-z,height:h,thickness:.02},
+ {id:'scan-left',x1:-x,z1:z,x2:-x,z2:-z,height:h,thickness:.02},
+ {id:'scan-back',x1:x,z1:z,x2:-x,z2:z,height:h,thickness:.02},
+ {id:'scan-end',x1:x,z1:-z,x2:x,z2:z,height:h,thickness:.02}
+ ];
+}
+export function resizeProjectedRoomData(data,w,d,h=data?.scanProjection?.height){
+ const p=data?.scanProjection;
+ if(!p||![w,d,h].every(v=>Number.isFinite(v)&&v>=.1&&v<=30))return null;
+ const next=structuredClone(data),x=w/p.width,z=d/p.depth,y=h/p.height;
+ next.floor=[{x:-w/2,z:-d/2},{x:w/2,z:-d/2},{x:w/2,z:d/2},{x:-w/2,z:d/2}];
+ next.walls=scanWalls(w,d,h).map(wall=>{const old=data.walls.find(v=>v.id===wall.id);return old?.material?{...wall,material:old.material}:wall});
+ const oldView=p.view||{},scalePoint=a=>Array.isArray(a)&&a.length===3?[a[0]*x,a[1]*y,a[2]*z]:a;
+ next.scanProjection={...p,width:w,depth:d,height:h,view:{...oldView,position:scalePoint(oldView.position),target:scalePoint(oldView.target)}};
+ return next;
 }
 
 export class ArchitectureLayer {
@@ -33,7 +53,10 @@ export class ArchitectureLayer {
  snapshot(){return structuredClone(this.data);}
  restore(data){
   if(!validArchitecture(data))return;
-  this.data={floorMaterial:'ceramic-cream',wallMaterial:'wall-ivory',...structuredClone(data)};this.serial=Math.max(0,...this.data.walls.concat(this.data.windows).map(x=>Number(String(x.id).split('-').pop())||0));
+  this.data={floorMaterial:'ceramic-cream',wallMaterial:'wall-ivory',...structuredClone(data)};
+  // Upgrade rooms saved by the initial two-wall scanner without losing their image.
+  if(this.data.scanProjection&&[this.data.scanProjection.width,this.data.scanProjection.depth,this.data.scanProjection.height].every(v=>Number.isFinite(v)&&v>=.1&&v<=30)){const p=this.data.scanProjection;for(const w of scanWalls(p.width,p.depth,p.height))if(!this.data.walls.some(v=>v.id===w.id))this.data.walls.push(w);}
+  this.serial=Math.max(0,...this.data.walls.concat(this.data.windows).map(x=>Number(String(x.id).split('-').pop())||0));
   this.mode=null;this.draft=[];this.wallStart=null;this.wallPreview=null;this.hoverPoint=null;this.selectedWindow=null;this.selectedRef=null;this.refresh();this.onSelectionChange?.();
  }
  setMode(mode){
@@ -347,8 +370,8 @@ export class ArchitectureLayer {
    const [a,b,c,d]=quad,geo=new THREE.BufferGeometry(),lo=tx+.008,hi=tx+.492,bot=ty+.008,top=ty+.492;
    geo.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));
    geo.setAttribute('uv',new THREE.Float32BufferAttribute([lo,bot,hi,bot,hi,top,lo,bot,hi,top,lo,top],2));geo.computeVertexNormals();
-   const mat=new THREE.MeshBasicMaterial({map:this.scanAtlasTexture,side:THREE.DoubleSide,toneMapped:false});
-   const mesh=new THREE.Mesh(geo,mat);mesh.userData.archKind=kind;mesh.userData.archId=id;mesh.userData.scanProjection=true;return mesh;
+   const mat=new THREE.MeshBasicMaterial({map:tx===null?null:this.scanAtlasTexture,color:tx===null?0xc9c9c5:0xffffff,side:THREE.DoubleSide,toneMapped:false});
+   const mesh=new THREE.Mesh(geo,mat);mesh.userData.archKind=kind;mesh.userData.archId=id;mesh.userData.scanProjection=true;mesh.castShadow=false;mesh.receiveShadow=false;return mesh;
   }
   refresh(){
   this.reflection?.detach();this.floorMesh=null;
@@ -387,6 +410,10 @@ export class ArchitectureLayer {
    this.group.add(surface);this.floorMesh=surface;
   }
   if(!floor.length)this.floorMesh=null;
+  if(scan&&atlas&&floor.length===4){
+   const roof=this.scanSurface([[-sx,sh,-sz],[sx,sh,-sz],[sx,sh,sz],[-sx,sh,sz]],null,0,'ceiling','scan-ceiling');
+   roof.userData.roomCeiling=true;this.group.add(roof);
+  }
   if(this.data.designedRoom&&floor.length===4){
    const width=Math.abs(floor[1].x-floor[0].x),depth=Math.abs(floor[2].z-floor[1].z),height=3.0;
    const plaster=finishMaterial(this.data.wallMaterial);
@@ -412,6 +439,8 @@ export class ArchitectureLayer {
      let quad=null,tx=0;
      if(w.id==='scan-right'&&eq(w.x1,-sx)&&eq(w.x2,sx)&&eq(w.z1,-sz)&&eq(w.z2,-sz))quad=[[-sx,0,-sz],[sx,0,-sz],[sx,sh,-sz],[-sx,sh,-sz]];
      if(w.id==='scan-left'&&eq(w.x1,-sx)&&eq(w.x2,-sx)&&eq(w.z1,sz)&&eq(w.z2,-sz)){tx=.5;quad=[[-sx,0,sz],[-sx,0,-sz],[-sx,sh,-sz],[-sx,sh,sz]];}
+     if(w.id==='scan-back'){tx=null;quad=[[sx,0,sz],[-sx,0,sz],[-sx,sh,sz],[sx,sh,sz]];}
+     if(w.id==='scan-end'){tx=null;quad=[[sx,0,-sz],[sx,0,sz],[sx,sh,sz],[sx,sh,-sz]];}
      if(quad){const group=new THREE.Group();group.userData.wallId=w.id;group.add(this.scanSurface(quad,tx,.5,'wall',w.id));this.group.add(group);continue;}
     }
     const wallMat=finishMaterial(w.material||this.data.wallMaterial);
@@ -535,6 +564,7 @@ export class ArchitectureLayer {
     }
    }
   }
+  if(scan)this.group.traverse(o=>{if(o.isMesh)o.castShadow=false;});
   this.drawPreview();
   if(this.reflectionAllowed&&this.floorMesh&&!this.floorMesh.userData.scanProjection&&floorFinish(this.data.floorMaterial).kind==='ceramic')this.reflection?.attach(this.floorMesh,this.group);
  }
