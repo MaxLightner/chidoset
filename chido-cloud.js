@@ -147,7 +147,7 @@ export async function loadCompanySets(companyId,{register=true,sign=true,include
   const {isSetMember}=await import('./cloud-product-registry.js');
   const { data, error } = await supabase
     .from('sets')
-    .select('id,company_id,name,category,description,created_at,set_products(sort_order,products(id,company_id,product_code,catalog_index,name,category,asset_path,thumbnail_path,live_glb_path,live_thumb_path,glb_hash,size_m,metadata,status,active)),layouts(id,name,room,template_kind,capacity,scene_state,status),colorways(id,name,material_map,status)')
+    .select('id,company_id,name,category,description,created_at,set_products(sort_order,products(id,company_id,product_code,catalog_index,name,category,asset_path,thumbnail_path,live_glb_path,live_thumb_path,glb_hash,size_m,metadata,status,active)),layouts(id,name,room,template_kind,capacity,scene_state,status,scope_company_id),colorways(id,name,material_map,status)')
     .in('company_id', companyIds)
     .eq('status', 'published')
     .order('created_at', { ascending: true });
@@ -200,24 +200,23 @@ export async function saveOfficialLayout({ setId, layoutId = null, clientId = nu
   if (!membership || membership.role !== 'company_admin') throw new Error('ذخیره چیدمان رسمی فقط برای مدیر شرکت فعال است.');
   const { data: set, error: setError } = await supabase
     .from('sets')
-    .select('id,company_id,companies(max_layouts_per_set)')
+    .select('id,company_id,companies(code,max_layouts_per_set)')
     .eq('id', setId)
     .single();
   if (setError) throw setError;
-  if(set.company_id!==membership.company_id)throw Error('دسترسی به این ست مجاز نیست.');
+  const scope=set.company_id===membership.company_id?null:(set.companies?.code==='GEN'?membership.company_id:null);
+  if(set.company_id!==membership.company_id&&!scope)throw Error('دسترسی به این ست مجاز نیست.');
   if(clientId&&!layoutId){const {data:existing,error}=await supabase.from('layouts').select('*').eq('set_id',setId).eq('id',clientId).maybeSingle();if(error)throw error;if(existing){if(existing.status!=='published')throw Error('این مورد دیگر منتشر نیست.');return existing;}}
-  const limit = set.companies?.max_layouts_per_set ?? 3;
+  const limit = (scope?membership.company?.max_layouts_per_set:set.companies?.max_layouts_per_set) ?? 3;
   if (!layoutId) {
-    const { count, error: countError } = await supabase
-      .from('layouts')
-      .select('id', { count: 'exact', head: true })
-      .eq('set_id', setId)
-      .neq('status', 'archived');
+    const countQuery=supabase.from('layouts').select('id',{count:'exact',head:true}).eq('set_id',setId).neq('status','archived');
+    const {count,error:countError}=await (scope?countQuery.eq('scope_company_id',scope):countQuery.is('scope_company_id',null));
     if (countError) throw countError;
     if (count >= limit) throw new Error('ظرفیت چیدمان‌های رسمی این ست تکمیل شده است؛ یک چیدمان قبلی را به‌روزرسانی کن.');
   }
   const row = {
     set_id: setId,
+    scope_company_id: scope,
     name: name.trim(),
     room,
     template_kind: templateKind || 'empty',
@@ -227,7 +226,7 @@ export async function saveOfficialLayout({ setId, layoutId = null, clientId = nu
     updated_at: new Date().toISOString()
   };
   if (layoutId) {
-    const { data, error } = await supabase.from('layouts').update(row).eq('id', layoutId).select().single();
+    const { data, error } = await supabase.from('layouts').update(row).eq('id', layoutId).eq('set_id',setId).select().single();
     if (error) throw error;
     void logActivity(membership, 'official_layout_updated', { set_id: setId, layout_id: data.id }).catch(()=>{});
     return data;

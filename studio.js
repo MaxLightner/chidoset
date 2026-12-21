@@ -3,8 +3,8 @@ import {MAX_SCENE_ITEMS,restoreControllerPose,rebuildControllers,pruneController
 import {FURNITURE_SIZE_FACTOR,scaledFurnitureSize,sizeForAsset,sourceSizeForAsset} from './furniture-scale.js?v=0.19.4';
 import {copyMaterialStyles,applyRoleMaterial,applyMaterialSlot,disposeRoleMaterials,applyInitialMaterials} from './material-roles.js?v=20261220live10';
 import {getCloudProduct,getCloudProductInfo,registerCloudProducts,cloudProductList,exportLiveMaterials,registerLiveMaterials} from './cloud-product-registry.js';
-import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261220scan3';
-import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261220cad6';
+import {ArchitectureLayer,projectedRoomData,resizeProjectedRoomData,projectedRoomFeatures} from './architecture.js?v=20261221layout1';
+import {normalizeRoomPlan,roomPlanToArchitecture,constrainFurnitureToRoom,roomWallCollisionFootprints} from './room-plan.js?v=20261221layout1';
 import {updateGeminiTV} from './gemini-room-materials.js?v=0.18.9';
 import {createFurniture,furnitureHit} from './furniture.js?v=20261217pick1';
 import {outlineFor,startDrag,dragTarget} from './selection.js?v=20261219live9';

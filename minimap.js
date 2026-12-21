@@ -1,7 +1,7 @@
 // Full-screen room editor built on Chido's existing Studio and live furniture scene.
 // The 2D canvas only edits spatial/architecture data. No second 3D engine.
 import * as THREE from './vendor/three.module.js';
-import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor,roomWalls,roomOutline,elementSpec,projectRoomWall,nearestRoomWall,replaceRoomWall,moveRoomWall,resizeRoomOpening,findRoomElementPlacement} from './room-plan.js?v=20261220cad6';
+import {ROOM_SPECS,defaultRoomPlan,canPlaceRoomElement,sizedRoomPlan,wallLength,wallAnchor,roomWalls,roomOutline,elementSpec,projectRoomWall,nearestRoomWall,replaceRoomWall,moveRoomWall,resizeRoomOpening,findRoomElementPlacement} from './room-plan.js?v=20261221layout1';
 import {planKind,planShape,planHit,symbolFor,planFootprint} from './plan-symbol.js?v=20261217pick3';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toFixed(2);
@@ -446,8 +446,8 @@ export class LiveMiniMap{
   if(tool==='boundary'){this.boundaryPoint(point);return;}
   if(tool==='column'){
    const x=Math.round(point.x*100)/100,z=Math.round(point.z*100)/100;
-   if(Math.abs(x)>plan.w/2-.2||Math.abs(z)>plan.d/2-.2)return;
-   if((plan.columns||[]).some(c=>Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4))return;
+   if(Math.abs(x)>plan.w/2-.1||Math.abs(z)>plan.d/2-.1)return;
+   if((plan.columns||[]).some(c=>Math.abs(c.x-x)<.2&&Math.abs(c.z-z)<.2))return;
    const col={id:'column-'+crypto.randomUUID(),x,z};this.checkpoint();
    if(this.commitPlan({...plan,columns:[...(plan.columns||[]),col]})){if(s.selected)s.select(null);this.selectedArch=col.id;this.selectedWall=null;this.tool='move';this.updateTools();this.requestRender();}return;
   }
@@ -532,7 +532,7 @@ export class LiveMiniMap{
    if(s.roomPlan)s.moveRoomFurniture(g.id,x,z,{moving:true});
    else s.moveObjectFromPlan(g.id,x,z,{moving:true});
    this.requestRender();
-  }else if(g.type==='column'&&this.editorPlan()){const plan=this.editorPlan(),col=plan.columns?.find(c=>c.id===g.id);if(!col)return;const x=clamp(Math.round((p.x+g.dx)*100)/100,-plan.w/2+.2,plan.w/2-.2),z=clamp(Math.round((p.z+g.dz)*100)/100,-plan.d/2+.2,plan.d/2-.2);if((plan.columns||[]).some(c=>c.id!==col.id&&Math.abs(c.x-x)<.4&&Math.abs(c.z-z)<.4)||Math.abs(x-col.x)+Math.abs(z-col.z)<.01)return;this.beginMutation(g);this.commitPlan({...plan,columns:plan.columns.map(c=>c.id===col.id?{...c,x,z}:c)});this.requestRender();
+  }else if(g.type==='column'&&this.editorPlan()){const plan=this.editorPlan(),col=plan.columns?.find(c=>c.id===g.id);if(!col)return;const x=clamp(Math.round((p.x+g.dx)*100)/100,-plan.w/2+.1,plan.w/2-.1),z=clamp(Math.round((p.z+g.dz)*100)/100,-plan.d/2+.1,plan.d/2-.1);if((plan.columns||[]).some(c=>c.id!==col.id&&Math.abs(c.x-x)<.2&&Math.abs(c.z-z)<.2)||Math.abs(x-col.x)+Math.abs(z-col.z)<.01)return;this.beginMutation(g);this.commitPlan({...plan,columns:plan.columns.map(c=>c.id===col.id?{...c,x,z}:c)});this.requestRender();
   }else if(g.type==='architecture'&&this.editorPlan()){
    if(Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>8)g.moved=true;
    if(!g.moved)return;
@@ -562,7 +562,7 @@ export class LiveMiniMap{
   this.flushFurnitureMotion();
  }
  renderFeatures(plan){let architecture='';if(!plan)return architecture;
-   for(const column of plan.columns||[]){const selected=this.selectedArch===column.id;architecture+='<g data-plan-el="'+esc(column.id)+'" style="cursor:grab"><rect x="'+(column.x*100-20)+'" y="'+(column.z*100-20)+'" width="40" height="40" fill="#b3b3ac" stroke="'+(selected?'#24886b':'#59635e')+'" stroke-width="'+(selected?5:3)+'"/><text x="'+column.x*100+'" y="'+(column.z*100+5)+'" text-anchor="middle" font-size="12" pointer-events="none">ستون</text></g>';}
+   for(const column of plan.columns||[]){const selected=this.selectedArch===column.id;architecture+='<g data-plan-el="'+esc(column.id)+'" style="cursor:grab"><rect x="'+(column.x*100-10)+'" y="'+(column.z*100-10)+'" width="20" height="20" fill="#b3b3ac" stroke="'+(selected?'#24886b':'#59635e')+'" stroke-width="'+(selected?5:3)+'"/><text x="'+column.x*100+'" y="'+(column.z*100+5)+'" text-anchor="middle" font-size="12" pointer-events="none">ستون</text></g>';}
    for(const element of plan.elements){
     const spec=elementSpec(element),anchor=wallAnchor(plan,element.wall,element.u),host=roomWalls(plan).find(w=>w.id===element.wall);if(!spec||!anchor||!host)continue;
     const vertical=Math.abs(host.x2-host.x1)<.005,length=spec.width*100;

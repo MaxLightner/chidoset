@@ -1,4 +1,4 @@
-import {STATIC_VERSION,STATIC_FILES,STATIC_HASHES} from './offline-files.js?v=20261221thumb1';
+import {STATIC_VERSION,STATIC_FILES,STATIC_HASHES} from './offline-files.js?v=20261221layout1';
 import {assetIdentity,privateCacheKey,validRecord} from './offline-store.js?v=20261217pick2';
 // Include the release in the worker entry so installed clients also detect CSS-only changes.
 // 20261221-thumb1

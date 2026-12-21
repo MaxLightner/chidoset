@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {cm,distance,wallLength,nearestWall,snapPoint,closestFloorEdge,validPolygon,normalizedWindow,windowIntersects,updateWindow,validArchitecture} from './architecture-geometry.js?v=0.9.0';
 import {finishMaterial,applyMetricFloorUV,FLOOR_FINISHES,WALL_FINISHES,floorFinish} from './architecture-materials.js?v=0.18.9';
-import {defaultRoomPlan,canPlaceRoomElement,roomPlanToArchitecture} from './room-plan.js?v=20261220cad6';
+import {defaultRoomPlan,canPlaceRoomElement,roomPlanToArchitecture} from './room-plan.js?v=20261221layout1';
 import {FloorReflection} from './floor-reflection.js';
 import {geminiFloorMaterial,geminiConsoleMaterial,makeGeminiTVScreenMaterial,setGeminiTVChannel,setGeminiTVOn} from './gemini-room-materials.js?v=0.18.9';
 
@@ -42,7 +42,7 @@ export function projectedRoomFeatures(data,elements,columns){
  const scan=data?.scanProjection;if(!scan||!Array.isArray(elements)||elements.length>48||!Array.isArray(columns)||columns.length>48)return null;
  const plan={...defaultRoomPlan(),w:scan.width,d:scan.depth,elements:[],columns:[]};
  for(const el of elements){if(!el||typeof el.id!=='string'||!canPlaceRoomElement(plan,el,plan.elements).valid)return null;plan.elements.push({...el});}
- for(const col of columns){if(!col||typeof col.id!=='string'||![col.x,col.z].every(Number.isFinite)||Math.abs(col.x)>plan.w/2-.2+.001||Math.abs(col.z)>plan.d/2-.2+.001)return null;plan.columns.push({...col});}
+ for(const col of columns){if(!col||typeof col.id!=='string'||![col.x,col.z].every(Number.isFinite)||Math.abs(col.x)>plan.w/2-.1+.001||Math.abs(col.z)>plan.d/2-.1+.001)return null;plan.columns.push({...col});}
  const authored=roomPlanToArchitecture(plan),map={north:'scan-right',west:'scan-left',south:'scan-back',east:'scan-end'},next=structuredClone(data);
  const convert=(item,u)=>['west','south'].includes(item.wall)?(item.wall==='west'?scan.depth:scan.width)-u:u;
  next.windows=authored.windows.map(o=>{const sill=Math.max(0,Math.min(o.sill,scan.height-.3)),height=Math.min(o.height,scan.height-sill);return {...o,hostId:map[o.wall],along:convert(o,o.along),sill,height};});
@@ -572,7 +572,7 @@ export class ArchitectureLayer {
    }
    wallMat.dispose();
   }
-  for(const column of this.data.columns||[]){const material=finishMaterial(this.data.wallMaterial);const mesh=new THREE.Mesh(new THREE.BoxGeometry(.4,scan?.height||3,.4),material);mesh.position.set(column.x,(scan?.height||3)/2,column.z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.columnId=column.id;this.group.add(mesh);}
+  for(const column of this.data.columns||[]){const material=finishMaterial(this.data.wallMaterial);const mesh=new THREE.Mesh(new THREE.BoxGeometry(.2,scan?.height||3,.2),material);mesh.position.set(column.x,(scan?.height||3)/2,column.z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.columnId=column.id;this.group.add(mesh);}
   frameMat.dispose();
   const guideMat=new THREE.LineBasicMaterial({color:0x42ad8e,depthTest:false});
   const pts=this.mode==='floor'?this.draft:this.mode==='wall'&&this.wallStart?[this.wallStart]:[];

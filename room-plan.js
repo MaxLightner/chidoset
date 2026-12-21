@@ -182,7 +182,7 @@ export function normalizeRoomPlan(raw){
  };
  const structureMode=['room','floor','walls'].includes(raw.structureMode)?raw.structureMode:'room';
  const plan={version:1,w,d,elements:[],hiddenWalls:[...hiddenWalls],tvChannel,tvOn:raw.tvOn!==false,consoleFinish,roomLook,structureMode};
- const columns=raw.columns??[];if(!Array.isArray(columns)||columns.length>48||columns.some(c=>!c||typeof c.id!=='string'||c.id.length>90||!Number.isFinite(c.x)||!Number.isFinite(c.z)||Math.abs(c.x)>w/2-.2+.001||Math.abs(c.z)>d/2-.2+.001)||new Set(columns.map(c=>c.id)).size!==columns.length)return null;
+ const columns=raw.columns??[];if(!Array.isArray(columns)||columns.length>48||columns.some(c=>!c||typeof c.id!=='string'||c.id.length>90||!Number.isFinite(c.x)||!Number.isFinite(c.z)||Math.abs(c.x)>w/2-.1+.001||Math.abs(c.z)>d/2-.1+.001)||new Set(columns.map(c=>c.id)).size!==columns.length)return null;
  plan.columns=columns.map(c=>({id:c.id,x:cm(c.x),z:cm(c.z)}));
  const goodPoint=p=>p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))&&Math.abs(Number(p.x))<=w/2+.01&&Math.abs(Number(p.z))<=d/2+.01;
  if(raw.floorPolygon!==undefined){
@@ -269,7 +269,7 @@ export function constrainFurnitureToRoom(plan,parts,target,margin=.10){
 // remain walls to floor-standing furniture, even if their glass is transparent.
 export function roomWallCollisionFootprints(plan,{thickness=.24}={}){
  if(!plan||!Number.isFinite(plan.w)||!Number.isFinite(plan.d))return [];
- const columns=(plan.columns||[]).map(c=>({x:c.x,z:c.z,angle:0,hx:.2,hz:.2,kind:'column',height:3}));
+ const columns=(plan.columns||[]).map(c=>({x:c.x,z:c.z,angle:0,hx:.1,hz:.1,kind:'column',height:3}));
  if(plan.structureMode==='floor')return columns;
  const colliders=[...columns];
  for(const wall of roomWalls(plan)){
