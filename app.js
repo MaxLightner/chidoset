@@ -6,7 +6,7 @@ import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261220mat1';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261221thumb1';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -25,7 +25,7 @@ import {LiveMiniMap} from './minimap.js?v=20261220mat1';
 import {defaultRoomPlan} from './room-plan.js?v=20261220cad6';
 import {CUSHION_PRESETS} from './sofa-cushions.js?v=0.5.4';
 import {getCloudProduct,getCloudProductInfo,cloudProductList,cloudProductInfoList,productDisplayCategory,isSetMember,isLegacyCatalogLive,getCloudMaterialSwatch,registerCloudProducts,registerCloudMaterials} from './cloud-product-registry.js';
-import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
+import {supabase,activateBranch,signIn,signInShowroom,getMembership,loadCompanySets,loadDemoLibrary,loadUnifiedCatalogV3,renewProductThumbnail,refreshCloudMaterialsV3,saveOfficialLayout,saveOfficialColorway,updateDeviceHeartbeat,logActivity,getCompanyDashboard,requestOfficialLayout,archiveOfficialLayout,archiveOfficialColorway} from './chido-cloud.js';
 const studioCache=new StudioCache();
 const modelRevision=value=>{try{const u=new URL(value,location.href);return u.origin+u.pathname+'?v='+String(u.searchParams.get('v')||'');}catch{return String(value||'');}};
 let catalogRefreshAt=0,refreshingCatalog=null,catalogLoadError='';
@@ -690,7 +690,32 @@ function visibleSetProducts(set,allowed){return [...new Set((set.products||[]).f
 const ACCESSORY_TABS=[['rug','فرش'],['lamp','آباژور'],['vase','گلدان'],['sculpture','مجسمه']];
 let accessoryTab='rug';
 function accessoryCategory(index){const p=getCloudProduct(index)||getCloudProductInfo(index),m=p?.metadata||{};if(m.chido_placement_kind==='set'||(m.chido_placement_kind==='standalone'&&m.catalog_category!=='accessories'))return null;if(m.chido_placement_kind==='accessory'&&ACCESSORY_TABS.some(t=>t[0]===m.accessory_category))return m.accessory_category;const name=[p?.name,libraryModel(index)?.name,catalogImages[index]?.[0],m.category,m.subcategory,m.type,m.kind].filter(Boolean).join(' ');if(categoryForIndex(index)==='rugs'||/فرش|\brug\b|carpet/i.test(name))return 'rug';if(isLamp(index)||/آباژور|چراغ|lamp|lighting/i.test(name))return 'lamp';if(index===4||/گلدان|vase|planter/i.test(name))return 'vase';if(/مجسمه|تندیس|sculpture|statue|figurine/i.test(name))return 'sculpture';return null;}
-function setTile(index){const p=getCloudProduct(index)||getCloudProductInfo(index),name=escSet(index===1000?SHEEN_CHAIR_SAMPLE.name:p?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'),thumb=p?.thumbnail_url||libraryThumbnail(index)||(index<32||index===1000?'assets/chido/thumbs/'+index+'.jpg':'');return '<button type="button" class="set-product-tile" title="'+name+'" aria-label="'+name+'" data-set-product="'+index+'">'+(thumb?'<img src="'+escSet(thumb)+'" loading="lazy" decoding="async" alt="">':'<span class="set-model-icon">◈</span>')+'</button>';}
+// Cross-origin image requests must be CORS-readable to enter the account cache.
+const thumbRenewals=new Map(),renewedThumbnails=new Map();
+function thumbnailIdentity(value){
+ try{const u=new URL(value,location.href);if(!u.pathname.startsWith('/storage/v1/object/sign/chido-assets/images/'))return '';return u.origin+u.pathname+'?v='+(u.searchParams.get('v')||'');}catch{return '';}
+}
+function catalogThumbnailMarkup(value,alt='',size=''){
+ const identity=thumbnailIdentity(value),key=ownerKey(cloudMembership)+'|'+identity;
+ const renewed=identity&&renewedThumbnails.get(key);
+ const url=renewed&&renewed.until>Date.now()?renewed.url:value;
+ return '<img '+(identity?'crossorigin="anonymous" data-chido-thumbnail="1" ':'')+'src="'+escSet(url)+'" '+size+' loading="lazy" decoding="async" alt="'+alt+'">';
+}
+document.addEventListener('error',event=>{
+ const img=event.target;
+ if(img?.tagName!=='IMG'||!img.dataset.chidoThumbnail||img.dataset.thumbRetried||navigator.onLine===false)return;
+ const owner=ownerKey(cloudMembership),url=img.src,identity=thumbnailIdentity(url);
+ if(!owner||!identity)return;
+ img.dataset.thumbRetried='1';
+ const key=owner+'|'+identity;
+ let task=thumbRenewals.get(key);
+ if(!task){
+  task=renewProductThumbnail(url).then(fresh=>{if(ownerKey(cloudMembership)===owner)renewedThumbnails.set(key,{url:fresh,until:Date.now()+55*60000});return fresh;}).finally(()=>thumbRenewals.delete(key));
+  thumbRenewals.set(key,task);
+ }
+ void task.then(fresh=>{if(img.isConnected&&ownerKey(cloudMembership)===owner)img.src=fresh;}).catch(error=>console.warn('Thumbnail renewal unavailable',error));
+},true);
+function setTile(index){const p=getCloudProduct(index)||getCloudProductInfo(index),name=escSet(index===1000?SHEEN_CHAIR_SAMPLE.name:p?.name||libraryModel(index)?.name||catalogImages[index]?.[0]||'مدل'),thumb=p?.thumbnail_url||libraryThumbnail(index)||(index<32||index===1000?'assets/chido/thumbs/'+index+'.jpg':'');return '<button type="button" class="set-product-tile" title="'+name+'" aria-label="'+name+'" data-set-product="'+index+'">'+(thumb?catalogThumbnailMarkup(thumb):'<span class="set-model-icon">◈</span>')+'</button>';}
 function renderSetCatalog(body,title,mode){
  title.textContent=mode==='accessories'?'اکسسوری':'افزودن محصول';$('#arToolSheet').classList.add('set-catalog-sheet');$('#arToolSheet').classList.toggle('accessory-catalog',mode==='accessories');studio.setPlacementEnabled(!studio.virtualMode&&!minimap.expanded);
  if(mode==='accessories'){renderAccessories(body);return;}
@@ -932,7 +957,7 @@ function showArSheet(mode){
    ${groups.some(c=>c.id==='wall-art')?'<small class="sheet-tip">تابلوها فعلاً روی یک صفحه عمودی مجازی در موقعیت تقریبی قرار می‌گیرند؛ تشخیص خودکار دیوار واقعی نیاز به WebXR Plane Detection دارد.</small>':''}`;
   function populate(category){
    const group=groups.find(c=>c.id===category)||groups[0];if(!group)return;
-   const holder=body.querySelector('#categoryObjects');holder.innerHTML=group.indexes.map(i=>{const cloud=getCloudProduct(i)||getCloudProductInfo(i),name=(i===1000?SHEEN_CHAIR_SAMPLE.name:cloud?.name||libraryModel(i)?.name||catalogImages[i]?.[0]||'مدل').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));return `<button data-add-object="${i}" class="catalog-tile"><span class="catalog-preview">${cloud&&i>=32&&!cloud.thumbnail_url&&!libraryThumbnail(i)?'<span class="catalog-no-preview">◈<small>مدل سه‌بعدی</small></span>':`<img src="${cloud?.thumbnail_url||libraryThumbnail(i)||`assets/chido/thumbs/${i}.jpg?v=${i===1000?'0.16.10':'0.7.0'}`}" width="192" height="192" loading="lazy" decoding="async" alt="پیش‌نمایش ${name}">`}</span><span class="catalog-name">${name}</span></button>`;}).join('');
+   const holder=body.querySelector('#categoryObjects');holder.innerHTML=group.indexes.map(i=>{const cloud=getCloudProduct(i)||getCloudProductInfo(i),name=(i===1000?SHEEN_CHAIR_SAMPLE.name:cloud?.name||libraryModel(i)?.name||catalogImages[i]?.[0]||'مدل').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));return `<button data-add-object="${i}" class="catalog-tile"><span class="catalog-preview">${cloud&&i>=32&&!cloud.thumbnail_url&&!libraryThumbnail(i)?'<span class="catalog-no-preview">◈<small>مدل سه‌بعدی</small></span>':catalogThumbnailMarkup(cloud?.thumbnail_url||libraryThumbnail(i)||`assets/chido/thumbs/${i}.jpg?v=${i===1000?'0.16.10':'0.7.0'}`,'پیش‌نمایش '+name,'width="192" height="192"')}</span><span class="catalog-name">${name}</span></button>`;}).join('');
    body.querySelectorAll('[data-category]').forEach(btn=>btn.classList.toggle('selected',btn.dataset.category===group.id));
    holder.querySelectorAll('[data-add-object]').forEach(btn=>btn.onclick=()=>{
     if(studio.items.length>=24&&!replacing){toast('به محدودیت ۲۴ آبجکت رسیدی.');return;}
@@ -978,7 +1003,7 @@ function showArSheet(mode){
    const p=getCloudProduct(index)||getCloudProductInfo(index),thumb=p?.thumbnail_url||libraryThumbnail(index)||((index<32||index===1000)?'assets/chido/thumbs/'+index+'.jpg':'');
    const name=escSet(product.name),selected=studio.lockedItem===m;
    return '<button type="button" class="set-product-tile'+(selected?' selected':'')+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+selected+'" data-select-id="'+id+'">'+
-    (thumb?'<img src="'+escSet(thumb)+'" loading="lazy" decoding="async" alt="">':'<span class="set-model-icon">◈</span>')+'</button>';
+    (thumb?catalogThumbnailMarkup(thumb):'<span class="set-model-icon">◈</span>')+'</button>';
   });
   const rows=[];for(let i=0;i<tiles.length;i+=5)rows.push('<div class="set-catalog-row"><div class="set-product-strip">'+tiles.slice(i,i+5).join('')+'</div></div>');
   body.innerHTML='<div class="set-catalog-rows">'+(rows.join('')||'<p class="set-empty">هنوز وسیله‌ای در صحنه نیست.</p>')+'</div>';

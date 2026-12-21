@@ -1,4 +1,4 @@
-import {STATIC_VERSION} from './offline-files.js?v=20261220mat1';
+import {STATIC_VERSION} from './offline-files.js?v=20261221thumb1';
 import {assetIdentity,privateCacheKey,ownerKey,getDevice,readRecord,writeRecord,validRecord,verifyOfflineGrant,clearOffline,PRIVATE_PREFIX,cacheCatalogSnapshot,cacheMaterialSnapshot} from './offline-store.js?v=20261217pick2';
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './backend-config.js';
 import {registerCloudProducts,registerCloudMaterials,registerSyncManifest,cloudProductList,cloudProductInfoList,listCloudMaterialFamilies,showroomProducts,catalogAssetURL,getAssetSyncHash} from './cloud-product-registry.js';
@@ -199,7 +199,7 @@ export function prepareOffline(member,progress=()=>{}){
   if(!current||ownerKey(current)!==ownerKey(member))throw Error('حساب فعال نیست.');
   try{await navigator.storage?.persist?.();}catch{}
   progress('در حال دریافت فهرست محصولات و کالیته‌ها…');
-  const sets=await loadCompanySets(current.company_id,{register:false}),demo=[];
+  const sets=await loadCompanySets(current.company_id,{register:false,includeGeneral:true}),demo=[];
   const unified=await loadUnifiedCatalogV3({membership:current,sets,includeMaterials:false});
   const record=await persistAuthorizedCatalog(current,{sets,demo,unified},startedAt);
   if(!record)throw Error('برای استفاده آفلاین، با گزینه «مرا به خاطر بسپار» وارد شو.');

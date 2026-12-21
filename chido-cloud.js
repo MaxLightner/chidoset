@@ -511,6 +511,19 @@ async function signCatalogAssets(values, {strict=false}={}) {
   return value=>{const path=assetPath(value);return bundledAsset(path)?path:(signed.get(path)||'');};
 }
 
+// Renew only the requested product preview, without fetching the catalog again.
+export async function renewProductThumbnail(value){
+ const u=new URL(value),prefix='/storage/v1/object/sign/chido-assets/images/';
+ if(u.origin!==new URL(SUPABASE_URL).origin||!u.pathname.startsWith(prefix))throw Error('Invalid thumbnail URL');
+ const path='images/'+decodeURIComponent(u.pathname.slice(prefix.length));
+ if(path.includes('..'))throw Error('Invalid thumbnail path');
+ const resolve=await signCatalogAssets([path],{strict:true}),signed=resolve(path);
+ if(!signed)throw Error('Thumbnail URL unavailable');
+ const fresh=new URL(signed),revision=u.searchParams.get('v');
+ if(revision)fresh.searchParams.set('v',revision);
+ return fresh.href;
+}
+
 let kaliteRequest=0;
 export function refreshCloudMaterialsV3({membership:knownMembership=null,onCatalog}={}){
   const request=++kaliteRequest,startedAt=Date.now();
