@@ -1,0 +1,81 @@
+name: Update offline hashes
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version string for STATIC_VERSION and EXPECTED_VERSION'
+        required: false
+        default: '20261224-layout-fix1'
+
+permissions:
+  contents: write
+
+jobs:
+  update-hashes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Align version and regenerate SHA-256 hashes
+        env:
+          TARGET_VERSION: ${{ inputs.version || '20261224-layout-fix1' }}
+        run: |
+          node --input-type=module << 'EOF'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          import { STATIC_FILES, STATIC_HASHES } from './offline-files.js';
+
+          const version = process.env.TARGET_VERSION.trim();
+          const compact = version.replaceAll('-', '');
+
+          // 1. Update chido-sw.js version comment, EXPECTED_VERSION, and offline-files.js?v=
+          let sw = fs.readFileSync('chido-sw.js', 'utf8');
+          sw = sw.replace(/(from '\.\/offline-files\.js\?v=)[^']+(')/, `$1${compact}$2`);
+          sw = sw.replace(/^(\/\/ )[0-9A-Za-z._-]+$/m, `$1${version}`);
+          sw = sw.replace(/(const EXPECTED_VERSION=')[^']+(')/, `$1${version}$2`);
+          fs.writeFileSync('chido-sw.js', sw, 'utf8');
+
+          // 2. Recompute SHA-256 for every entry in STATIC_HASHES (matching chido-sw.js verified())
+          const hashes = {};
+          for (const file of Object.keys(STATIC_HASHES)) {
+            if (!fs.existsSync(file)) throw new Error(`Missing hashed file: ${file}`);
+            const bytes = fs.readFileSync(file);
+            hashes[file] = crypto.createHash('sha256').update(bytes).digest('hex');
+          }
+
+          // 3. Rewrite offline-files.js preserving exact format checked by chido-sw.js:17-18
+          let manifest = fs.readFileSync('offline-files.js', 'utf8');
+          manifest = manifest.replace(/export const STATIC_VERSION='[^']+';/, `export const STATIC_VERSION='${version}';`);
+          manifest = manifest.replace(/export const STATIC_HASHES=\{.*\};/s, `export const STATIC_HASHES=${JSON.stringify(hashes)};`);
+          fs.writeFileSync('offline-files.js', manifest, 'utf8');
+
+          // 4. Verify invariants
+          if (!manifest.includes(`STATIC_VERSION='${version}'`)) throw new Error('STATIC_VERSION update failed');
+          if (!manifest.includes(`STATIC_HASHES=${JSON.stringify(hashes)}`)) throw new Error('STATIC_HASHES update failed');
+          if (!sw.includes(`EXPECTED_VERSION='${version}'`)) throw new Error('EXPECTED_VERSION update failed');
+          console.log(`Updated ${Object.keys(hashes).length} hashes to version ${version}`);
+          console.log(`app.js=${hashes['app.js']}`);
+          console.log(`set-instances.js=${hashes['set-instances.js']}`);
+          console.log(`chido-sw.js=${hashes['chido-sw.js']}`);
+          EOF
+
+      - name: Commit and push updated manifest
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add offline-files.js chido-sw.js
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: align SW version and regenerate offline SHA-256 hashes (${{ inputs.version || '20261224-layout-fix1' }})"
+          git push origin main
