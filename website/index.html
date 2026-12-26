@@ -128,21 +128,12 @@
       <div id="demo-stage" style="border:1px solid #d8dfd6;border-radius:18px;overflow:hidden;background:#e9eae3;min-width:0">
         <div id="demo-cover" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:center;gap:24px;padding:clamp(18px,4vw,40px)">
           <img src="./sofa-aria.webp" loading="lazy" alt="نمونه مبلمان" style="width:100%;max-height:250px;object-fit:contain;border-radius:12px">
-          <div><h3>رنگ و چیدمان، به انتخاب شما</h3><p>بدون نصب برنامه و بدون واقعیت افزوده، مدل‌های نمونه چیدو را در فضای سه‌بعدی مشاهده کنید.</p><div class="pitch-actions"><button id="start-demo" class="pitch-btn pitch-primary" type="button" style="font-size:16px;cursor:pointer">شروع دموی تعاملی ↗</button></div></div>
+          <div><h3>رنگ و چیدمان، به انتخاب شما</h3><p>بدون نصب برنامه یا ورود، مدل‌های نمونه را در فضای سه‌بعدی امتحان کنید؛ در گوشی سازگار، واقعیت افزوده هم قابل استفاده است.</p><div class="pitch-actions"><a id="start-demo" class="pitch-btn pitch-primary" href="../demo/" style="font-size:16px">شروع دموی رایگان ↗</a></div></div>
         </div>
       </div>
     </div>
   </section>
-  <script>
-  document.getElementById('start-demo').addEventListener('click',function(){
-    var stage=document.getElementById('demo-stage');
-    var frame=document.createElement('iframe');
-    frame.title='دموی تعاملی سه‌بعدی چیدو';
-    frame.src='./demo.html?v=20261215b';
-    frame.style.cssText='display:block;width:100%;height:clamp(690px,88vw,780px);border:0';
-    stage.replaceChildren(frame);
-  },{once:true});
-  </script>
+  
   <section class="pitch-section pitch-behind"><div class="pitch-wrap pitch-behind-inner"><div class="pitch-behind-visual" aria-label="تصویرسازی تولید و مدیریت مدل‌های چیدو"><div class="pitch-behind-image"><img src="./sofa-aria.webp" alt="محصول نمونه چیدو" loading="lazy"><span>CHIDO · PRODUCT</span></div><div class="pitch-behind-tools"><span>CHIDO STUDIO</span><b>مدیریت تولید</b><i></i><span>BLENDER TOOLS</span><b>مهندسی مدل</b><i></i><span>ASSET REGISTRY</span><b>کتابخانه اختصاصی</b></div></div><div><span class="pitch-kicker">پشت صحنه چیدو</span><h2>برای ارائه یک سرویس حرفه‌ای، ساخت یک اپلیکیشن کافی نیست.</h2><p>پلاگین‌های اختصاصی تولید، نرم‌افزار مدیریت پروژه و سیستم یکپارچه مدیریت دارایی‌های دیجیتال؛ زیرساختی برای ارائه خدمات منظم و همکاری بلندمدت با مجموعه شما.</p><div class="pitch-actions"><a class="pitch-btn pitch-behind-btn" href="./beyond.html">پشت صحنه چیدو <span aria-hidden="true">←</span></a></div></div></div></section>
   <section class="pitch-section pitch-soft">
     <div class="pitch-wrap"><div class="pitch-start-row"><img src="./sofa-aria.webp" loading="lazy" alt="نمونه محصول مبلمان چیدو"><div><span class="pitch-kicker">برای شروع، یک محصول کافی است.</span><h2>با یکی از پرفروش‌ترین‌هایتان شروع کنید.</h2><p>از چیدو در فرایند واقعی فروش استفاده کنید و متناسب با تجربه فروشگاه، محصولات و کاربران بیشتری اضافه کنید.</p></div></div>
