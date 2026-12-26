@@ -1,3 +1,0 @@
-// Demo only: no signed URLs, remote fetch, credentials or persistent cache.
-function local(u){const url=new URL(u,location.href);if(url.origin!==location.origin)throw Error('External assets disabled in demo');return url.href;}
-export const modelCacheKey=local;export const textureCacheKey=local;export async function fetchAsset(u,o={}){return fetch(local(u),{...o,credentials:'omit'});}export async function loadModelBytes(u,progress=()=>{}){const r=await fetchAsset(u);if(!r.ok)throw Error('Sample unavailable');const b=await r.arrayBuffer();progress({loaded:b.byteLength,total:b.byteLength,progress:1});return b;}export async function loadTextureBlob(u){const r=await fetchAsset(u);if(!r.ok)throw Error('Sample unavailable');return r.blob();}

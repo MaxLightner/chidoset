@@ -6,13 +6,14 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, CHIDO_API_URL } from './backend
 import {registerCloudProducts,getCloudProduct} from './cloud-product-registry.js';
 
 // One authentication client per account storage namespace, even across module URL aliases.
-const cloudStorageKey=globalThis.location?.pathname.endsWith('/guest.html')?'chido-guest-auth-v1':'chido-auth-v1';
+const demoMode=globalThis.location?.pathname.replace(/\/$/,'')==='/demo';
+const cloudStorageKey=demoMode?'chido-public-demo-auth':globalThis.location?.pathname.endsWith('/guest.html')?'chido-guest-auth-v1':'chido-auth-v1';
 const cloudClientKey=Symbol.for('chido.supabase.client:'+SUPABASE_URL+':'+cloudStorageKey);
 export const supabase = globalThis[cloudClientKey] ??= createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    persistSession: true,
-    storage: authStorage('chido-auth-v1'),
-    autoRefreshToken: true,
+    persistSession: !demoMode,
+    storage: demoMode?undefined:authStorage('chido-auth-v1'),
+    autoRefreshToken: !demoMode,
     detectSessionInUrl: false,
     // Opening a guest link must not replace the manager/showroom session.
     storageKey: cloudStorageKey
@@ -70,6 +71,7 @@ export async function deviceLiveLeaseCommand(member,client,action,request,scene,
 }
 // Sign exactly the registered, account-authorized material asset.
 export async function signKaliteAsset(path){
+ if(demoMode)return (await import('./demo-client.js')).demoSignPath(path);
  if(typeof path!=='string'||!path.startsWith('materials/')||path.includes('..'))throw Error('مسیر کالیته معتبر نیست.');
  const lease=await validKaliteLease();
  const data=lease?await kaliteLeaseRequest(lease,'asset',{path}):await kaliteTransport.json('/storage/v1/object/sign/chido-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:3600}});
@@ -516,7 +518,7 @@ export async function renewProductThumbnail(value){
  if(u.origin!==new URL(SUPABASE_URL).origin||!u.pathname.startsWith(prefix))throw Error('Invalid thumbnail URL');
  const path='images/'+decodeURIComponent(u.pathname.slice(prefix.length));
  if(path.includes('..'))throw Error('Invalid thumbnail path');
- const resolve=await signCatalogAssets([path],{strict:true}),signed=resolve(path);
+ const signed=demoMode?await (await import('./demo-client.js')).demoSignPath(path):(await signCatalogAssets([path],{strict:true}))(path);
  if(!signed)throw Error('Thumbnail URL unavailable');
  const fresh=new URL(signed),revision=u.searchParams.get('v');
  if(revision)fresh.searchParams.set('v',revision);
@@ -525,6 +527,7 @@ export async function renewProductThumbnail(value){
 
 let kaliteRequest=0;
 export function refreshCloudMaterialsV3({membership:knownMembership=null,onCatalog}={}){
+ if(demoMode)return import('./demo-client.js').then(m=>m.demoMaterialCatalog(onCatalog));
   const request=++kaliteRequest,startedAt=Date.now();
   // Each panel open independently reads the latest catalogue.
   const run=(async()=>{

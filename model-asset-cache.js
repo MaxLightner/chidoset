@@ -3,6 +3,7 @@
 // URL through Storage under the current authenticated user's RLS permissions.
 import {assetIdentity,privateCacheKey,validRecord,getDevice} from './offline-store.js';
 export async function fetchAsset(url,options={}){
+ if(globalThis.location?.pathname.replace(/\/$/,'')==='/demo')return (await import('./demo-client.js')).demoFetchAsset(url,options);
  const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
  const identity=assetIdentity(u.href);
  let record=null,cache=null,key=null,hit=null;
@@ -79,6 +80,7 @@ async function pruneRevisions(cache,current,keep){
  }
 }
 async function finishPrivateRevision(url){
+ if(globalThis.location?.pathname.replace(/\/$/,'')==='/demo')return;
  const identity=assetIdentity(url);if(!identity||!globalThis.caches||!globalThis.localStorage)return;
  try{
   const record=await validRecord(undefined,getDevice());if(!record?.assetKeys?.includes(identity))return;

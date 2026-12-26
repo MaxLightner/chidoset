@@ -39,8 +39,10 @@ export default {
     if (url.hostname === SITE && url.pathname.startsWith('/stores/')) {
       return new Response('صفحهٔ این فروشگاه هنوز منتشر نشده است.', {status: 404, headers: {'Content-Type': 'text/plain; charset=utf-8'}});
     }
-    let assetPath = url.pathname;
-    if (assetPath === '/' || assetPath === '/index.html') {
+    if (url.hostname === SITE && url.pathname === '/demo/') {url.pathname='/demo';return Response.redirect(url.toString(),308);}
+    const demo = url.hostname === SITE && url.pathname === '/demo';
+    let assetPath = demo ? '/' : url.pathname;
+    if (!demo && (assetPath === '/' || assetPath === '/index.html')) {
       assetPath = url.hostname === ADMIN ? '/central' : url.hostname === APP ? '/' : '/website/';
     }
     const assetUrl = new URL(url);
