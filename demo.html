@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>چیدو — دموی تعاملی سه‌بعدی</title>
   <meta name="description" content="دموی عمومی و تعاملی چیدو با چیدمان آماده سه‌بعدی، بدون نیاز به ورود.">
-  <meta name="robots" content="index,follow">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
   <link rel="stylesheet" href="demo.css">
 </head>
 <body>
   <div id="demoCanvas" class="demo-canvas" aria-label="نمای سه‌بعدی تعاملی چیدو"></div>
+
+  <div id="overlay" hidden><div id="arSurface" aria-label="سطح تعامل AR"></div><div class="ar-demo-bar"><p id="arDemoStatus" role="status"></p><button id="arConfirmFloor" type="button" class="btn-primary" disabled>تثبیت کف</button><button id="arExitBtn" type="button" class="btn-secondary">بازگشت به سه‌بعدی</button></div></div>
 
   <div id="demoLoading" class="demo-loading" role="status">
     <div class="demo-spinner" aria-hidden="true"></div>
@@ -78,7 +81,7 @@
     </nav>
     <div class="demo-foot-links">
       <button type="button" id="termsBtn" class="corner-link">شرایط استفاده</button>
-      <button type="button" id="offerBtn" class="corner-link">طرح هدیه چیدو</button>
+      <button type="button" id="offerBtn" class="corner-link">معرفی چیدو به فروشگاه</button>
       <button type="button" id="tourReopenBtn" class="corner-link" hidden>شروع دوباره آموزش</button>
     </div>
   </footer>
@@ -90,7 +93,7 @@
     </div>
     <p id="arInfoText"></p>
     <p id="arPlayNote" class="dialog-note" hidden>
-      برای بهترین تجربه واقعیت افزوده روی گوشی‌های سازگار، نسخه اصلی اپلیکیشن چیدو و سرویس Google Play Services for AR را از گوگل‌پلی دریافت کنید.
+      روی گوشی‌های سازگار، مرورگر و سرویس AR دستگاه باید فعال باشند.
     </p>
     <div class="dialog-actions">
       <button type="button" data-close-dialog class="btn-primary">ادامه در نمای سه‌بعدی</button>
@@ -115,10 +118,10 @@
 
   <dialog id="offerDialog" class="demo-dialog">
     <div class="dialog-head">
-      <strong>سپاس از اینکه چیدو را امتحان کردید</strong>
+      <strong>چیدو برای فروشگاه شما</strong>
       <button type="button" data-close-dialog class="icon-close" aria-label="بستن">×</button>
     </div>
-    <p><strong>طرح هدیه چیدو:</strong> اگر مایلید این اپلیکیشن را در فروشگاه خودتان داشته باشید، یک ست از محصولات شما را به‌صورت <strong>رایگان</strong> پردازش می‌کنیم و با نام کاربری و رمز عبور اختصاصی، <strong>۲ هفته</strong> بدون هیچ هزینه‌ای در اختیارتان قرار می‌دهیم.</p>
+    <p>اگر مایلید از چیدو برای نمایش محصولات فروشگاه خود استفاده کنید، برای هماهنگی معرفی و بررسی شرایط با ما تماس بگیرید.</p>
     <div class="dialog-actions">
       <a class="btn-primary btn-link" href="tel:09152061541">تماس با ما: 09152061541</a>
       <button type="button" data-close-dialog class="btn-secondary">ادامه چیدمان</button>

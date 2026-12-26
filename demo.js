@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import { Studio } from './scene.js';
+import { changeRole, roleMaterials, poseOf, movementFrom } from './demo-logic.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -30,13 +31,18 @@ const WOOD_SWATCHES = Object.freeze([
 const TOUR_STEPS = Object.freeze([
   { num: 'مرحله ۱ از ۶', text: 'برای شروع، با لمس یا کلیک روی کاناپه آن را انتخاب کنید.', highlight: '#demoCanvas' },
   { num: 'مرحله ۲ از ۶', text: 'دکمه «پارچه» را بزنید و یک رنگ پارچه جدید انتخاب کنید.', highlight: '#toolFabric' },
-  { num: 'مرحله ۳ از ۶', text: 'دکمه «چوب» را بزنید و رنگ چوب میز یا مبلمان را تغییر دهید.', highlight: '#toolWood' },
+  { num: 'مرحله ۳ از ۶', text: 'دکمه «چوب» را بزنید و رنگ چوب پایه‌های کاناپه را تغییر دهید.', highlight: '#toolWood' },
   { num: 'مرحله ۴ از ۶', text: 'کاناپه را با یک انگشت (یا کشیدن ماوس) جابه‌جا کنید.', highlight: '#toolMove' },
-  { num: 'مرحله ۵ از ۶', text: 'کاناپه را با دو انگشت (یا دکمه چرخش در دسکتاپ) بچرخانید.', highlight: '#toolRotate' },
+  { num: 'مرحله ۵ از ۶', text: 'کاناپه را با دو انگشت بچرخانید؛ در دسکتاپ دکمه «۳۰ درجه» را بزنید.', highlight: '#toolRotate' },
   { num: 'مرحله ۶ از ۶', text: 'دکمه «AR / اسکن» را بزنید تا چیدمان را در فضای واقعی امتحان کنید.', highlight: '#toolAr' },
 ]);
 
 const state = {
+  ready: false,
+  gestureBase: null,
+  gesturePointers: new Set(),
+  gestureHadTwo: false,
+  arStarting: false,
   studio: null,
   activeTool: 'select',
   tourIndex: 0,
@@ -69,7 +75,7 @@ function setHighlight(selector) {
   document.querySelectorAll('.tour-target-highlight').forEach((n) => n.classList.remove('tour-target-highlight'));
   if (!selector || selector === '#demoCanvas') return;
   const el = document.querySelector(selector);
-  if (el) el.classList.add('tour-target-highlight');
+  if(el){el.classList.add('tour-target-highlight');if(el.closest('.demo-toolbar'))el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});}
 }
 
 function updateTourUI() {
@@ -86,7 +92,7 @@ function updateTourUI() {
   reopen.hidden = true;
   $('#tourStepBadge').textContent = step.num;
   $('#tourText').textContent = step.text;
-  $('#tourActions').hidden = state.tourIndex !== 5 || state.arSupported === true;
+  $('#tourActions').hidden = state.tourIndex !== 5;
   setHighlight(step.highlight);
 }
 
@@ -104,23 +110,25 @@ function finishTour() {
   state.tourDone = true;
   updateTourUI();
   toast('آفرین! حالا می‌توانید آزادانه چیدمان را امتحان کنید.');
-  if (!state.offerShown) {
-    state.offerShown = true;
-    const dialog = $('#offerDialog');
-    if (dialog && typeof dialog.showModal === 'function' && !dialog.open) {
-      setTimeout(() => { if (!dialog.open) dialog.showModal(); }, 450);
-    }
-  }
+  // The user can continue freely; never open an automatic sales dialog.
 }
 
 function restartTour() {
+  state.ready=false;
   state.tourIndex = 0;
+  state.gestureBase = null;
+  state.gesturePointers.clear();
+  state.studio?.unlockItem?.();
+  state.studio?.select(null);
+  setTool('select');
+  $('#materialPopover').hidden=true;
   state.tourDone = false;
   state.tourSkipped = false;
   state.sawFabricChange = false;
   state.sawWoodChange = false;
   state.sawMove = false;
   state.sawRotate = false;
+  state.ready=true;
   updateTourUI();
 }
 
@@ -138,15 +146,17 @@ function findByCatalogIndex(index) {
 function buildStarterScene() {
   const studio = state.studio;
   if (!studio) return;
+  state.ready = false;
   studio.clear();
   for (const item of STARTER_LAYOUT) {
-    const mesh = studio.add(item.index, new THREE.Vector3(...item.pos));
+    const mesh = studio.add(item.index, new THREE.Vector3(...item.pos),{silentSelect:true});
     if (mesh) {
       mesh.rotation.y = item.rot;
     }
   }
   studio.select(null);
   studio.fitVirtual?.();
+  state.ready = true;
 }
 
 function renderSwatches() {
@@ -158,7 +168,7 @@ function renderSwatches() {
   for (const sw of FABRIC_SWATCHES) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'swatch-btn' + (state.activeFabric === sw.id ? ' active' : '');
+    btn.className = 'swatch-btn' + (state.studio?.selected?.userData?.demoSwatches?.fabric === sw.hex ? ' active' : '');
     btn.innerHTML = `<span class="swatch-dot" style="background:${sw.hex}"></span>${sw.label}`;
     btn.onclick = () => applyFabric(sw);
     fabricRow.append(btn);
@@ -167,7 +177,7 @@ function renderSwatches() {
   for (const sw of WOOD_SWATCHES) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'swatch-btn' + (state.activeWood === sw.id ? ' active' : '');
+    btn.className = 'swatch-btn' + (state.studio?.selected?.userData?.demoSwatches?.wood === sw.hex ? ' active' : '');
     btn.innerHTML = `<span class="swatch-dot" style="background:${sw.hex}"></span>${sw.label}`;
     btn.onclick = () => applyWood(sw);
     woodRow.append(btn);
@@ -175,67 +185,50 @@ function renderSwatches() {
 }
 
 function openMaterialPopover(mode) {
+  const selected=state.studio?.selected;
+  if(!roleMaterials(selected,mode).length){toast(mode==='wood'?'یک مبل یا میز دارای چوب را انتخاب کنید.':'ابتدا یک کاناپه یا صندلی پارچه‌ای انتخاب کنید.');return;}
   const pop = $('#materialPopover');
   $('#materialPopoverTitle').textContent = mode === 'wood' ? 'تغییر رنگ چوب' : 'تغییر پارچه';
   $('#fabricSection').hidden = mode === 'wood';
   $('#woodSection').hidden = mode === 'fabric';
   $('#materialHint').textContent = mode === 'wood'
-    ? 'اگر قطعه‌ای انتخاب نشده باشد، روی میز نمونه اعمال می‌شود.'
-    : 'اگر قطعه‌ای انتخاب نشده باشد، روی کاناپه نمونه اعمال می‌شود.';
+    ? 'فقط قسمت چوبی قطعه انتخاب‌شده تغییر می‌کند.'
+    : 'فقط پارچه قطعه انتخاب‌شده تغییر می‌کند.';
   renderSwatches();
   pop.hidden = false;
 }
 
 function applyFabric(sw) {
-  const studio = state.studio;
-  if (!studio) return;
-  const target = studio.selected || findByCatalogIndex(0);
-  if (!target) {
-    toast('لطفاً ابتدا کاناپه را انتخاب کنید.');
-    return;
-  }
-  studio.select(target);
-  studio.tintItem(target, sw.hex);
-  studio.changed?.();
-  state.activeFabric = sw.id;
-  state.sawFabricChange = true;
-  renderSwatches();
-  toast(`رنگ پارچه به «${sw.label}» تغییر کرد.`);
-  if (state.tourIndex === 1) advanceTour(1);
+  const studio=state.studio,target=studio?.selected;
+  if(!roleMaterials(target,'fabric').length){toast('ابتدا کاناپه یا صندلی پارچه‌ای را انتخاب کنید.');return;}
+  if(!changeRole(target,'fabric',sw.hex)){toast('یک پارچه متفاوت انتخاب کنید.');return;}
+  studio.changed?.();renderSwatches();toast(`پارچه به «${sw.label}» تغییر کرد.`);
+  if(state.tourIndex===1){$('#materialPopover').hidden=true;advanceTour(1);}
 }
-
 function applyWood(sw) {
-  const studio = state.studio;
-  if (!studio) return;
-  const target = studio.selected?.userData?.index === 2
-    ? studio.selected
-    : (findByCatalogIndex(2) || studio.selected);
-  if (!target) {
-    toast('لطفاً یک قطعه دارای چوب (مثل میز) را انتخاب کنید.');
-    return;
-  }
-  studio.select(target);
-  studio.tintItem(target, sw.hex);
-  studio.changed?.();
-  state.activeWood = sw.id;
-  state.sawWoodChange = true;
-  renderSwatches();
-  toast(`رنگ چوب به «${sw.label}» تغییر کرد.`);
-  if (state.tourIndex === 2) advanceTour(2);
+  const studio=state.studio,target=studio?.selected;
+  if(!roleMaterials(target,'wood').length){toast('ابتدا یک مبل دارای چوب یا میز را انتخاب کنید.');return;}
+  if(!changeRole(target,'wood',sw.hex)){toast('یک رنگ چوب متفاوت انتخاب کنید.');return;}
+  studio.changed?.();renderSwatches();toast(`چوب به «${sw.label}» تغییر کرد.`);
+  if(state.tourIndex===2){$('#materialPopover').hidden=true;advanceTour(2);}
 }
-
-function rotateSelected(deg = 30) {
-  const studio = state.studio;
-  if (!studio) return;
-  const target = studio.selected || findByCatalogIndex(0);
-  if (!target) return;
-  studio.select(target);
-  studio.rotate(deg);
-  state.sawRotate = true;
-  toast('چرخش انجام شد. روی گوشی می‌توانید با دو انگشت هم بچرخانید.');
-  if (state.tourIndex === 4) advanceTour(4);
+function rotateSelected(deg=30) {
+  const studio=state.studio,target=studio?.selected;
+  if(!target){toast('ابتدا یک مبل انتخاب کنید.');return;}
+  const before=poseOf(target);
+  studio.rotate(THREE.MathUtils.radToDeg(target.rotation.y)+deg);
+  if(movementFrom(before,poseOf(target)).angle<0.02){toast('فضای کافی برای چرخش نیست.');return;}
+  toast('چرخش انجام شد.');
+  if(state.tourIndex===4) advanceTour(4);
 }
-
+function guideFromGesture() {
+  const studio=state.studio;
+  if(!state.ready||state.tourDone||state.tourSkipped)return;
+  const after=poseOf(studio?.selected);
+  const delta=movementFrom(state.gestureBase,after);
+  if(state.tourIndex===3&&!state.gestureHadTwo&&delta.distance>=.06){advanceTour(3);}
+  else if(state.tourIndex===4&&state.gestureHadTwo&&delta.angle>=THREE.MathUtils.degToRad(5)){advanceTour(4);}
+}
 async function detectArSupport() {
   const pill = $('#arStatusPill');
   let xrSupported = false;
@@ -294,58 +287,49 @@ function showArInfo(message) {
 }
 
 async function handleArClick() {
-  if (!state.arSupported || typeof state.studio?.startAR !== 'function') {
-    showArInfo('این دستگاه یا مرورگر در حال حاضر از AR وب پشتیبانی نمی‌کند. نمای سه‌بعدی کامل بدون هیچ خطایی فعال است.');
-    if (state.tourIndex === 5) finishTour();
+  const studio=state.studio;
+  if(state.arStarting||studio?.session)return;
+  if(!state.arSupported||typeof studio?.startAR!=='function'){
+    showArInfo('این گوشی یا مرورگر از AR وب پشتیبانی نمی‌کند؛ می‌توانید در نمای سه‌بعدی ادامه دهید.');
     return;
   }
+  state.arStarting=true;
+  $('#overlay').hidden=false;
+  $('#arDemoStatus').textContent='دوربین را آرام رو به کف بگیرید.';
+  $('#arConfirmFloor').disabled=true;$('#arConfirmFloor').hidden=false;
+  state.studio.unlockItem?.();
   try {
-    await state.studio.startAR(
-      (msg) => toast(msg),
-      (msg) => toast(msg),
-      false,
-      {}
-    );
-    if (state.tourIndex === 5) finishTour();
-  } catch {
-    showArInfo('دسترسی به دوربین یا AR مجاز نشد. می‌توانید بدون خطا در نمای سه‌بعدی ادامه دهید.');
-    if (state.tourIndex === 5) finishTour();
-  }
+    const result=await studio.startAR(msg=>{$('#arDemoStatus').textContent=msg;},()=>{},false,{});
+    if(result?.ended||!studio.session){$('#overlay').hidden=true;studio.enterVirtual();return;}
+  }catch{
+    $('#overlay').hidden=true;
+    if(!studio.session)studio.enterVirtual();
+    showArInfo('اجازهٔ دوربین یا شروع AR داده نشد. نمای سه‌بعدی همچنان در دسترس است.');
+  }finally{state.arStarting=false;}
 }
-
 function wireEvents() {
   const canvas = $('#demoCanvas');
 
-  canvas.addEventListener('pointerdown', (e) => {
-    state.dragStart = { x: e.clientX, y: e.clientY, selectedAtDown: state.studio?.selected || null };
-    state.movedDuringDrag = false;
+  canvas.addEventListener('pointerdown', e=>{
+    if(!state.gesturePointers.size){
+      state.gestureBase=poseOf(state.studio?.selected);
+      state.gestureHadTwo=false;
+    }
+    state.gesturePointers.add(e.pointerId);
+    if(state.gesturePointers.size>1)state.gestureHadTwo=true;
   });
-
-  canvas.addEventListener('pointermove', (e) => {
-    if (!state.dragStart) return;
-    const dist = Math.hypot(e.clientX - state.dragStart.x, e.clientY - state.dragStart.y);
-    if (dist > 14) state.movedDuringDrag = true;
-  });
-
-  canvas.addEventListener('pointerup', () => {
-    const moved = state.movedDuringDrag;
-    state.dragStart = null;
-    state.movedDuringDrag = false;
-    setTimeout(() => {
-      if (state.studio?.selected?.userData?.index === 0 && state.tourIndex === 0) {
-        advanceTour(0);
-      } else if (moved && state.studio?.selected && (state.activeTool === 'move' || state.tourIndex === 3)) {
-        state.sawMove = true;
-        if (state.tourIndex === 3) advanceTour(3);
-      } else if (moved && state.activeTool === 'rotate' && state.tourIndex === 4) {
-        state.sawRotate = true;
-        advanceTour(4);
-      }
-    }, 60);
-  });
-
+  const endGesture=e=>{
+    state.gesturePointers.delete(e.pointerId);
+    if(!state.gesturePointers.size){
+      guideFromGesture();state.gestureBase=null;state.gestureHadTwo=false;
+    }
+  };
+  canvas.addEventListener('pointerup',endGesture);
+  canvas.addEventListener('lostpointercapture',endGesture);
+  canvas.addEventListener('pointercancel',()=>{state.gesturePointers.clear();state.gestureBase=null;state.gestureHadTwo=false;});
   $('#toolSelect').onclick = () => {
     setTool('select');
+    state.studio?.unlockItem?.();
     $('#materialPopover').hidden = true;
   };
   $('#toolFabric').onclick = () => {
@@ -359,18 +343,21 @@ function wireEvents() {
   $('#toolMove').onclick = () => {
     setTool('move');
     $('#materialPopover').hidden = true;
-    const sofa = state.studio?.selected || findByCatalogIndex(0);
-    if (sofa) state.studio.select(sofa);
+    if(!state.studio?.selected){toast('ابتدا مبل را انتخاب کنید.');return;}
+    state.studio.lockItem?.(state.studio.selected);
     toast('کاناپه را با یک انگشت یا ماوس بکشید.');
   };
   $('#toolRotate').onclick = () => {
     setTool('rotate');
     $('#materialPopover').hidden = true;
-    rotateSelected(30);
+    if(!state.studio?.selected){toast('ابتدا مبل را انتخاب کنید.');return;}
+    state.studio.lockItem?.(state.studio.selected);
+    if(!matchMedia('(pointer: coarse)').matches)rotateSelected(30);else toast('با دو انگشت روی صحنه مبل را بچرخانید.');
   };
   $('#toolView').onclick = () => {
     setTool('view');
     $('#materialPopover').hidden = true;
+    state.studio?.unlockItem?.();
     state.studio?.resetVirtualView?.();
     state.studio?.fitVirtual?.();
     toast('نمای سه‌بعدی تنظیم شد.');
@@ -385,7 +372,7 @@ function wireEvents() {
     state.activeFabric = null;
     state.activeWood = null;
     $('#materialPopover').hidden = true;
-    buildStarterScene();
+    buildStarterScene();restartTour();
     toast('صحنه به حالت اولیه بازنشانی شد.');
   };
 
@@ -400,7 +387,10 @@ function wireEvents() {
   $('#tourSkipBtn').onclick = () => { state.tourSkipped = true; updateTourUI(); };
   $('#tourRestartBtn').onclick = restartTour;
   $('#tourReopenBtn').onclick = restartTour;
-  $('#tourContinueBtn').onclick = finishTour;
+  $('#tourContinueBtn').onclick=()=>{if(state.tourIndex===5)finishTour();};
+  $('#arConfirmFloor').onclick=()=>{if(state.studio?.confirmFloor()){if(state.tourIndex===5)finishTour();$('#arDemoStatus').textContent='مبلمان را در محیط واقعی ببینید.';}};
+  $('#arExitBtn').onclick=()=>{if(state.studio?.session)void state.studio.session.end().catch(()=>{});};
+  $('#arInfoDialog').addEventListener('close',()=>{if(state.tourIndex===5)finishTour();});
 
   $('#termsBtn').onclick = () => $('#termsDialog').showModal();
   $('#offerBtn').onclick = () => $('#offerDialog').showModal();
@@ -418,11 +408,13 @@ async function boot() {
   try {
     const host = $('#demoCanvas');
     const studio = new Studio(host, () => {
-      if (state.tourIndex === 0 && studio.selected?.userData?.index === 0) {
+      if (state.ready && state.tourIndex === 0 && studio.selected?.userData?.index === 0 && studio.points.size>0) {
         advanceTour(0);
       }
     });
     state.studio = studio;
+    studio.onEnd=()=>{studio.enterVirtual();$('#overlay').hidden=true;};
+    studio.onFrame=()=>{if(studio.session){$('#arConfirmFloor').hidden=studio.placed;$('#arConfirmFloor').disabled=!studio.scanner?.ready||studio.placed;}};
     await studio.enterVirtual?.();
     buildStarterScene();
     wireEvents();

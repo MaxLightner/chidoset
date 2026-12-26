@@ -280,3 +280,5 @@ html, body {
 .btn-primary { background: var(--accent); color: #fff; }
 .btn-secondary { background: #f1f5f9; color: var(--ink); border-color: var(--border); }
 .btn-link { direction: ltr; }
+
+#overlay{position:fixed;inset:0;z-index:70;pointer-events:none;background:transparent;touch-action:none}#overlay[hidden]{display:none!important}#arSurface{position:absolute;inset:0;pointer-events:auto;touch-action:none}.ar-demo-bar{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;pointer-events:auto;background:#fffffff0;padding:13px;border-radius:14px;color:#172a2c;text-align:center}.ar-demo-bar p{margin:0 0 8px;font-size:16px}.ar-demo-bar button{font-size:16px}.ar-demo-bar button:disabled{opacity:.5;pointer-events:none}.tour-text,.tool-btn{font-size:16px}.top-btn,.status-pill{font-size:13px}.tool-btn{min-height:42px}.swatch-btn{font-size:13px}.demo-toolbar{scrollbar-width:thin}@media(max-width:600px){.tour-card{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}.demo-brand{font-size:15px}.top-call{display:none}.tool-btn{padding:9px 12px}.tour-text{font-size:16px}.material-popover{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 105px)}}
