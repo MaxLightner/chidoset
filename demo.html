@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>چیدو — دموی تعاملی سه‌بعدی</title>
+  <meta name="description" content="دموی عمومی و تعاملی چیدو با چیدمان آماده سه‌بعدی، بدون نیاز به ورود.">
+  <meta name="robots" content="index,follow">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <div id="demoCanvas" class="demo-canvas" aria-label="نمای سه‌بعدی تعاملی چیدو"></div>
+
+  <div id="demoLoading" class="demo-loading" role="status">
+    <div class="demo-spinner" aria-hidden="true"></div>
+    <p>در حال آماده‌سازی صحنه سه‌بعدی چیدو…</p>
+  </div>
+
+  <div id="demoError" class="demo-error" hidden role="alert">
+    <strong>امکان راه‌اندازی صحنه سه‌بعدی نبود.</strong>
+    <p id="demoErrorText">لطفاً مرورگر را به‌روز کنید یا صفحه را دوباره بارگذاری کنید.</p>
+    <button type="button" id="demoReloadBtn" class="btn-primary">تلاش دوباره</button>
+  </div>
+
+  <header class="demo-topbar">
+    <div class="demo-brand">
+      <strong>چیدو</strong>
+      <span>دموی عمومی</span>
+    </div>
+    <div class="demo-top-actions">
+      <button type="button" id="arStatusPill" class="status-pill" aria-live="polite">در حال بررسی AR…</button>
+      <button type="button" id="resetSceneBtn" class="top-btn" title="بازنشانی صحنه">بازنشانی صحنه</button>
+      <a class="top-btn top-call" href="tel:09152061541">تماس: 09152061541</a>
+    </div>
+  </header>
+
+  <section id="tourCard" class="tour-card" hidden aria-live="polite">
+    <div class="tour-meta">
+      <span id="tourStepBadge" class="tour-badge">مرحله ۱ از ۶</span>
+      <div class="tour-links">
+        <button type="button" id="tourSkipBtn" class="link-btn">رد کردن آموزش</button>
+        <button type="button" id="tourRestartBtn" class="link-btn">شروع دوباره</button>
+      </div>
+    </div>
+    <p id="tourText" class="tour-text"></p>
+    <div id="tourActions" class="tour-actions" hidden>
+      <button type="button" id="tourContinueBtn" class="btn-primary">ادامه در نمای سه‌بعدی</button>
+    </div>
+  </section>
+
+  <div id="materialPopover" class="material-popover" hidden role="dialog" aria-label="تنظیمات متریال">
+    <div class="popover-head">
+      <strong id="materialPopoverTitle">انتخاب متریال</strong>
+      <button type="button" id="closeMaterialPopover" class="icon-close" aria-label="بستن">×</button>
+    </div>
+    <div id="fabricSection" class="swatch-group">
+      <span class="swatch-label">پارچه</span>
+      <div id="fabricSwatches" class="swatch-row"></div>
+    </div>
+    <div id="woodSection" class="swatch-group">
+      <span class="swatch-label">رنگ چوب</span>
+      <div id="woodSwatches" class="swatch-row"></div>
+    </div>
+    <p id="materialHint" class="popover-hint"></p>
+  </div>
+
+  <div id="demoToast" class="demo-toast" hidden role="status"></div>
+
+  <footer class="demo-bottom">
+    <nav class="demo-toolbar" aria-label="ابزارهای دمو">
+      <button type="button" id="toolSelect" class="tool-btn active" data-tool="select">انتخاب</button>
+      <button type="button" id="toolFabric" class="tool-btn" data-tool="fabric">پارچه</button>
+      <button type="button" id="toolWood" class="tool-btn" data-tool="wood">چوب</button>
+      <button type="button" id="toolMove" class="tool-btn" data-tool="move">جابه‌جایی</button>
+      <button type="button" id="toolRotate" class="tool-btn" data-tool="rotate">چرخش</button>
+      <button type="button" id="toolView" class="tool-btn" data-tool="view">نمای سه‌بعدی</button>
+      <button type="button" id="toolAr" class="tool-btn tool-ar" data-tool="ar">AR / اسکن</button>
+    </nav>
+    <div class="demo-foot-links">
+      <button type="button" id="termsBtn" class="corner-link">شرایط استفاده</button>
+      <button type="button" id="offerBtn" class="corner-link">طرح هدیه چیدو</button>
+      <button type="button" id="tourReopenBtn" class="corner-link" hidden>شروع دوباره آموزش</button>
+    </div>
+  </footer>
+
+  <dialog id="arInfoDialog" class="demo-dialog">
+    <div class="dialog-head">
+      <strong>وضعیت واقعیت افزوده (AR)</strong>
+      <button type="button" data-close-dialog class="icon-close" aria-label="بستن">×</button>
+    </div>
+    <p id="arInfoText"></p>
+    <p id="arPlayNote" class="dialog-note" hidden>
+      برای بهترین تجربه واقعیت افزوده روی گوشی‌های سازگار، نسخه اصلی اپلیکیشن چیدو و سرویس Google Play Services for AR را از گوگل‌پلی دریافت کنید.
+    </p>
+    <div class="dialog-actions">
+      <button type="button" data-close-dialog class="btn-primary">ادامه در نمای سه‌بعدی</button>
+    </div>
+  </dialog>
+
+  <dialog id="termsDialog" class="demo-dialog">
+    <div class="dialog-head">
+      <strong>شرایط استفاده از دموی عمومی</strong>
+      <button type="button" data-close-dialog class="icon-close" aria-label="بستن">×</button>
+    </div>
+    <ul class="terms-list">
+      <li>این صفحه یک دموی فروش عمومی با مدل‌های نمونه است.</li>
+      <li>هیچ حساب کاربری، رمز عبور یا اطلاعات شخصی دریافت یا ذخیره نمی‌شود.</li>
+      <li>تمام تغییرات فقط در حافظه مرورگر همین نشست نگهداری می‌شوند و با رفرش صفحه بازنشانی می‌شوند.</li>
+      <li>این دمو هیچ ارتباطی با سفارش‌ها یا داده‌های واقعی مشتریان ندارد.</li>
+    </ul>
+    <div class="dialog-actions">
+      <button type="button" data-close-dialog class="btn-primary">متوجه شدم</button>
+    </div>
+  </dialog>
+
+  <dialog id="offerDialog" class="demo-dialog">
+    <div class="dialog-head">
+      <strong>سپاس از اینکه چیدو را امتحان کردید</strong>
+      <button type="button" data-close-dialog class="icon-close" aria-label="بستن">×</button>
+    </div>
+    <p><strong>طرح هدیه چیدو:</strong> اگر مایلید این اپلیکیشن را در فروشگاه خودتان داشته باشید، یک ست از محصولات شما را به‌صورت <strong>رایگان</strong> پردازش می‌کنیم و با نام کاربری و رمز عبور اختصاصی، <strong>۲ هفته</strong> بدون هیچ هزینه‌ای در اختیارتان قرار می‌دهیم.</p>
+    <div class="dialog-actions">
+      <a class="btn-primary btn-link" href="tel:09152061541">تماس با ما: 09152061541</a>
+      <button type="button" data-close-dialog class="btn-secondary">ادامه چیدمان</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="demo.js"></script>
+</body>
+</html>
