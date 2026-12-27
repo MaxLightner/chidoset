@@ -533,7 +533,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  if(!autoSession&&!virtualRequested)await support();if(version!==routeVersion)return;
  $('#startAR').textContent=supported?'شروع اسکن کف و ورود به AR ↗':'بررسی دسترسی به AR';
  $('#startAR').disabled=false;$('#startAR').onclick=()=>startAR(false);
- if(demoMode&&virtualRequested&&!sceneMemory){virtualRequested=false;enterVirtualMode();try{const {demoStarter}=await import('./demo-client.js');const set=demoStarter(cloudSets);if(!set)throw Error('ست عمومی منتشرشده در دسترس نیست.');studio.presetControllerId=insertSet(studio,set,publishedCatalogIndexes());activeCloudSetId=set.id;studio.select(null);updateCloudControls();studio.fitVirtual?.();const {mountDemoTour}=await import('./demo-tour.js?v=20261226demo3');demoTour=mountDemoTour(()=>studio);}catch(error){toast(error.message||'بارگذاری چیدمان دمو ناموفق بود.');}return;}
+ if(demoMode&&virtualRequested&&!sceneMemory){virtualRequested=false;enterVirtualMode();try{const {demoStarter}=await import('./demo-client.js');const set=demoStarter(cloudSets);if(!set)throw Error('ست عمومی منتشرشده در دسترس نیست.');studio.presetControllerId=insertSet(studio,set,publishedCatalogIndexes());activeCloudSetId=set.id;studio.select(null);updateCloudControls();studio.fitVirtual?.();const {mountDemoTour}=await import('./demo-tour.js?v=20261227demo4');demoTour=mountDemoTour(()=>studio);}catch(error){toast(error.message||'بارگذاری چیدمان دمو ناموفق بود.');}return;}
  if(virtualRequested){if(autoSession){pendingARSession=null;await Promise.resolve(autoSession).then(s=>s?.end?.()).catch(()=>{});}virtualRequested=false;enterVirtualMode();}else if(autoSession){pendingARSession=null;$('#startAR').hidden=true;void startAR(false,autoSession);}else{$('#launchLoading').hidden=true;if(openInitialPlan)openRoomPlanner();else if(!supported)enterVirtualMode();}
  return;}
  if(route==='gallery'){
@@ -1758,8 +1758,8 @@ $('#homeAR').onclick=toggleChidoMenu;
 $('#menuScanAR').onclick=()=>{closeChidoMenu();$('#resetAR').click();};
 $('#menuSimpleScan').onclick=()=>{closeChidoMenu();void openProjectionScanner();};
 $('#chidoMenuContinue').onclick=closeChidoMenu;
-$('#chidoMenuDesign').onclick=()=>{closeChidoMenu();openRoomPlanner();};
-$('#openPlanAR').onclick=()=>openRoomPlanner();
+$('#chidoMenuDesign').onclick=()=>{if(demoMode)return;closeChidoMenu();openRoomPlanner();};
+$('#openPlanAR').onclick=()=>{if(!demoMode)openRoomPlanner();};
 function closeProjectionScanner(resume=true){
  if(!projectionFrame)return;
  const frame=projectionFrame,owner=projectionStudio;projectionFrame=null;projectionStudio=null;projectionCloseButton?.remove();projectionCloseButton=null;frame.remove();
