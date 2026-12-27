@@ -28,3 +28,9 @@ verify_jwt = false
 
 [functions.chido-live-stream]
 verify_jwt = false
+
+[functions.chido-model-assets]
+verify_jwt = false
+
+[functions.chido-public-demo]
+verify_jwt = false
