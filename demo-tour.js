@@ -21,7 +21,7 @@ export function mountDemoTour(getStudio){
  if(document.querySelector('#demoTerms'))return;
  const css=document.createElement('style');css.textContent=`
  body.chido-public-demo #overlay:not(.cad-active):not(.photography) .ar-top #resetAR{display:inline-flex!important;visibility:visible!important;pointer-events:auto!important;touch-action:manipulation!important;align-items:center;justify-content:center;flex:0 0 auto!important;white-space:nowrap}
- body.chido-public-demo #overlay .ar-top #openPlanAR, body.chido-public-demo #overlay #chidoMenuDesign{display:none!important}
+ body.chido-public-demo #overlay:not(.cad-active):not(.photography) .ar-top #openPlanAR,body.chido-public-demo #overlay .ar-top #openPlanAR,body.chido-public-demo #overlay #chidoMenuDesign{display:none!important;visibility:hidden!important;pointer-events:none!important}
  body.chido-public-demo #liveApprovalCard,body.chido-public-demo #liveConnectionStatus,body.chido-public-demo #chidoMenuHome,body.chido-public-demo #arShareSession,body.chido-public-demo #appSignOut,body.chido-public-demo #companyLink,body.chido-public-demo >header .brand,body.chido-public-demo >header nav a[href="website/"]{display:none!important}
  #demoTerms{pointer-events:auto;position:fixed;top:calc(62px + env(safe-area-inset-top));left:12px;z-index:6000;padding:8px 13px;border:1px solid #9ca99e;border-radius:9px;background:#f5f2eb;color:#294b3b;font:inherit;cursor:pointer}
  #demoTour{position:fixed;inset:0;pointer-events:none;z-index:6100;direction:rtl}
