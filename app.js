@@ -6,7 +6,7 @@ import {instanceMaterialMap,applyInstanceMaterialMap} from './material-roles.js?
 import {rememberAccount,accountName} from './auth-storage.js';
 import {MAX_SCENE_ITEMS,selectedSet,insertSet,applySetLayout,setLayoutState,setColorState,applySetColor,planThumbnail,setRecipe,defaultLayout,defaultColorway,equivalentLayout,equivalentColorway,controllerInstance,completeLayout,members,normalizeSetControllers} from './set-instances.js?v=20261217pick1';
 import {cachePresets,validRecord,readRecord,readOfflineMembership,getDevice,clearOffline,ownerKey} from './offline-store.js?v=20261214sync28';
-import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261221thumb1';
+import {restoreCatalog,mountOfflineTools,persistAuthorizedCatalog} from './offline-ui.js?v=20261227model1';
 import {readRecovery,saveRecovery,clearRecovery,filterPublishedScene} from './app-recovery.js';
 import {runtimeHealth,recordRuntime,recordRuntimeError} from './runtime-health.js?v=0.16.1';
 import {StudioCache,sceneStateKey} from './studio-cache.js';
@@ -434,7 +434,7 @@ async function render({reuseCatalog=false}={}){const version=++routeVersion;let 
  </section>`;
  try{
   if(!reuseCatalog){
-   if(demoMode){await refreshCloudSets();}else if(roomDesignOnLaunch||virtualRequested&&!sceneMemory&&!readRecovery(cloudMembership)){
+   if(demoMode){await Promise.all([refreshCloudSets(),loadScene()]);}else if(roomDesignOnLaunch||virtualRequested&&!sceneMemory&&!readRecovery(cloudMembership)){
     // The CAD workspace must not wait for the showroom network/catalog request.
     void refreshCloudSets().then(()=>{if(version===routeVersion&&studio){minimap.syncRoomFields();if(arSheetMode==='add'||arSheetMode==='accessories')renderSetCatalog($('#arSheetContent'),$('#arSheetTitle'),arSheetMode);}})
       .catch(error=>{console.warn('Catalog warmup failed',error);if(version===routeVersion)toast('کتابخانه مبلمان فعلاً در دسترس نیست. نقشه همچنان قابل ویرایش است.');});
@@ -635,7 +635,7 @@ async function refreshCloudSets({force=false}={}){
    let sets=await withNetworkDeadline(loadCompanySets(member.company_id,{register:false,sign:false,includeGeneral:true}),20000),demo=[];
    if(ownerKey(cloudMembership)!==owner)return;
    let unified;
-   try{unified=await withNetworkDeadline(loadUnifiedCatalogV3({membership:member,sets,includeMaterials:false}),25000);}
+   try{unified=await withNetworkDeadline(loadUnifiedCatalogV3({membership:member,sets,includeMaterials:false,signModels:false}),25000);}
    catch(error){
     if(ownerKey(cloudMembership)!==owner)return;
     // Fetch the signed, account-scoped set catalog even when the unified

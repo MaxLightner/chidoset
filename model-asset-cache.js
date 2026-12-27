@@ -6,25 +6,28 @@ export async function fetchAsset(url,options={}){
  if(globalThis.location?.pathname.replace(/\/$/,'')==='/demo')return (await import('./demo-client.js')).demoFetchAsset(url,options);
  const u=new URL(url,globalThis.location?.href||'https://chidoset.ir/');
  const identity=assetIdentity(u.href);
+ const model=!!identity&&u.pathname.startsWith('/storage/v1/object/sign/chido-assets/models/')&&u.pathname.toLowerCase().endsWith('.glb');
  let record=null,cache=null,key=null,hit=null;
  if(identity&&globalThis.caches&&globalThis.localStorage){
   try{
    record=await validRecord(undefined,getDevice());if(viewerOwner&&record?.owner!==viewerOwner)record=null;
    if(record?.assetKeys?.includes(identity)){
     cache=await caches.open(record.cacheName);key=privateCacheKey(identity,globalThis.location.origin);hit=await cache.match(key);
-    if(hit&&(u.searchParams.has('v')||/\.v\d+\.[^/]+\.glb$/i.test(u.pathname)||globalThis.navigator?.onLine===false))return hit;
+    if(hit&&model&&!validGLB(await hit.clone().arrayBuffer())){await cache.delete(key);hit=null;}
+    if(hit&&(model||u.searchParams.has('v')||/\.v\d+\.[^/]+\.glb$/i.test(u.pathname)||globalThis.navigator?.onLine===false))return hit;
    }
   }catch(error){console.warn('Private asset cache unavailable',error);}
  }
  const network=async()=>{
   let response;
-  if(!identity||u.searchParams.has('token'))response=await fetch(u.href,options);
+  if((!model||viewerOwner)&&(!identity||u.searchParams.has('token')))response=await fetch(u.href,options);
   if(!identity||response&&![400,401,403].includes(response.status))return response;
   if(globalThis.navigator?.onLine===false)return response||new Response('Internet required',{status:503});
   const prefix='/storage/v1/object/sign/chido-assets/',path=decodeURIComponent(u.pathname.slice(prefix.length));
-  const {supabase,signKaliteAsset}=await import('./chido-cloud.js');
+  const {supabase,signKaliteAsset,signModelAsset}=await import('./chido-cloud.js');
   let signedUrl;
-  if(path.startsWith('materials/'))signedUrl=await signKaliteAsset(path);
+  if(model)signedUrl=await signModelAsset(path);
+  else if(path.startsWith('materials/'))signedUrl=await signKaliteAsset(path);
   else{const {data,error}=await supabase.storage.from('chido-assets').createSignedUrl(path,3600);if(error||!data?.signedUrl)return response||new Response('Asset unavailable',{status:403});signedUrl=data.signedUrl;}
   const fresh=new URL(signedUrl);
   if(fresh.origin!==u.origin||fresh.pathname!==u.pathname)return response||new Response('Asset unavailable',{status:403});
@@ -37,7 +40,7 @@ export async function fetchAsset(url,options={}){
   throw error;
  }
  if(hit&&response.status>=500)return hit;
- if(identity&&globalThis.caches&&response.ok&&!/text\/html/i.test(response.headers.get('Content-Type')||'')){
+ if(!model&&identity&&globalThis.caches&&response.ok&&!/text\/html/i.test(response.headers.get('Content-Type')||'')){
   try{
    const current=await validRecord(undefined,getDevice());
    if(current?.owner&&(!viewerOwner||viewerOwner===current.owner)&&(!record||current.owner===record.owner&&current.cacheName===record.cacheName)&&current.assetKeys?.includes(identity)){
@@ -51,6 +54,17 @@ export async function fetchAsset(url,options={}){
 // One account-scoped cache for private assets, one public cache for bundled assets.
 // Delete previous revisions only after the replacement has actually been validated.
 const PUBLIC_CACHE='chido-public-assets-v1';
+const DEMO_CACHE='chido-demo-assets-v1';
+const isDemo=()=>globalThis.location?.pathname.replace(/\/$/,'')==='/demo';
+function demoPrivateAsset(url,kind){try{const u=new URL(url,location.href);return isDemo()&&!!assetIdentity(u.href)&&u.pathname.startsWith('/storage/v1/object/sign/chido-assets/'+kind+'/');}catch{return false;}}
+async function storePrivateModel(url,bytes){
+ if(isDemo()||!globalThis.caches||!globalThis.localStorage)return;
+ const identity=assetIdentity(url);if(!identity)return;
+ try{const r=await validRecord(undefined,getDevice());if(!r?.assetKeys?.includes(identity)||viewerOwner&&r.owner!==viewerOwner)return;
+  const cache=await caches.open(r.cacheName),key=privateCacheKey(identity,location.origin);
+  if(!await cache.match(key))await cache.put(key,new Response(bytes,{headers:{'Content-Type':'model/gltf-binary'}}));
+ }catch(error){console.warn('Private model cache write failed',error);}
+}
 // Account-scoped persistent cache, enabled only after viewer authentication.
 let viewerOwner='';
 export function setViewerCacheOwner(member){viewerOwner=member?.company_id&&member?.user?.id?member.company_id+':'+member.user.id:'';}
@@ -95,6 +109,7 @@ async function publicCacheHit(cache,key,legacyName,legacyKey){
 }
 // The AR tablet and the read-only web viewer use the same immutable GLB bytes.
 const CACHE_NAME='chido-models-v1';
+const keyForDemo=url=>modelCacheKey(url);
 
 export function modelCacheKey(url){
  const parsed=new URL(url,globalThis.location?.href||'https://maxlightner.github.io/chidoset/');
@@ -118,15 +133,15 @@ export async function loadModelBytes(url,onProgress=()=>{}){
 async function readModelBytes(url,onProgress){
  const viewer=await viewerAssetSlot(url);
  if(viewer){try{const hit=await viewer.cache.match(viewer.key);if(hit){const bytes=await hit.arrayBuffer();if(validGLB(bytes)){onProgress?.({loaded:bytes.byteLength,total:bytes.byteLength,progress:1,fromCache:true});return bytes;}await viewer.cache.delete(viewer.key);}}catch(error){console.warn('Live GLB cache read failed',error);}}
- let cache=null,cacheKey=null;
- try{if(globalThis.caches&&new URL(url,globalThis.location?.href).origin===globalThis.location?.origin){cache=await caches.open(PUBLIC_CACHE);cacheKey=new URL(url,globalThis.location.href).href;}}
+ let cache=null,cacheKey=null;const demo=demoPrivateAsset(url,'models');
+ try{if(globalThis.caches&&demo){cache=await caches.open(DEMO_CACHE);cacheKey=keyForDemo(url);}else if(globalThis.caches&&new URL(url,globalThis.location?.href).origin===globalThis.location?.origin){cache=await caches.open(PUBLIC_CACHE);cacheKey=new URL(url,globalThis.location.href).href;}}
  catch(error){console.warn('GLB persistent cache unavailable',error);}
  if(cache){
   try{
-   const hit=await publicCacheHit(cache,cacheKey,CACHE_NAME,modelCacheKey(url));
+   const hit=demo?await cache.match(cacheKey):await publicCacheHit(cache,cacheKey,CACHE_NAME,modelCacheKey(url));
    if(hit){
     const bytes=await hit.arrayBuffer();
-    if(validGLB(bytes)){onProgress?.({loaded:bytes.byteLength,total:bytes.byteLength,progress:1,fromCache:true});await pruneRevisions(cache,cacheKey,cacheKey).catch(()=>{});return bytes;}
+    if(validGLB(bytes)){onProgress?.({loaded:bytes.byteLength,total:bytes.byteLength,progress:1,fromCache:true});await pruneRevisions(cache,demo?url:cacheKey,cacheKey).catch(()=>{});return bytes;}
     await cache.delete(cacheKey);
    }
   }catch(error){console.warn('GLB cache read failed',error);}
@@ -154,10 +169,11 @@ async function readModelBytes(url,onProgress){
  if(!validGLB(bytes))throw Error('Invalid GLB model data');
  onProgress?.({loaded:bytes.byteLength,total:total||bytes.byteLength,progress:1,fromCache:false});
  if(cache&&cacheResponse)await (async()=>{
-  try{await cache.put(cacheKey,cacheResponse);await pruneRevisions(cache,cacheKey,cacheKey);const old=await caches.open(CACHE_NAME);await pruneRevisions(old,cacheKey,'');}
+  try{await cache.put(cacheKey,cacheResponse);await pruneRevisions(cache,cacheKey,cacheKey);if(!demo){const old=await caches.open(CACHE_NAME);await pruneRevisions(old,cacheKey,'');}}
   catch(error){console.warn('GLB persistent cache write failed',error);}
  })();
  await storeViewerAsset(viewer,viewerResponse);
+ await storePrivateModel(url,bytes);
  await finishPrivateRevision(url);
  return bytes;
 }
@@ -178,17 +194,17 @@ export async function loadTextureBlob(url,hash=''){
   if(hash)u.searchParams.set('v',hash);
   const viewer=await viewerAssetSlot(u.href);
  if(viewer){try{const hit=await viewer.cache.match(viewer.key);if(hit){const blob=await hit.blob();if(blob.size>0)return blob;await viewer.cache.delete(viewer.key);}}catch(error){console.warn('Live texture cache read failed',error);}}
- let cache=null,key='';
-  try{if(globalThis.caches&&u.origin===globalThis.location?.origin){cache=await caches.open(PUBLIC_CACHE);key=u.href;}}
+ let cache=null,key='';const demo=demoPrivateAsset(u.href,'materials');
+  try{if(globalThis.caches&&demo){cache=await caches.open(DEMO_CACHE);key=textureCacheKey(u.href,hash);}else if(globalThis.caches&&u.origin===globalThis.location?.origin){cache=await caches.open(PUBLIC_CACHE);key=u.href;}}
   catch(error){console.warn('CHIDO texture cache unavailable',error);}
-  if(cache){try{const hit=await publicCacheHit(cache,key,TEXTURE_CACHE_NAME,textureCacheKey(url,hash));if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
+  if(cache){try{const hit=demo?await cache.match(key):await publicCacheHit(cache,key,TEXTURE_CACHE_NAME,textureCacheKey(url,hash));if(hit)return hit.blob();}catch(error){console.warn('Texture cache read failed',error);}}
   const response=await fetchAsset(u.href,{mode:'cors',cache:'default'});
   if(!response.ok)throw Error(response.status===503||globalThis.navigator?.onLine===false?'این تکسچر هنوز روی دستگاه ذخیره نشده؛ برای دریافت آن به اینترنت نیاز است.':'دریافت تکسچر ناموفق بود ('+response.status+')');
   const type=response.headers.get('content-type')||'';
   if(type&&!type.startsWith('image/')&&!type.startsWith('application/octet-stream'))
     throw Error('Invalid texture response');
   const clone=cache?response.clone():null,viewerResponse=viewer?response.clone():null,blob=await response.blob();if(!blob.size)throw Error('Empty texture response');
-  if(cache&&clone)try{await cache.put(key,clone);await pruneRevisions(cache,key,key);await pruneRevisions(await caches.open(TEXTURE_CACHE_NAME),key,'');}catch(error){console.warn('Texture cache write failed',error);}
+  if(cache&&clone)try{await cache.put(key,clone);await pruneRevisions(cache,demo?u.href:key,key);if(!demo)await pruneRevisions(await caches.open(TEXTURE_CACHE_NAME),key,'');}catch(error){console.warn('Texture cache write failed',error);}
   await storeViewerAsset(viewer,viewerResponse);
   await finishPrivateRevision(u.href);
   return blob;

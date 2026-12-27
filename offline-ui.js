@@ -26,6 +26,7 @@ async function serverVersion(){
 }
 window.setInterval(()=>{if(onHome())checkWorkerUpdate();},300000);
 function checkWorkerUpdate(force=false){
+ if(location.pathname.replace(/\/$/,'')==='/demo')return;
  if(navigator.onLine===false||document.hidden)return;
  if(previousController&&navigator.serviceWorker?.controller&&navigator.serviceWorker.controller!==previousController){reloadOnHome();return;}
  if(!force&&!workerReg?.waiting&&Date.now()-workerUpdateCheck<300000)return;

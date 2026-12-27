@@ -23,8 +23,9 @@ async function catalog(){
  const families=checked(fr).map((f:any)=>({...f,material_swatches:(f.material_swatches||[]).filter((s:any)=>s.active!==false&&!s.deleted_at)}));
  return {products,sets,families};
 }
-let memo:Awaited<ReturnType<typeof catalog>>|undefined, at=0;
-async function current(){if(memo&&Date.now()-at<30000)return memo;memo=await catalog();at=Date.now();return memo;}
+let memo:Awaited<ReturnType<typeof catalog>>|undefined, at=0,pendingCatalog:Promise<Awaited<ReturnType<typeof catalog>>>|undefined;
+async function current(){if(memo&&Date.now()-at<30000)return memo;if(!pendingCatalog)pendingCatalog=catalog().then(result=>{memo=result;at=Date.now();return result;}).finally(()=>{pendingCatalog=undefined;});return pendingCatalog;}
+let signedCatalogs=new Map<boolean,{at:number,data:any,source:Awaited<ReturnType<typeof catalog>>}>();
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
  const headers={"Access-Control-Allow-Origin":origin==="https://chidoset.ir"||origin==="https://app.chidoset.ir"?origin:"https://chidoset.ir","Vary":"Origin","Access-Control-Allow-Headers":"apikey, authorization, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
@@ -40,12 +41,18 @@ Deno.serve(async req=>{
   if(!body||!["catalog","asset"].includes(body.action))return json({error:"Invalid demo request"},400);
   const data=await current();
   if(body.action==="catalog"){
-   const list=[...new Set<string>(data.products.flatMap((p:any)=>paths(p)))];
+   const lazy=body.lazyModels===true,cached=signedCatalogs.get(lazy);
+   if(cached?.source===data&&Date.now()-cached.at<30000)return json(cached.data);
+   const starter=data.sets.find((s:any)=>s.name==="آبتین 1")||data.sets.find((s:any)=>s.category==="living"&&s.products.length>=3)||data.sets[0];
+   const starterIds=new Set((starter?.products||[]).map((p:any)=>p.id));
+   // Pre-sign previews and the opening arrangement only. Other GLBs are signed on demand.
+   const list=[...new Set<string>(data.products.flatMap((p:any)=>lazy?[p.live_thumb_path,p.thumbnail_path,...(starterIds.has(p.id)?[p.live_glb_path||p.asset_path]:[])].map(path).filter(safe):paths(p)))];
    const signed=new Map<string,string>();
    for(let i=0;i<list.length;i+=80){const batch=await db.storage.from("chido-assets").createSignedUrls(list.slice(i,i+80),3600);if(batch.error)throw Error("Signing models failed");for(const item of batch.data||[])if(item.path&&item.signedUrl)signed.set(item.path,item.signedUrl);}
    const products=data.products.map((p:any)=>({...p,asset_url:signed.get(path(p.live_glb_path||p.asset_path))||"",thumbnail_url:signed.get(path(p.live_thumb_path||p.thumbnail_path))||"",signed_at:Date.now()}));
    const byId=new Map(products.map((p:any)=>[p.id,p]));
-   return json({...data,products,sets:data.sets.map((s:any)=>({...s,products:s.products.map((p:any)=>byId.get(p.id))}))});
+   const result={...data,products,sets:data.sets.map((s:any)=>({...s,products:s.products.map((p:any)=>byId.get(p.id))}))};
+   signedCatalogs.set(lazy,{source:data,at:Date.now(),data:result});return json(result);
   }
   const p=body.path;
   if(typeof p!=="string"||!safe(p)||!data.products.some((x:any)=>paths(x).includes(p))&&!data.families.some((f:any)=>materialPaths(f).includes(p)))return json({error:"Asset not in public demo catalog"},403);

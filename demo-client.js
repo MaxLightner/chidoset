@@ -9,7 +9,7 @@ async function request(action,extra={}){
 }
 export async function demoCatalog({force=false}={}){
  if(pending)return pending;if(data&&!force)return data;
- pending=request('catalog').then(result=>{if(!Array.isArray(result.products)||!Array.isArray(result.sets)||!Array.isArray(result.families))throw Error('کتابخانه دمو معتبر نیست');data=result;for(const p of result.products)for(const url of [p.asset_url,p.thumbnail_url])if(url?.startsWith('https:')){const u=new URL(url);signed.set(decodeURIComponent(u.pathname.replace('/storage/v1/object/sign/chido-assets/','')),{url,until:Date.now()+3300000});}registerCloudMaterials(result.families,{owner:'public-demo'});return data;}).finally(()=>pending=null);
+ pending=request('catalog',{lazyModels:true}).then(result=>{if(!Array.isArray(result.products)||!Array.isArray(result.sets)||!Array.isArray(result.families))throw Error('کتابخانه دمو معتبر نیست');data=result;for(const p of result.products)for(const url of [p.asset_url,p.thumbnail_url])if(url?.startsWith('https:')){const u=new URL(url);signed.set(decodeURIComponent(u.pathname.replace('/storage/v1/object/sign/chido-assets/','')),{url,until:Date.now()+3300000});}registerCloudMaterials(result.families,{owner:'public-demo'});return data;}).finally(()=>pending=null);
  return pending;
 }
 export async function demoSignPath(path){

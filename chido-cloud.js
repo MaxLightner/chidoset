@@ -69,6 +69,25 @@ export async function deviceLiveLeaseCommand(member,client,action,request,scene,
  if(!response.ok||!data)throw Object.assign(Error(data?.error||'ارتباط نمایش دستگاه HTTP '+response.status),{authExpired:response.status===401||response.status===403});
  return data;
 }
+// Model URLs are transport only. Renew using the device's existing signed lease,
+ // or the authenticated session when a lease has not yet been prepared.
+export async function signModelAsset(path){
+ if(demoMode)return (await import('./demo-client.js')).demoSignPath(path);
+ if(typeof path!=='string'||!path.startsWith('models/')||!path.toLowerCase().endsWith('.glb')||path.includes('..')||path.includes('\\'))throw Error('مسیر مدل معتبر نیست.');
+ const record=await validKaliteLease();
+ let data;
+ if(record){
+  const response=await fetch(SUPABASE_URL+'/functions/v1/chido-model-assets',{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({action:'asset',path,device:record.device,payload:record.grant.payload,signature:record.grant.signature}),cache:'no-store',signal:typeof globalThis.AbortSignal?.timeout==='function'?AbortSignal.timeout(20000):undefined});
+  data=await response.json().catch(()=>null);
+  if(!response.ok)throw Error(data?.error||'دریافت لینک مدل ناموفق بود ('+response.status+')');
+ }else{
+  data=await kaliteTransport.json('/storage/v1/object/sign/chido-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:{expiresIn:300}});
+ }
+ const value=data?.signedURL||data?.signedUrl;if(!value)throw Error('لینک فایل مدل دریافت نشد.');
+ const url=new URL(value.startsWith('/object/')?'/storage/v1'+value:value.startsWith('object/')?'/storage/v1/'+value:value,SUPABASE_URL);
+ if(url.origin!==new URL(SUPABASE_URL).origin||decodeURIComponent(url.pathname)!=='/storage/v1/object/sign/chido-assets/'+path||!url.searchParams.has('token'))throw Error('لینک فایل مدل معتبر نیست.');
+ return url.href;
+}
 // Sign exactly the registered, account-authorized material asset.
 export async function signKaliteAsset(path){
  if(demoMode)return (await import('./demo-client.js')).demoSignPath(path);
@@ -605,7 +624,7 @@ export function refreshCloudMaterialsV3({membership:knownMembership=null,onCatal
   return run;
 }
 
-export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,sets=[],includeMaterials=true}={}) {
+export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,sets=[],includeMaterials=true,signModels=true}={}) {
   const {registerSyncManifest,showroomProducts}=await import('./cloud-product-registry.js');
   const [p,m]=await Promise.all([
     supabase.from('products').select('id,company_id,product_code,catalog_index,name,category,set_name,size_m,status,active,asset_path,thumbnail_path,metadata,reference_image_path,live_glb_path,live_thumb_path,glb_hash,companies(code,name)')
@@ -618,7 +637,7 @@ export async function loadUnifiedCatalogV3({strictOffline=false,membership=null,
   else registerSyncManifest(m.data||[]);
   const products=membership?showroomProducts(p.data||[],{companyId:membership.company_id,companyCode:membership.company?.code,sets}):p.data||[];
   const [resolve,materials]=await Promise.all([
-    signCatalogAssets(products.flatMap(row=>[row.live_glb_path||row.asset_path,row.live_thumb_path,row.thumbnail_path])),
+    signCatalogAssets(products.flatMap(row=>[...(signModels?[row.live_glb_path||row.asset_path]:[]),row.live_thumb_path,row.thumbnail_path])),
     includeMaterials?refreshCloudMaterialsV3({membership}).catch(error=>{console.warn('CHIDO material catalog unavailable',error);return null;}):Promise.resolve(null)
   ]);
   const rows=products.map(row=>({
